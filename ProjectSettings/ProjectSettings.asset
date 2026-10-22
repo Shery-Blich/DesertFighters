@@ -86,7 +86,7 @@ PlayerSettings:
   androidApplicationEntry: 2
   defaultIsNativeResolution: 1
   macRetinaSupport: 1
-  runInBackground: 0
+  runInBackground: 1
   muteOtherAudioSources: 0
   Prepare IOS For Recording: 0
   Force IOS Speakers When Recording: 0
@@ -829,7 +829,26 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Android: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    EmbeddedLinux: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    GameCoreScarlett: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    GameCoreXboxOne: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    Kepler: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    LinuxHeadlessSimulation: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    Nintendo Switch: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    Nintendo Switch 2: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    PS4: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    PS5: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    QNX: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    Server: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    Standalone: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    VisionOS: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    WebGL: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    Windows Store Apps: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    XboxOne: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    iPhone: UNITY_MCP_READY;UNITY_MCP_DEPS_12
+    tvOS: UNITY_MCP_READY;UNITY_MCP_DEPS_12
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
