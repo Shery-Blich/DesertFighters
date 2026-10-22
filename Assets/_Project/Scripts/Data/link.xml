@@ -1,0 +1,3 @@
+<linker>
+    <assembly fullname="DesertFighters.Data" preserve="all" />
+</linker>

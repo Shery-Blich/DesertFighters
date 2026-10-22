@@ -1,0 +1,12 @@
+{
+    "displayName": "Scorpion",
+    "hp": 2,
+    "atk": 3,
+    "abilities": [
+        {
+            "trigger": "OnDeath",
+            "target": { "type": "RandomEnemy", "count": 1 },
+            "effect": { "type": "Damage", "hp": 1, "atk": 0 }
+        }
+    ]
+}
