@@ -53,6 +53,9 @@ This file tells you where things are so you don't need to read the whole repo. F
 
 ## Rules
 
+**AI Agents**
+- **Ignore `ONBOARDING.md`:** `ONBOARDING.md` is strictly for human developers. AI agents (Claude, Gemini, etc.) must NEVER open, read, or process `ONBOARDING.md`.
+
 **Architecture**
 - **Five assemblies, dependencies one way:** Editor → Presentation → Simulation → Data, and Tests → Data + Simulation. `DesertFighters.Editor` is Editor-platform only and references Data and Presentation. Don't merge, split or add assemblies.
 - **Data and Simulation are engine-free** (`noEngineReferences`). Never use `UnityEngine` there.
