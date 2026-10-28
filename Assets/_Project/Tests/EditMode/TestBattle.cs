@@ -11,6 +11,9 @@ namespace DesertFighters.Tests
     /// <summary>JSON builders and a battle runner so tests define characters the same way stakeholders do.</summary>
     internal static class TestBattle
     {
+        /// <summary>The team limit most tests run with.</summary>
+        public const int DEFAULT_TEAM_CAPACITY = 3;
+
         /// <summary>A character file: named after the id, like the files the game ships.</summary>
         public static (string Name, string Json) Character(string id, int hp, int atk, params string[] abilities)
         {
@@ -76,9 +79,9 @@ namespace DesertFighters.Tests
             return CharacterLoader.Load(sources);
         }
 
-        public static BattleScript Run(CharacterRepository repository, string[] playerTeam, string[] enemyTeam, int teamCapacity = BattleSimulator.DEFAULT_TEAM_CAPACITY)
+        public static BattleScript Run(CharacterRepository repository, string[] playerTeam, string[] enemyTeam, int teamCapacity = DEFAULT_TEAM_CAPACITY)
         {
-            return BattleSimulator.Run(repository, playerTeam, enemyTeam, teamCapacity);
+            return BattleSimulator.Run(repository, playerTeam, enemyTeam, teamCapacity, teamCapacity);
         }
 
         public static List<T> Commands<T>(BattleScript script) where T : BattleCommand

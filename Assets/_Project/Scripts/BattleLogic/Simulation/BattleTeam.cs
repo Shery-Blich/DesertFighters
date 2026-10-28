@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -31,9 +30,9 @@ namespace DesertFighters.Simulation
             return order.Select(unit => unit.Id).ToList();
         }
 
-        internal void Insert(int index, BattleUnit unit)
+        internal void Add(BattleUnit unit)
         {
-            order.Insert(Math.Min(index, order.Count), unit);
+            order.Add(unit);
         }
 
         internal void Remove(BattleUnit unit)

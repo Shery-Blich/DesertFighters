@@ -32,7 +32,7 @@ flowchart LR
         Hud["BattleHud<br/>(buttons, labels)"]
         Lineups["Lineups<br/>(ids, random roll, order)"]
         Board["BattleBoard<br/>(playback + visuals)"]
-        Pool["UnitViewPool"]
+        ViewSet["UnitViewsController"]
         Views[UnitView]
         Catalog[["CharacterArtCatalog<br/>(character file to sprite + fit)"]]
     end
@@ -51,8 +51,8 @@ flowchart LR
     Script -->|"Play(script)"| Board
     Controller --> Hud
     Controller --> Lineups
-    Board --> Pool
-    Pool --> Views
+    Board --> ViewSet
+    ViewSet --> Views
     Catalog -->|"entry per character file"| Board
     Window -->|"characters written as JSON"| Writer
     Writer --> JSON
@@ -86,7 +86,7 @@ sequenceDiagram
     alt data invalid
         Ctrl-->>User: error label shown, board cleared
     else data valid
-        Ctrl->>Sim: Run(repository, playerLineup, enemyLineup, maxTeamSize)
+        Ctrl->>Sim: Run(repository, playerLineup, enemyLineup, playerCapacity, enemyCapacity)
         Note over Sim: whole battle simulated up front,<br/>no randomness: same lineups, same battle
         Sim-->>Ctrl: BattleScript (or setup error)
         Ctrl->>Board: Play(script)
@@ -203,17 +203,14 @@ The enums live in `Data/Enums/`, one per file:
 ```mermaid
 classDiagram
     class BattleSimulator {
-        +const int DEFAULT_TEAM_CAPACITY = 3
         +const int MAX_TURNS = 50
         +const int MAX_STEPS = 300
-        +Run(repository, playerLineup, enemyLineup, teamCapacity)$ BattleScript
+        +Run(repository, playerLineup, enemyLineup, playerCapacity, enemyCapacity)$ BattleScript
         ~CharacterRepository Repository
-        ~int TeamCapacity
         ~GetTeam(id) / GetOpponent(id)
         ~ChangeStats(source, target, hp, atk)
-        ~PlaceUnit(def, team, index, startingUnits)
+        ~PlaceUnit(def, team, startingUnits)
         ~RecordAbility(source, trigger)
-        ~EmitReposition(team)
         -RunAttackExchange() bool
         -ResolveUntilStable() BattleResult?
         -ResolveMoment()
@@ -270,7 +267,7 @@ A `BattleSimulator` instance is one running battle. Only the static `Run` is pub
 | Attack exchange | Both front living units attack each other at the same time |
 | Attack damage | The attacker's current atk |
 | Trigger order | See §5: moments in time order; inside a moment by trigger type, then front-most slot; equal slots of both teams act together |
-| Team capacity | The only setting: `Run`'s `teamCapacity` (default 3, set from `BattleController.maxTeamSize`) |
+| Team capacity | The only setting: `Run`'s `playerCapacity` and `enemyCapacity`, each the anchor count of that team on `BattleBoard` |
 
 ### 4.2 Target selection and effects
 
@@ -402,7 +399,6 @@ classDiagram
         -List~TextAsset~ playerTeam
         -List~TextAsset~ enemyTeam
         -bool playOnStart
-        -int maxTeamSize
         -BattleBoard board
         -LineupArranger arranger
         -BattleHud hud
@@ -425,7 +421,7 @@ classDiagram
         +ShowResult / ShowError
     }
     class Lineups {
-        +Prepare(playerFiles, enemyFiles, repository, maxTeamSize) string
+        +Prepare(playerFiles, enemyFiles, repository, playerSize, enemySize) string
         +MovePlayerUnit(from, to)
     }
     class LineupArranger {
@@ -440,18 +436,18 @@ classDiagram
         +bool IsPaused
         +float StepsPerSecond
         +event BattleEnded
-        +CreateViews(maxTeamSize)
+        +CreateViews()
         +ShowSetup(script)
         +ReorderPlayerSetup(from, to)
         +ShowCopy / HideCopy
         +Play(script)
         +Stop()
         +SetPaused(paused)
-        +Clear()
     }
-    class UnitViewPool {
-        +Acquire(team) UnitView
-        +Release(view)
+    class UnitViewsController {
+        +IReadOnlyList~UnitView~ PlayerViews
+        +IReadOnlyList~UnitView~ EnemyViews
+        +UnitView CopyView
     }
     class UnitView {
         -PopupLabel[] popups
@@ -485,8 +481,8 @@ classDiagram
     BattleController *-- BattleState
     LineupArranger --> BattleBoard
     LineupArranger --> BattleController
-    BattleBoard *-- UnitViewPool
-    UnitViewPool o-- UnitView : created once from the prefab, reused
+    BattleBoard *-- UnitViewsController
+    UnitViewsController o-- UnitView : created once from the prefab, fixed
     UnitView o-- PopupLabel : pre-placed, reused
     UnitView --> UnitAnimation
     UnitAnimation *-- AnimationTimer
@@ -496,26 +492,26 @@ classDiagram
 - **Loading:** `BattleController` reads every `.json` in `Resources/Data/Characters` on each start, sorted by name, and hands the text to the Data layer. Data and setup errors go to the error label and the console.
 - **Playback clock:** `BattleBoard` advances `stepsPerSecond` steps per second; the Inspector slider is limited to a valid range. Each step's commands go through a `switch` on the command type. Animation durations scale with the step length (capped at 0.6 s). Pausing stops both the clock and every in-flight animation.
 - **No create or destroy during a battle:**
-  - The scene holds no unit views. `BattleBoard` holds the `UnitView` prefab, and `BattleController` calls `CreateViews(maxTeamSize)` once before the first setup. `UnitViewPool` then creates `maxTeamSize` views per side plus one extra player view (the setup drag copy), all disabled, and never creates another, not on Start, Restart or Continue. The pool only hands out free views; units never appear mid-battle. Views a lineup does not use stay disabled.
-  - A view returns to its team's pool once its death animation and popups finish.
+  - The scene holds no unit views. `BattleBoard` holds the `UnitView` prefab, and `BattleController` calls `CreateViews()` once before the first setup. `UnitViewsController` then creates one view per anchor on each side plus one more (the setup drag copy, `CopyView`), all disabled, and never creates another, not on Start, Restart or Continue. Showing a unit is one path in the board: hide every view, then fill the view of the unit's team with the unit's slot number (`PlayerViews[slot]`, `EnemyViews[slot]`). The setup and the battle start both use it, so the battle start redraws the setup as it stands. Views a lineup does not use stay disabled.
+  - During a battle a unit's view is found by unit id, not by slot, because deaths move units to other slots. A view is hidden (disabled) once its death animation and popups finish.
   - Each unit view has pre-placed popup labels that take turns, so a burst of hits overwrites the oldest.
-- **Slots:** each team has an array of position anchors on `BattleBoard` (`playerAnchors`, `enemyAnchors`, under the `Layout` header). Slot *n* is at `anchors[n].position`, so the layout can be any shape. Gizmos draw a marker at each anchor. A lineup can have no more characters than its team has anchors, and no anchor may be empty; otherwise `BattleController` reports a plain error naming the team (for example `Player team has 3 characters but only 2 position anchors.`), stays in setup and logs an error. The board also refuses (and logs) a unit or copy for a slot with no anchor.
+- **Slots:** each team has an array of position anchors on `BattleBoard` (`playerAnchors`, `enemyAnchors`, under the `Layout` header). Slot *n* is at `anchors[n].position`, so the layout can be any shape. Gizmos draw a marker at each anchor. The anchor count is the team size: it is the limit passed to `BattleSimulator.Run` for that team, the size of a rolled random team and the number of unit views created. A lineup with more characters than its team has anchors is reported by the simulation (for example `Player team has 4 characters but the limit is 3.`), and an empty anchor by `BattleBoard.ValidateLayout`; either way `BattleController` stays in setup and logs an error. The board also refuses (and logs) a unit or copy for a slot with no anchor.
 - **Scene objects:**
   - `BattleSystem` holds `BattleController`.
   - `Board` holds `BattleBoard`, the `PositionAnchors` object (`Player` and `Enemy`, each with `Slot0` to `Slot2`) and the empty `UnitViews` object where the board parents the views it creates.
   - The orthographic camera has the width fitter.
   - `DebugUI` holds `BattleHud` (the Start, Pause and speed controls and the result and error labels), which `BattleController` listens to.
-- **Lineups:** the Player Team and Enemy Team lists hold references to character JSON files (`TextAsset`s from `Resources/Data/Characters`). At setup each reference becomes its id, the asset name, and the ids go to the simulation as before; an empty slot is reported as an error (`Player team slot 0 has no character file assigned.`) and a file outside the characters folder fails the usual unknown-id check. Because they are real references, a lineup follows a character when its file is renamed, and shows Missing when the file is deleted. An empty list means a random team of `maxTeamSize` characters, rolled once at startup (with the `Lineups` class's own random; the simulation has no randomness). The `Lineups` class (plain C#, no scene objects) turns the files into ids, rolls the random teams once and keeps the arranged order, so the order survives battles and a future map or camp screen can supply or receive a lineup.
+- **Lineups:** the Player Team and Enemy Team lists hold references to character JSON files (`TextAsset`s from `Resources/Data/Characters`). At setup each reference becomes its id, the asset name, and the ids go to the simulation as before; an empty slot is reported as an error (`Player team slot 0 has no character file assigned.`) and a file outside the characters folder fails the usual unknown-id check. Because they are real references, a lineup follows a character when its file is renamed, and shows Missing when the file is deleted. An empty list means a random team with one character per anchor of the team, rolled once at startup (with the `Lineups` class's own random; the simulation has no randomness). The `Lineups` class (plain C#, no scene objects) turns the files into ids, rolls the random teams once and keeps the arranged order, so the order survives battles and a future map or camp screen can supply or receive a lineup.
 - **Setup phase:**
   - On startup and when Continue is pressed after a battle the controller reloads and validates the data and lineups, then runs a dry simulation to validate them and passes its script to `BattleBoard.ShowSetup`. Starting a battle takes the same load, lineups and simulate path, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units of the battle-start command) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
   - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The battle-start command does not create or animate anything: each unit is matched by team and slot to the setup view already standing there, which takes the unit id and stats (a mismatch is logged as an error). Without setup views (`Play On Start`) the units are placed at their slots. The controller keeps one `BattleState` (Setup, Running, Ended) and tells `BattleHud` to show it. The Start button reads "Start" in setup and "Restart" while a battle runs. When the battle ends the board stays on the final state with the result showing, the pause button is not interactable and the button reads "Continue"; pressing it returns to setup. Nothing returns to setup automatically.
   - `Play On Start` skips setup and starts the battle immediately (off in the scene).
 - **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It receives EventSystem drag events (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time) and is enabled only during setup.
   - The unit nearest the press, by 2D distance (within half the smallest distance between neighbouring player anchors), is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
-  - A semi-transparent copy (`BattleBoard.ShowCopy`, a spare pooled player view) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
+  - A semi-transparent copy (`BattleBoard.ShowCopy`, the `CopyView`) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
   - Dropping inside the area reorders (insert and shift) through `BattleController.MovePlayerUnit`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Dropping outside, or an interrupted drag, snaps everything back. Enemy units are not draggable.
   - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
-- **Editing:** the lineups, `maxTeamSize`, `Play On Start` are Inspector fields on `BattleController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
+- **Editing:** the lineups and `Play On Start` are Inspector fields on `BattleController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
 
 ### 6.1 Sprite as data and the unit prefab layout
 
@@ -579,7 +575,7 @@ Assets/
 │  │  └─ BattleLogic/
 │  │     ├─ Simulation/                    simulator, team, unit, commands, ability resolver, target selector
 │  │     │  └─ Enums/                      TeamTypeEnum, BattleResult
-│  │     └─ Presentation/                  controller, HUD, lineups, board (+ playback), unit view, unit animation, view pool, art catalog, popup, timer, camera fitter
+│  │     └─ Presentation/                  controller, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
 │  └─ Tests/EditMode/                      data and simulation tests + TestBattle helpers
 └─ Scenes/GameplayScene.unity
 ```
@@ -598,6 +594,6 @@ Assets/
 | Change who attacks or the damage formula | Edit `RunAttackExchange` in `BattleSimulator` |
 | Change trigger ordering | Edit `TriggerRank` / `CompareTriggers` in `BattleSimulator` (death timing: `RemoveFinishedDying`) |
 | Add a new command | Add the class in `BattleCommands.cs`, record it from the simulator, and handle it in `BattleBoard`'s command `switch` |
-| Allow bigger teams | Raise `maxTeamSize` on `BattleController`; the board creates that many unit views per side from the prefab |
+| Allow bigger teams | Add anchors to the team on `BattleBoard`; the team size and the unit views follow the anchor count |
 | Replay a battle exactly | Run it again with the same lineups; the simulation has no randomness |
 | Change the layout | Move the slot anchors under `PositionAnchors` in the scene (add anchors to allow bigger teams) |

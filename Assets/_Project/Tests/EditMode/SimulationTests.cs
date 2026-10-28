@@ -440,6 +440,19 @@ namespace DesertFighters.Tests
         }
 
         [Test, Timeout(TIMEOUT_MS)]
+        public void TeamCapacity_IsPerTeam()
+        {
+            var repository = TestBattle.Repository(TestBattle.Character("tank", 5, 1));
+            var tooManyEnemies = BattleSimulator.Run(repository, new[] { "tank", "tank" }, new[] { "tank", "tank" }, 2, 1);
+            var tooManyPlayers = BattleSimulator.Run(repository, new[] { "tank", "tank" }, new[] { "tank" }, 1, 2);
+            var fits = BattleSimulator.Run(repository, new[] { "tank", "tank" }, new[] { "tank" }, 2, 1);
+
+            Assert.AreEqual("Enemy team has 2 characters but the limit is 1.", tooManyEnemies.Error);
+            Assert.AreEqual("Player team has 2 characters but the limit is 1.", tooManyPlayers.Error);
+            Assert.IsFalse(fits.HasError);
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
         public void FaintedUnitWithNothingPending_LeavesAtOnce_BeforeAnOnDeathOfAnother()
         {
             var repository = TestBattle.Repository(

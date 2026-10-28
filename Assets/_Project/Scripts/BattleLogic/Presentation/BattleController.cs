@@ -13,16 +13,13 @@ namespace DesertFighters.Presentation
         private const string RESOURCES_PATH = "Data/Characters";
 
         [Header("Lineups (front of the queue first)")]
-        [Tooltip("Character JSON files from Resources/Data/Characters. An empty list means a random team, rolled once at startup (up to Max Team Size characters).")]
+        [Tooltip("Character JSON files from Resources/Data/Characters. An empty list means a random team, rolled once at startup (as many characters as the team has anchors on the board).")]
         [SerializeField] private List<TextAsset> playerTeam = new List<TextAsset>();
         [SerializeField] private List<TextAsset> enemyTeam = new List<TextAsset>();
 
         [Header("Start")]
         [Tooltip("Skip setup and start the battle immediately.")]
         [SerializeField] private bool playOnStart;
-
-        [Header("Rules")]
-        [SerializeField, Min(1)] private int maxTeamSize = BattleSimulator.DEFAULT_TEAM_CAPACITY;
 
         [Header("References")]
         [SerializeField] private BattleBoard board;
@@ -59,7 +56,7 @@ namespace DesertFighters.Presentation
 
         private void Start()
         {
-            board.CreateViews(maxTeamSize);
+            board.CreateViews();
 
             if (playOnStart)
             {
@@ -128,7 +125,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, maxTeamSize);
+            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, board.GetAnchorCount(TeamTypeEnum.Player), board.GetAnchorCount(TeamTypeEnum.Enemy));
 
             if (lineupError != null)
             {
@@ -136,7 +133,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var layoutError = board.ValidateLayout(lineups.Player.Count, lineups.Enemy.Count);
+            var layoutError = board.ValidateLayout();
 
             if (layoutError != null)
             {
@@ -144,7 +141,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, maxTeamSize);
+            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, board.GetAnchorCount(TeamTypeEnum.Player), board.GetAnchorCount(TeamTypeEnum.Enemy));
 
             if (script.HasError)
             {

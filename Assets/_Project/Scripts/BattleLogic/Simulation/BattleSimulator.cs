@@ -8,9 +8,6 @@ namespace DesertFighters.Simulation
     /// <summary>Runs a whole battle up front and returns it as a script of commands. Pure C#. An instance is one running battle: both teams, the queued triggers and the script being recorded. Everything that changes the battle goes through here, so state, triggers and commands never disagree.</summary>
     public sealed class BattleSimulator
     {
-        /// <summary>The most units one team can have in the battle at once unless Run is given another limit.</summary>
-        public const int DEFAULT_TEAM_CAPACITY = 3;
-
         /// <summary>The most attack exchanges a battle can have. A battle with no result after this many ends in a Draw.</summary>
         public const int MAX_TURNS = 50;
 
@@ -40,26 +37,23 @@ namespace DesertFighters.Simulation
 
         internal CharacterRepository Repository { get; }
 
-        /// <summary>The most units one team can have in the battle at once.</summary>
-        internal int TeamCapacity { get; }
-
-        private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, int teamCapacity, BattleScript script)
+        private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, BattleScript script)
         {
             Repository = repository;
             this.playerLineup = playerLineup;
             this.enemyLineup = enemyLineup;
-            TeamCapacity = teamCapacity;
             this.script = script;
         }
 
-        /// <summary>Simulates the battle with the given lineups (front first). An invalid setup returns a script with an error and no commands. The simulation has no randomness: the same lineups always play the same way.</summary>
+        /// <summary>Simulates the battle with the given lineups (front first); each team can have at most its own capacity of characters. An invalid setup returns a script with an error and no commands. The simulation has no randomness: the same lineups always play the same way.</summary>
         public static BattleScript Run(
             CharacterRepository repository,
             IReadOnlyList<string> playerLineup,
             IReadOnlyList<string> enemyLineup,
-            int teamCapacity = DEFAULT_TEAM_CAPACITY)
+            int playerCapacity,
+            int enemyCapacity)
         {
-            var error = ValidateLineup("Player team", playerLineup, repository, teamCapacity) ?? ValidateLineup("Enemy team", enemyLineup, repository, teamCapacity);
+            var error = ValidateLineup("Player team", playerLineup, repository, playerCapacity) ?? ValidateLineup("Enemy team", enemyLineup, repository, enemyCapacity);
 
             if (error != null)
             {
@@ -67,20 +61,20 @@ namespace DesertFighters.Simulation
             }
 
             var script = new BattleScript();
-            new BattleSimulator(repository, playerLineup, enemyLineup, teamCapacity, script).RunBattle();
+            new BattleSimulator(repository, playerLineup, enemyLineup, script).RunBattle();
             return script;
         }
 
-        private static string ValidateLineup(string teamName, IReadOnlyList<string> lineup, CharacterRepository repository, int teamCapacity)
+        private static string ValidateLineup(string teamName, IReadOnlyList<string> lineup, CharacterRepository repository, int capacity)
         {
             if (lineup == null || lineup.Count == 0)
             {
                 return $"{teamName} has no characters.";
             }
 
-            if (lineup.Count > teamCapacity)
+            if (lineup.Count > capacity)
             {
-                return $"{teamName} has {lineup.Count} characters but the limit is {teamCapacity}.";
+                return $"{teamName} has {lineup.Count} characters but the limit is {capacity}.";
             }
 
             for (var i = 0; i < lineup.Count; i++)
@@ -134,7 +128,7 @@ namespace DesertFighters.Simulation
             for (var i = 0; i < lineup.Count; i++)
             {
                 var definition = Repository.Get(lineup[i]);
-                PlaceUnit(definition, team, i, startingUnits);
+                PlaceUnit(definition, team, startingUnits);
             }
         }
 
@@ -403,12 +397,12 @@ namespace DesertFighters.Simulation
             return trigger == TriggerType.OnHurt || trigger == TriggerType.OnAttack;
         }
 
-        /// <summary>Creates a starting unit, places it in its team at the index and records it for the battle start.</summary>
-        private void PlaceUnit(CharacterDefinition definition, TeamTypeEnum team, int index, List<StartingUnit> startingUnits)
+        /// <summary>Creates a starting unit, adds it to the back of its team and records it for the battle start.</summary>
+        private void PlaceUnit(CharacterDefinition definition, TeamTypeEnum team, List<StartingUnit> startingUnits)
         {
             var unit = new BattleUnit(nextUnitId++, definition, team, definition.Hp, definition.Atk);
             var battleTeam = GetTeam(team);
-            battleTeam.Insert(index, unit);
+            battleTeam.Add(unit);
 
             startingUnits.Add(new StartingUnit(
                 unit.Id,
@@ -419,12 +413,6 @@ namespace DesertFighters.Simulation
                 battleTeam.IndexOf(unit),
                 definition.Hp,
                 definition.Atk));
-        }
-
-        /// <summary>Records the team's current order so the presentation can close gaps or make room.</summary>
-        internal void EmitReposition(TeamTypeEnum team)
-        {
-            script.Add(new TeamRepositionedCommand(team, GetTeam(team).UnitIds()));
         }
 
         /// <summary>Dying units with nothing of their own pending die together in one step: they leave their team and the team closes the gap in that same step.</summary>
@@ -448,7 +436,7 @@ namespace DesertFighters.Simulation
 
             foreach (var team in finished.Select(unit => unit.Team).Distinct().OrderBy(team => team))
             {
-                EmitReposition(team);
+                script.Add(new TeamRepositionedCommand(team, GetTeam(team).UnitIds()));
             }
         }
 
