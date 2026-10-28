@@ -29,3 +29,8 @@ MonoBehaviour:
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 2
     <Offset>k__BackingField: {x: 0, y: 0}
+  - <Character>k__BackingField: {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 420f1f0369003d94e940dc52709711eb, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 2
+    <Offset>k__BackingField: {x: 0, y: 0}
