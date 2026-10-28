@@ -107,7 +107,7 @@ namespace DesertFighters.Presentation
 
         private string ValidateTeamLayout(TeamTypeEnum team, string teamName)
         {
-            var anchors = GetAnchors(team) ?? new Transform[0];
+            var anchors = GetAnchors(team);
 
             for (var i = 0; i < anchors.Length; i++)
             {
@@ -225,6 +225,11 @@ namespace DesertFighters.Presentation
 
         private void AdvanceSteps(float deltaTime)
         {
+            if (nextStep >= script.StepCount)
+            {
+                return;
+            }
+
             stepProgress += deltaTime * stepsPerSecond;
 
             while (stepProgress >= 1f && nextStep < script.StepCount)
@@ -377,9 +382,19 @@ namespace DesertFighters.Presentation
 
         private bool TryFindView(int unitId, out UnitView view)
         {
-            view = allViews.FirstOrDefault(candidate => candidate.gameObject.activeSelf && candidate.UnitId == unitId);
+            for (var i = 0; i < allViews.Count; i++)
+            {
+                var candidate = allViews[i];
 
-            return view != null;
+                if (candidate.gameObject.activeSelf && candidate.UnitId == unitId)
+                {
+                    view = candidate;
+                    return true;
+                }
+            }
+
+            view = null;
+            return false;
         }
 
         private static void DrawSlots(Transform[] anchors)

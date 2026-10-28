@@ -33,6 +33,10 @@ namespace DesertFighters.EditorTools
     {
         private const string ENTRIES = "<Entries>k__BackingField";
         private const string CHARACTER = "<Character>k__BackingField";
+        private const string SPRITE = "<Sprite>k__BackingField";
+        private const string AUTO_FIT = "<AutoFit>k__BackingField";
+        private const string SCALE = "<Scale>k__BackingField";
+        private const string OFFSET = "<Offset>k__BackingField";
 
         /// <summary>The catalog, or null when the asset does not exist.</summary>
         public static CharacterArtCatalog Load()
@@ -72,10 +76,10 @@ namespace DesertFighters.EditorTools
             var serialized = new SerializedObject(catalog);
             var entry = FindEntry(serialized, id) ?? AddEntry(serialized);
             entry.FindPropertyRelative(CHARACTER).objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(CharacterStore.GetPath(id));
-            entry.FindPropertyRelative("<Sprite>k__BackingField").objectReferenceValue = art.Sprite;
-            entry.FindPropertyRelative("<AutoFit>k__BackingField").boolValue = art.AutoFit;
-            entry.FindPropertyRelative("<Scale>k__BackingField").floatValue = art.Scale;
-            entry.FindPropertyRelative("<Offset>k__BackingField").vector2Value = art.Offset;
+            entry.FindPropertyRelative(SPRITE).objectReferenceValue = art.Sprite;
+            entry.FindPropertyRelative(AUTO_FIT).boolValue = art.AutoFit;
+            entry.FindPropertyRelative(SCALE).floatValue = art.Scale;
+            entry.FindPropertyRelative(OFFSET).vector2Value = art.Offset;
             Apply(serialized, catalog);
         }
 

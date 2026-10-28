@@ -16,7 +16,11 @@ namespace DesertFighters.Simulation
             switch (ability.Target.Type)
             {
                 case TargetType.Self:
-                    results.Add(source);
+                    if (source.IsAlive)
+                    {
+                        results.Add(source);
+                    }
+
                     break;
                 case TargetType.AllyAhead:
                     AddIfFound(results, NearestLivingAlly(allies, source, -1));
@@ -25,16 +29,16 @@ namespace DesertFighters.Simulation
                     AddIfFound(results, NearestLivingAlly(allies, source, 1));
                     break;
                 case TargetType.FirstAlly:
-                    AddIfFound(results, CollectLiving(allies, source).FirstOrDefault());
+                    AddIfFound(results, FirstLiving(allies, source));
                     break;
                 case TargetType.LastAlly:
-                    AddIfFound(results, CollectLiving(allies, source).LastOrDefault());
+                    AddIfFound(results, LastLiving(allies, source));
                     break;
                 case TargetType.FirstEnemy:
                     AddIfFound(results, enemies.FrontAlive());
                     break;
                 case TargetType.LastEnemy:
-                    AddIfFound(results, CollectLiving(enemies, null).LastOrDefault());
+                    AddIfFound(results, LastLiving(enemies, null));
                     break;
                 case TargetType.AllAllies:
                     results.AddRange(CollectLiving(allies, source));
@@ -50,7 +54,6 @@ namespace DesertFighters.Simulation
                     break;
             }
 
-            results.RemoveAll(unit => !unit.IsAlive);
             return results;
         }
 
@@ -67,14 +70,63 @@ namespace DesertFighters.Simulation
             return team.Order.Where(unit => unit.IsAlive && unit != exclude).ToList();
         }
 
+        private static BattleUnit FirstLiving(BattleTeam team, BattleUnit exclude)
+        {
+            for (var i = 0; i < team.Order.Count; i++)
+            {
+                var unit = team.Order[i];
+
+                if (unit.IsAlive && unit != exclude)
+                {
+                    return unit;
+                }
+            }
+
+            return null;
+        }
+
+        private static BattleUnit LastLiving(BattleTeam team, BattleUnit exclude)
+        {
+            for (var i = team.Order.Count - 1; i >= 0; i--)
+            {
+                var unit = team.Order[i];
+
+                if (unit.IsAlive && unit != exclude)
+                {
+                    return unit;
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>The nearest living ally in front of (direction -1) or behind (+1) the source, skipping units that are dying.</summary>
         private static BattleUnit NearestLivingAlly(BattleTeam team, BattleUnit source, int direction)
         {
             var index = team.IndexOf(source);
 
-            return direction < 0
-                ? team.Order.Take(index).LastOrDefault(unit => unit.IsAlive)
-                : team.Order.Skip(index + 1).FirstOrDefault(unit => unit.IsAlive);
+            if (direction < 0)
+            {
+                for (var i = index - 1; i >= 0; i--)
+                {
+                    if (team.Order[i].IsAlive)
+                    {
+                        return team.Order[i];
+                    }
+                }
+            }
+            else
+            {
+                for (var i = index + 1; i < team.Order.Count; i++)
+                {
+                    if (team.Order[i].IsAlive)
+                    {
+                        return team.Order[i];
+                    }
+                }
+            }
+
+            return null;
         }
     }
 }

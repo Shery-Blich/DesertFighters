@@ -174,7 +174,7 @@ namespace DesertFighters.EditorTools
 
         private void DrawListRow(string id, string label)
         {
-            var isSelected = id == selectedId && (id != null || isNew) && (id == null || !isNew);
+            var isSelected = id == selectedId && (id == null) == isNew;
             var style = new GUIStyle(EditorStyles.label) { fontStyle = isSelected ? FontStyle.Bold : FontStyle.Normal };
             var rect = EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight + 2f);
 
@@ -308,7 +308,19 @@ namespace DesertFighters.EditorTools
             var sources = ids.Select(id => ($"{id}.json", CharacterStore.ReadJson(id))).ToList();
             var errors = CharacterLoader.Load(sources).Errors;
 
-            idsWithErrors = new HashSet<string>(ids.Where(id => errors.Any(error => error.StartsWith($"{id}.json:", StringComparison.Ordinal))), StringComparer.OrdinalIgnoreCase);
+            var filesWithErrors = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var error in errors)
+            {
+                var end = error.IndexOf(".json:", StringComparison.Ordinal);
+
+                if (end >= 0)
+                {
+                    filesWithErrors.Add(error.Substring(0, end));
+                }
+            }
+
+            idsWithErrors = new HashSet<string>(ids.Where(filesWithErrors.Contains), StringComparer.OrdinalIgnoreCase);
             idsWithoutArt = new HashSet<string>(ids.Where(id => CharacterArtStore.Get(id).Sprite == null), StringComparer.OrdinalIgnoreCase);
             missingArt = CharacterArtStore.CountMissingReferences();
         }
@@ -322,7 +334,7 @@ namespace DesertFighters.EditorTools
 
             var original = isNew ? null : selectedId;
             nameError = CharacterStore.CheckName(nameText, original);
-            var (own, others) = CharacterStore.Validate(original, nameText ?? string.Empty, draft);
+            var (own, others) = CharacterStore.Validate(original, nameText ?? string.Empty, nameError, draft);
             draftErrors = own;
             otherErrors = others;
         }

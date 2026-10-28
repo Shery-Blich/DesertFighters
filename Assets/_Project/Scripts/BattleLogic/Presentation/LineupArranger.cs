@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -156,8 +155,12 @@ namespace DesertFighters.Presentation
                 return SINGLE_UNIT_TOUCH_RADIUS;
             }
 
-            var smallest = Enumerable.Range(0, count - 1)
-                .Min(slot => Vector2.Distance(board.GetPlayerSlotPosition(slot), board.GetPlayerSlotPosition(slot + 1)));
+            var smallest = float.MaxValue;
+
+            for (var slot = 0; slot < count - 1; slot++)
+            {
+                smallest = Mathf.Min(smallest, Vector2.Distance(board.GetPlayerSlotPosition(slot), board.GetPlayerSlotPosition(slot + 1)));
+            }
 
             return smallest * TOUCH_RADIUS_FRACTION;
         }
@@ -165,7 +168,21 @@ namespace DesertFighters.Presentation
         /// <summary>The occupied player slot nearest the given world point, by 2D distance.</summary>
         private int NearestSlot(Vector2 point)
         {
-            return Enumerable.Range(0, board.PlayerSetupViews.Count).OrderBy(slot => SlotDistance(slot, point)).First();
+            var nearest = 0;
+            var nearestDistance = float.MaxValue;
+
+            for (var slot = 0; slot < board.PlayerSetupViews.Count; slot++)
+            {
+                var distance = SlotDistance(slot, point);
+
+                if (distance < nearestDistance)
+                {
+                    nearest = slot;
+                    nearestDistance = distance;
+                }
+            }
+
+            return nearest;
         }
 
         private float SlotDistance(int slot, Vector2 point)
@@ -201,16 +218,28 @@ namespace DesertFighters.Presentation
         /// <summary>Slides every other unit to where it would end up if the dragged unit were dropped on the target slot.</summary>
         private void ShiftOthers()
         {
-            var order = board.PlayerSetupViews.ToList();
-            order.RemoveAt(originSlot);
-            order.Insert(targetSlot, dragView);
+            var views = board.PlayerSetupViews;
 
-            for (var slot = 0; slot < order.Count; slot++)
+            for (var i = 0; i < views.Count; i++)
             {
-                if (order[slot] != dragView)
+                if (i == originSlot)
                 {
-                    order[slot].Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
+                    continue;
                 }
+
+                // Views between the origin and the target slide one slot toward the origin; the rest stay.
+                var slot = i;
+
+                if (originSlot < targetSlot && i > originSlot && i <= targetSlot)
+                {
+                    slot = i - 1;
+                }
+                else if (originSlot > targetSlot && i >= targetSlot && i < originSlot)
+                {
+                    slot = i + 1;
+                }
+
+                views[i].Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
             }
         }
 

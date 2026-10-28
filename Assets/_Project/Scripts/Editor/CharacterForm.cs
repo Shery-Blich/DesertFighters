@@ -13,6 +13,9 @@ namespace DesertFighters.EditorTools
         private const float PREVIEW_HEIGHT = 150f;
         private const string NONE_CLASS = "None";
 
+        private static readonly string[] CLASS_NAMES = new[] { NONE_CLASS }.Concat(Enum.GetNames(typeof(CharacterClass))).ToArray();
+        private static readonly (string Label, bool Flip)[] PREVIEW_FRAMES = { ("Player (faces right)", false), ("Enemy (faces left)", true) };
+
         private string nameText;
         private CharacterDefinition character;
         private ArtDraft art;
@@ -37,9 +40,8 @@ namespace DesertFighters.EditorTools
             nameText = EditorGUILayout.TextField(new GUIContent("Name (file name)", "The character's id. It is the file name, without .json."), nameText);
             character.DisplayName = EditorGUILayout.TextField("Display name", character.DisplayName);
 
-            var classNames = new[] { NONE_CLASS }.Concat(Enum.GetNames(typeof(CharacterClass))).ToArray();
             var classIndex = character.Class.HasValue ? (int)character.Class.Value + 1 : 0;
-            classIndex = EditorGUILayout.Popup("Class", classIndex, classNames);
+            classIndex = EditorGUILayout.Popup("Class", classIndex, CLASS_NAMES);
             character.Class = classIndex == 0 ? (CharacterClass?)null : (CharacterClass)(classIndex - 1);
 
             character.Hp = EditorGUILayout.IntField("HP", character.Hp);
@@ -175,15 +177,14 @@ namespace DesertFighters.EditorTools
         private void DrawPreview()
         {
             var rect = EditorGUILayout.GetControlRect(false, PREVIEW_HEIGHT + 20f);
-            var frames = new[] { ("Player (faces right)", false), ("Enemy (faces left)", true) };
 
-            for (var i = 0; i < frames.Length; i++)
+            for (var i = 0; i < PREVIEW_FRAMES.Length; i++)
             {
                 var frame = new Rect(rect.x + i * (PREVIEW_HEIGHT + 20f), rect.y + 18f, PREVIEW_HEIGHT, PREVIEW_HEIGHT);
-                GUI.Label(new Rect(frame.x, rect.y, PREVIEW_HEIGHT + 10f, 18f), frames[i].Item1, EditorStyles.miniLabel);
+                GUI.Label(new Rect(frame.x, rect.y, PREVIEW_HEIGHT + 10f, 18f), PREVIEW_FRAMES[i].Label, EditorStyles.miniLabel);
                 EditorGUI.DrawRect(frame, new Color(0f, 0f, 0f, 0.25f));
                 GUI.BeginGroup(frame);
-                DrawSprite(new Rect(0f, 0f, frame.width, frame.height), frames[i].Item2);
+                DrawSprite(new Rect(0f, 0f, frame.width, frame.height), PREVIEW_FRAMES[i].Flip);
                 GUI.EndGroup();
             }
         }

@@ -125,7 +125,9 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, board.GetAnchorCount(TeamTypeEnum.Player), board.GetAnchorCount(TeamTypeEnum.Enemy));
+            var playerCapacity = board.GetAnchorCount(TeamTypeEnum.Player);
+            var enemyCapacity = board.GetAnchorCount(TeamTypeEnum.Enemy);
+            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, playerCapacity, enemyCapacity);
 
             if (lineupError != null)
             {
@@ -141,7 +143,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, board.GetAnchorCount(TeamTypeEnum.Player), board.GetAnchorCount(TeamTypeEnum.Enemy));
+            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, playerCapacity, enemyCapacity);
 
             if (script.HasError)
             {

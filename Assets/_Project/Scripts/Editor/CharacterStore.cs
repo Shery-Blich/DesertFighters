@@ -18,6 +18,9 @@ namespace DesertFighters.EditorTools
         private const string DRAFT_FILE_PLACEHOLDER = "(unnamed).json";
         private const string TEMP_RENAME = "__rename_temp__";
 
+        /// <summary>Characters no file name may contain. Checked on top of Path.GetInvalidFileNameChars(), which on Mac and Linux only rejects '/' and the null character.</summary>
+        private static readonly char[] WINDOWS_INVALID_NAME_CHARS = { '/', '\\', ':', '*', '?', '"', '<', '>', '|' };
+
         private static List<string> cachedIds;
         private static double cachedAt;
 
@@ -76,7 +79,7 @@ namespace DesertFighters.EditorTools
                 return "The name must not end with a dot.";
             }
 
-            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(new[] { '/', '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0)
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny(WINDOWS_INVALID_NAME_CHARS) >= 0)
             {
                 return "The name must not contain any of / \\ : * ? \" < > |";
             }
@@ -85,10 +88,10 @@ namespace DesertFighters.EditorTools
             return duplicate != null ? $"A character named '{duplicate}' already exists (names ignore upper/lower case)." : null;
         }
 
-        /// <summary>Loads every file the way the game does, with the draft standing in for its own file (the original file when renaming). Returns the errors that belong to the draft's file and the errors of all other files separately.</summary>
-        public static (List<string> Draft, List<string> Others) Validate(string originalId, string name, CharacterDefinition draft)
+        /// <summary>Loads every file the way the game does, with the draft standing in for its own file (the original file when renaming). Returns the errors that belong to the draft's file and the errors of all other files separately. nameError is the result of CheckName for the same name and original id.</summary>
+        public static (List<string> Draft, List<string> Others) Validate(string originalId, string name, string nameError, CharacterDefinition draft)
         {
-            var draftFile = CheckName(name, originalId) == null ? $"{name}.json" : DRAFT_FILE_PLACEHOLDER;
+            var draftFile = nameError == null ? $"{name}.json" : DRAFT_FILE_PLACEHOLDER;
             var sources = new List<(string Name, string Json)>();
 
             foreach (var id in ListIds().Where(id => !string.Equals(id, originalId, StringComparison.Ordinal)))

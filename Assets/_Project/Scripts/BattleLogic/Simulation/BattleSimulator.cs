@@ -35,11 +35,11 @@ namespace DesertFighters.Simulation
         /// <summary>The step of the attack exchange being resolved, or -1. Only triggers caused by that step act in pairs.</summary>
         private int attackStep = -1;
 
-        internal CharacterRepository Repository { get; }
+        private readonly CharacterRepository repository;
 
         private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, BattleScript script)
         {
-            Repository = repository;
+            this.repository = repository;
             this.playerLineup = playerLineup;
             this.enemyLineup = enemyLineup;
             this.script = script;
@@ -127,7 +127,7 @@ namespace DesertFighters.Simulation
         {
             for (var i = 0; i < lineup.Count; i++)
             {
-                var definition = Repository.Get(lineup[i]);
+                var definition = repository.Get(lineup[i]);
                 PlaceUnit(definition, team, startingUnits);
             }
         }
@@ -135,7 +135,12 @@ namespace DesertFighters.Simulation
         /// <summary>Queues OnBattleStart for every starting unit: the player's units first, each team front to back.</summary>
         private void QueueOpeningTriggers()
         {
-            foreach (var unit in playerTeam.Order.Concat(enemyTeam.Order))
+            foreach (var unit in playerTeam.Order)
+            {
+                QueueTrigger(unit, TriggerType.OnBattleStart);
+            }
+
+            foreach (var unit in enemyTeam.Order)
             {
                 QueueTrigger(unit, TriggerType.OnBattleStart);
             }
@@ -329,7 +334,25 @@ namespace DesertFighters.Simulation
         /// <summary>The nth of the unit's abilities with this trigger, or null.</summary>
         private static AbilityDefinition FindAbility(BattleUnit unit, TriggerType trigger, int n)
         {
-            return unit.Definition.Abilities.Where(ability => ability.Trigger == trigger).ElementAtOrDefault(n);
+            var abilities = unit.Definition.Abilities;
+            var matches = 0;
+
+            for (var i = 0; i < abilities.Count; i++)
+            {
+                if (abilities[i].Trigger != trigger)
+                {
+                    continue;
+                }
+
+                if (matches == n)
+                {
+                    return abilities[i];
+                }
+
+                matches++;
+            }
+
+            return null;
         }
 
         /// <summary>Records that the source's ability activated, in the current step.</summary>
@@ -427,16 +450,26 @@ namespace DesertFighters.Simulation
 
             script.BeginStep();
 
+            var playerLost = false;
+            var enemyLost = false;
+
             foreach (var unit in finished)
             {
                 dying.Remove(unit);
                 script.Add(new UnitDiedCommand(unit.Id));
                 GetTeam(unit.Team).Remove(unit);
+                playerLost |= unit.Team == TeamTypeEnum.Player;
+                enemyLost |= unit.Team == TeamTypeEnum.Enemy;
             }
 
-            foreach (var team in finished.Select(unit => unit.Team).Distinct().OrderBy(team => team))
+            if (playerLost)
             {
-                script.Add(new TeamRepositionedCommand(team, GetTeam(team).UnitIds()));
+                script.Add(new TeamRepositionedCommand(TeamTypeEnum.Player, playerTeam.UnitIds()));
+            }
+
+            if (enemyLost)
+            {
+                script.Add(new TeamRepositionedCommand(TeamTypeEnum.Enemy, enemyTeam.UnitIds()));
             }
         }
 

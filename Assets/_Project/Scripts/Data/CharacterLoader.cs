@@ -82,7 +82,7 @@ namespace DesertFighters.Data
         {
             var match = UNKNOWN_FIELD.Match(exception.Message);
 
-            if (!match.Success || !(exception is JsonSerializationException serialization))
+            if (!match.Success || exception is not JsonSerializationException serialization)
             {
                 return exception.Message;
             }

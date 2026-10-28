@@ -206,7 +206,7 @@ classDiagram
         +const int MAX_TURNS = 50
         +const int MAX_STEPS = 300
         +Run(repository, playerLineup, enemyLineup, playerCapacity, enemyCapacity)$ BattleScript
-        ~CharacterRepository Repository
+        -CharacterRepository repository
         ~GetTeam(id) / GetOpponent(id)
         ~ChangeStats(source, target, hp, atk)
         ~PlaceUnit(def, team, startingUnits)
