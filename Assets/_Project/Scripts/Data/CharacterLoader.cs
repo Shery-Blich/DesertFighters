@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 
 namespace DesertFighters.Data
 {
-    /// <summary>Parses and validates character JSON files into a repository.</summary>
     public static class CharacterLoader
     {
         private static readonly JsonSerializerSettings SETTINGS = new JsonSerializerSettings
@@ -13,7 +14,9 @@ namespace DesertFighters.Data
             MissingMemberHandling = MissingMemberHandling.Error
         };
 
-        /// <summary>Loads every (file name, json) pair; each character's id is its file name without extension. Any error leaves the repository empty; the errors are on the repository.</summary>
+        private static readonly Regex UNKNOWN_FIELD = new Regex("^Could not find member '([^']*)' on object of type");
+
+        /// <summary>Any error leaves the repository empty; the errors are on the repository.</summary>
         public static CharacterRepository Load(IEnumerable<(string Name, string Json)> sources)
         {
             var errors = new List<string>();
@@ -22,13 +25,16 @@ namespace DesertFighters.Data
 
             foreach (var (name, json) in sources)
             {
-                if (!TryParse(name, json, errors, out var character))
+                if (!TryRead(json, out var character, out var readError))
                 {
+                    errors.Add($"{name}: {readError}");
                     continue;
                 }
 
                 character.Id = Path.GetFileNameWithoutExtension(name);
-                CharacterValidator.Validate(name, character, errors);
+                var problems = new List<string>();
+                CharacterValidator.Validate(character, problems);
+                errors.AddRange(problems.Select(problem => $"{name}: {problem}"));
 
                 if (fileById.TryGetValue(character.Id, out var firstFile))
                 {
@@ -40,12 +46,41 @@ namespace DesertFighters.Data
                 characters.Add(character);
             }
 
-            ValidateSummonReferences(characters, fileById, errors);
-
             return new CharacterRepository(errors.Count == 0 ? characters : new List<CharacterDefinition>(), errors);
         }
 
-        private static bool TryParse(string name, string json, List<string> errors, out CharacterDefinition character)
+        /// <summary>Parses and validates one character's JSON the way Load does, and returns the messages without a file name. Empty when the character is fine. The duplicate-name check is not part of it.</summary>
+        public static List<string> ValidateJson(string json)
+        {
+            var errors = new List<string>();
+
+            if (TryRead(json, out var character, out var readError))
+            {
+                CharacterValidator.Validate(character, errors);
+            }
+            else
+            {
+                errors.Add(readError);
+            }
+
+            return errors;
+        }
+
+        /// <summary>Does not run the game rules, so a file that is merely invalid can still be opened.</summary>
+        public static bool TryParse(string name, string json, out CharacterDefinition character, out string error)
+        {
+            if (!TryRead(json, out character, out var readError))
+            {
+                error = $"{name}: {readError}";
+                return false;
+            }
+
+            character.Id = Path.GetFileNameWithoutExtension(name);
+            error = string.Empty;
+            return true;
+        }
+
+        private static bool TryRead(string json, out CharacterDefinition character, out string error)
         {
             try
             {
@@ -54,36 +89,29 @@ namespace DesertFighters.Data
             catch (JsonException exception)
             {
                 character = null;
-                errors.Add($"{name}: {exception.Message}");
+                error = PlainMessage(exception);
                 return false;
             }
 
-            if (character == null)
-            {
-                errors.Add($"{name}: the file does not contain a character.");
-                return false;
-            }
-
-            return true;
+            error = "the file does not contain a character.";
+            return character != null;
         }
 
-        private static void ValidateSummonReferences(
-            List<CharacterDefinition> characters,
-            Dictionary<string, string> fileById,
-            List<string> errors)
+        /// <summary>Newtonsoft's unknown-field error names the C# type; this names the field and where it is instead, e.g. "abilities[0]: 'atack' is not a known field.". Every other message passes through.</summary>
+        private static string PlainMessage(JsonException exception)
         {
-            foreach (var character in characters)
-            {
-                for (var i = 0; i < character.Abilities.Count; i++)
-                {
-                    var effect = character.Abilities[i]?.Effect;
+            var match = UNKNOWN_FIELD.Match(exception.Message);
 
-                    if (effect?.Type == EffectType.Summon && !string.IsNullOrWhiteSpace(effect.SummonId) && !fileById.ContainsKey(effect.SummonId))
-                    {
-                        errors.Add($"{fileById[character.Id]}: abilities[{i}].effect: summonId '{effect.SummonId}' does not match any character file name.");
-                    }
-                }
+            if (!match.Success || exception is not JsonSerializationException serialization)
+            {
+                return exception.Message;
             }
+
+            var field = match.Groups[1].Value;
+            var path = serialization.Path ?? string.Empty;
+            var parent = path.EndsWith(field, StringComparison.Ordinal) ? path.Substring(0, path.Length - field.Length).TrimEnd('.') : path;
+
+            return parent.Length > 0 ? $"{parent}: '{field}' is not a known field." : $"'{field}' is not a known field.";
         }
     }
 }

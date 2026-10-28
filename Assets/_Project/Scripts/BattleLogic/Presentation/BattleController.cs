@@ -3,83 +3,60 @@ using System.Collections.Generic;
 using System.Linq;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
-using TMPro;
 using UnityEngine;
-using UnityEngine.Serialization;
-using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Holds the battle setup edited in the inspector, shows the lineups for arranging (setup), asks the simulation for a battle script when Start is pressed and hands it to the board, and drives the start, pause and speed controls plus the result and error display. After a battle it returns to setup with the same order. The scene itself (board, views, UI) is built in the editor, not by this component.</summary>
     public sealed class BattleController : MonoBehaviour
     {
         private const string RESOURCES_PATH = "Data/Characters";
 
         [Header("Lineups (front of the queue first)")]
-        [Tooltip("An empty list means a random team, rolled once at startup (up to Max Team Size characters).")]
-        [SerializeField, FormerlySerializedAs("teamA")] private List<string> playerTeam = new List<string>();
-        [SerializeField, FormerlySerializedAs("teamB")] private List<string> enemyTeam = new List<string>();
+        [Tooltip("Character JSON files from Resources/Data/Characters. An empty list means a random team, rolled once at startup (as many characters as the team has anchors on the board).")]
+        [SerializeField] private List<TextAsset> playerTeam = new List<TextAsset>();
+        [SerializeField] private List<TextAsset> enemyTeam = new List<TextAsset>();
 
         [Header("Start")]
         [Tooltip("Skip setup and start the battle immediately.")]
         [SerializeField] private bool playOnStart;
 
-        [Header("Setup")]
-        [Tooltip("Seconds the finished battle stays on screen before the board returns to setup.")]
-        [SerializeField, Min(0f)] private float setupReturnDelay = 1.5f;
-
-        [Header("Rules")]
-        [SerializeField, Min(1)] private int maxTeamSize = BattleSimulator.DEFAULT_TEAM_CAPACITY;
-
         [Header("References")]
         [SerializeField] private BattleBoard board;
         [SerializeField] private LineupArranger arranger;
+        [SerializeField] private BattleHud hud;
 
-        [Header("UI")]
-        [SerializeField] private Button startButton;
-        [SerializeField] private TMP_Text startLabel;
-        [SerializeField] private Button pauseButton;
-        [SerializeField] private TMP_Text pauseLabel;
-        [SerializeField] private Slider speedSlider;
-        [SerializeField] private TMP_Text speedLabel;
-        [SerializeField] private TMP_Text resultLabel;
-        [SerializeField] private TMP_Text errorLabel;
-
-        private readonly System.Random lineupRandom = new System.Random();
-        private List<string> playerLineup;
-        private List<string> enemyLineup;
-        private bool battleRunning;
+        private readonly Lineups lineups = new Lineups();
+        private BattleState state = BattleState.Setup;
 
         private void Awake()
         {
-            speedSlider.minValue = BattleBoard.MIN_STEPS_PER_SECOND;
-            speedSlider.maxValue = BattleBoard.MAX_STEPS_PER_SECOND;
-            speedSlider.SetValueWithoutNotify(board.StepsPerSecond);
-            RefreshSpeedLabel();
-            resultLabel.text = string.Empty;
-            errorLabel.text = string.Empty;
+            hud.SetSpeedRange(BattleBoard.MIN_STEPS_PER_SECOND, BattleBoard.MAX_STEPS_PER_SECOND, board.StepsPerSecond);
+            hud.ClearResult();
+            hud.ClearError();
             arranger.enabled = false;
-            RefreshStartLabel();
+            RefreshHud();
         }
 
         private void OnEnable()
         {
-            startButton.onClick.AddListener(OnStartClicked);
-            pauseButton.onClick.AddListener(OnPauseClicked);
-            speedSlider.onValueChanged.AddListener(OnSpeedChanged);
+            hud.StartClicked += OnStartClicked;
+            hud.PauseClicked += OnPauseClicked;
+            hud.SpeedChanged += OnSpeedChanged;
             board.BattleEnded += OnBattleEnded;
         }
 
         private void OnDisable()
         {
-            startButton.onClick.RemoveListener(OnStartClicked);
-            pauseButton.onClick.RemoveListener(OnPauseClicked);
-            speedSlider.onValueChanged.RemoveListener(OnSpeedChanged);
+            hud.StartClicked -= OnStartClicked;
+            hud.PauseClicked -= OnPauseClicked;
+            hud.SpeedChanged -= OnSpeedChanged;
             board.BattleEnded -= OnBattleEnded;
         }
 
         private void Start()
         {
+            board.CreateViews();
+
             if (playOnStart)
             {
                 StartBattle();
@@ -90,100 +67,106 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Reloads the character JSON, simulates a battle with the current lineups and plays it. Returns false when something was invalid; the board is then cleared and the error is shown.</summary>
+        /// <summary>Reloads the character JSON on every start, so data edits are picked up.</summary>
         public bool StartBattle()
         {
-            CancelInvoke(nameof(EnterSetup));
-            resultLabel.text = string.Empty;
-            var repository = LoadCharacters();
+            hud.ClearResult();
+            var script = Simulate();
 
-            if (!repository.IsValid)
+            if (script == null)
             {
-                return Fail(string.Join("\n", repository.Errors));
+                return false;
             }
 
-            PrepareLineups(repository);
-            Debug.Log($"Player: {string.Join(", ", playerLineup)} vs Enemy: {string.Join(", ", enemyLineup)}");
-            var script = BattleSimulator.Run(repository, playerLineup, enemyLineup, maxTeamSize);
-
-            if (script.HasError)
-            {
-                return Fail(script.Error);
-            }
-
-            errorLabel.text = string.Empty;
+            Debug.Log($"Player: {string.Join(", ", lineups.Player)} vs Enemy: {string.Join(", ", lineups.Enemy)}");
+            hud.ClearError();
             arranger.enabled = false;
-            battleRunning = true;
+            state = BattleState.Running;
             board.Play(script);
-            RefreshPause();
-            RefreshStartLabel();
+            RefreshHud();
             return true;
         }
 
-        /// <summary>Moves the player's unit at slot from to slot to, shifting the units in between, in the lineup and on the board. Called by the arranger when a drag is dropped.</summary>
         public void MovePlayerUnit(int from, int to)
         {
-            var id = playerLineup[from];
-            playerLineup.RemoveAt(from);
-            playerLineup.Insert(to, id);
+            lineups.MovePlayerUnit(from, to);
             board.ReorderPlayerSetup(from, to);
         }
 
-        /// <summary>Shows both lineups on the board and enables dragging. Returns false when something was invalid; the board is then cleared and the error is shown.</summary>
         private bool EnterSetup()
         {
+            var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
+
+            if (repository == null)
+            {
+                return false;
+            }
+
+            var error = BattleSimulator.ValidateLineup(TeamTypeEnum.Player, lineups.Player, repository, playerCapacity)
+                ?? BattleSimulator.ValidateLineup(TeamTypeEnum.Enemy, lineups.Enemy, repository, enemyCapacity);
+
+            if (error != null)
+            {
+                Fail(error);
+                return false;
+            }
+
+            var startingUnits = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Player, lineups.Player, repository, 0);
+            startingUnits.AddRange(BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, lineups.Enemy, repository, lineups.Player.Count));
+
+            hud.ClearError();
+            state = BattleState.Setup;
+            board.ShowSetup(startingUnits);
+            arranger.enabled = true;
+            RefreshHud();
+            return true;
+        }
+
+        private BattleScript Simulate()
+        {
+            var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
+
+            if (repository == null)
+            {
+                return null;
+            }
+
+            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, playerCapacity, enemyCapacity);
+
+            if (script.HasError)
+            {
+                Fail(script.Error);
+                return null;
+            }
+
+            return script;
+        }
+
+        private CharacterRepository PrepareLineups(out int playerCapacity, out int enemyCapacity)
+        {
+            playerCapacity = board.GetAnchorCount(TeamTypeEnum.Player);
+            enemyCapacity = board.GetAnchorCount(TeamTypeEnum.Enemy);
             var repository = LoadCharacters();
 
             if (!repository.IsValid)
             {
-                return Fail(string.Join("\n", repository.Errors));
+                Fail(string.Join("\n", repository.Errors));
+                return null;
             }
 
-            PrepareLineups(repository);
+            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, playerCapacity, enemyCapacity)
+                ?? board.ValidateLayout();
 
-            // The simulation owns the lineup rules, so a dry run reports bad ids or sizes now rather than at Start. It uses its own Random, so the lineup rolls are unaffected.
-            var check = BattleSimulator.Run(repository, playerLineup, enemyLineup, maxTeamSize);
-
-            if (check.HasError)
+            if (lineupError != null)
             {
-                return Fail(check.Error);
+                Fail(lineupError);
+                return null;
             }
 
-            errorLabel.text = string.Empty;
-            battleRunning = false;
-            board.ShowSetup(check);
-            arranger.enabled = true;
-            RefreshPause();
-            RefreshStartLabel();
-            return true;
+            return repository;
         }
 
-        /// <summary>Builds both lineups once: the inspector list, or a random team when the list is empty. Later calls keep the arranged order.</summary>
-        private void PrepareLineups(CharacterRepository repository)
-        {
-            playerLineup ??= playerTeam.Count > 0 ? new List<string>(playerTeam) : RandomLineup(repository);
-            enemyLineup ??= enemyTeam.Count > 0 ? new List<string>(enemyTeam) : RandomLineup(repository);
-        }
-
-        /// <summary>A full team of characters picked at random from every loaded character; the same character may appear more than once.</summary>
-        private List<string> RandomLineup(CharacterRepository repository)
-        {
-            var lineup = new List<string>(maxTeamSize);
-
-            if (repository.Ids.Count == 0)
-            {
-                return lineup;
-            }
-
-            for (var i = 0; i < maxTeamSize; i++)
-            {
-                lineup.Add(repository.Ids[lineupRandom.Next(repository.Ids.Count)]);
-            }
-
-            return lineup;
-        }
-
-        /// <summary>Reads every character JSON in Resources, sorted by name so error output is stable.</summary>
+        /// <summary>Sorted by name so error output is stable.</summary>
         private static CharacterRepository LoadCharacters()
         {
             var assets = Resources.LoadAll<TextAsset>(RESOURCES_PATH);
@@ -194,61 +177,51 @@ namespace DesertFighters.Presentation
             return CharacterLoader.Load(sources);
         }
 
-        private bool Fail(string error)
+        private void Fail(string error)
         {
-            errorLabel.text = error;
+            hud.ShowError(error);
             Debug.LogError(error);
             arranger.enabled = false;
-            battleRunning = false;
+            state = BattleState.Setup;
             board.Stop();
-            RefreshPause();
-            RefreshStartLabel();
-            return false;
+            RefreshHud();
         }
 
         private void OnStartClicked()
         {
-            StartBattle();
+            if (state == BattleState.Ended)
+            {
+                hud.ClearResult();
+                EnterSetup();
+            }
+            else
+            {
+                StartBattle();
+            }
         }
 
         private void OnPauseClicked()
         {
             board.SetPaused(!board.IsPaused);
-            RefreshPause();
-        }
-
-        private void RefreshPause()
-        {
-            pauseButton.interactable = battleRunning;
-            pauseLabel.text = board.IsPaused ? "Resume" : "Pause";
-        }
-
-        private void RefreshStartLabel()
-        {
-            startLabel.text = battleRunning ? "Restart" : "Start";
+            RefreshHud();
         }
 
         private void OnSpeedChanged(float value)
         {
             board.StepsPerSecond = value;
-            RefreshSpeedLabel();
+            hud.ShowSpeed(board.StepsPerSecond);
         }
 
         private void OnBattleEnded(BattleResult result)
         {
-            resultLabel.text = result switch
-            {
-                BattleResult.PlayerWins => "Player wins!",
-                BattleResult.EnemyWins => "Enemy wins",
-                _ => "Draw"
-            };
-
-            Invoke(nameof(EnterSetup), setupReturnDelay);
+            hud.ShowResult(result);
+            state = BattleState.Ended;
+            RefreshHud();
         }
 
-        private void RefreshSpeedLabel()
+        private void RefreshHud()
         {
-            speedLabel.text = $"Speed: {board.StepsPerSecond:0.0} steps/s";
+            hud.ShowState(state, board.IsPaused);
         }
     }
 }

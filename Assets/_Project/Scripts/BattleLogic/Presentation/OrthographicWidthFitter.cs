@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Widens the orthographic view on narrow (portrait) screens so both teams always fit.</summary>
     public sealed class OrthographicWidthFitter : MonoBehaviour
     {
         [Header("References")]
@@ -12,7 +11,19 @@ namespace DesertFighters.Presentation
         [SerializeField] private float minOrthographicSize = 5f;
         [SerializeField] private float requiredHalfWidth = 9f;
 
+        private void Start()
+        {
+            Fit();
+        }
+
+#if UNITY_EDITOR
         private void Update()
+        {
+            Fit();
+        }
+#endif
+
+        private void Fit()
         {
             fittedCamera.orthographicSize = Mathf.Max(minOrthographicSize, requiredHalfWidth / fittedCamera.aspect);
         }

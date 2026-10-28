@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
 using UnityEngine.Serialization;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Shows the lineups before a battle (setup), plays a BattleScript step by step and turns its commands into visuals: spawns, moves and animates unit views. Contains no rules; it only shows the values commands carry, at the chosen game speed.</summary>
     public sealed class BattleBoard : MonoBehaviour
     {
         private const float MAX_ANIMATION_SECONDS = 0.6f;
@@ -20,18 +19,20 @@ namespace DesertFighters.Presentation
         [SerializeField, Range(MIN_STEPS_PER_SECOND, MAX_STEPS_PER_SECOND)] private float stepsPerSecond = 1.5f;
 
         [Header("Layout")]
-        [SerializeField, FormerlySerializedAs("teamAFront")] private Transform playerFront;
-        [SerializeField, FormerlySerializedAs("teamBFront")] private Transform enemyFront;
-        [SerializeField] private float slotSpacing = 1.7f;
+        [Tooltip("Where each player slot is, front slot first. The team can have no more characters than it has anchors.")]
+        [SerializeField] private Transform[] playerAnchors;
+        [Tooltip("Where each enemy slot is, front slot first. The team can have no more characters than it has anchors.")]
+        [SerializeField] private Transform[] enemyAnchors;
 
         [Header("Unit views")]
-        [Tooltip("Pre-placed views for player units, reused for every one. Needs at least two per unit of the team, plus a few spares for units still dying.")]
-        [SerializeField] private UnitView[] playerViews;
-        [Tooltip("Pre-placed views for enemy units, reused for every one. Needs at least two per unit of the team, plus a few spares for units still dying.")]
-        [SerializeField] private UnitView[] enemyViews;
+        [Tooltip("The unit prefab. The board creates all its views from it once, on the first setup.")]
+        [SerializeField] private UnitView unitViewPrefab;
+        [Tooltip("Where the created views are parented.")]
+        [SerializeField] private Transform viewsParent;
 
-        [Header("Editor preview")]
-        [SerializeField, Min(1)] private int previewSlotsPerTeam = 5;
+        [Header("Art")]
+        [Tooltip("Sprites and fit settings per character. Optional: without it, or for a character with no entry, units show the tinted placeholder square.")]
+        [SerializeField] private CharacterArtCatalog artCatalog;
 
         [Header("Colors")]
         [SerializeField, FormerlySerializedAs("teamAColor")] private Color playerColor = new Color(0.35f, 0.6f, 0.95f);
@@ -40,12 +41,12 @@ namespace DesertFighters.Presentation
         [SerializeField] private Color buffColor = new Color(0.4f, 1f, 0.5f);
         [SerializeField] private Color abilityColor = new Color(1f, 0.9f, 0.4f);
 
-        private readonly List<UnitView> activeViews = new List<UnitView>();
-        private readonly Stack<UnitView> freePlayerViews = new Stack<UnitView>();
-        private readonly Stack<UnitView> freeEnemyViews = new Stack<UnitView>();
+        private readonly List<UnitView> allViews = new List<UnitView>();
 
-        private readonly List<UnitView> playerSetupViews = new List<UnitView>();
+        /// <summary>A drag reorders this list, not the views' places in the controller.</summary>
+        private readonly List<UnitView> playerSetupOrder = new List<UnitView>();
 
+        private UnitViewsController views;
         private BattleScript script;
         private int nextCommand;
         private int nextStep;
@@ -55,26 +56,12 @@ namespace DesertFighters.Presentation
 
         public bool IsPaused { get; private set; }
 
-        /// <summary>The player's setup views, front slot first.</summary>
-        public IReadOnlyList<UnitView> PlayerSetupViews => playerSetupViews;
+        public IReadOnlyList<UnitView> PlayerSetupViews => playerSetupOrder;
 
         public float StepsPerSecond
         {
             get => stepsPerSecond;
             set => stepsPerSecond = Mathf.Clamp(value, MIN_STEPS_PER_SECOND, MAX_STEPS_PER_SECOND);
-        }
-
-        private void Awake()
-        {
-            for (var i = 0; i < playerViews.Length; i++)
-            {
-                Release(playerViews[i]);
-            }
-
-            for (var i = 0; i < enemyViews.Length; i++)
-            {
-                Release(enemyViews[i]);
-            }
         }
 
         private void Update()
@@ -95,15 +82,54 @@ namespace DesertFighters.Presentation
         private void OnDrawGizmos()
         {
             Gizmos.color = playerColor;
-            DrawSlots(playerFront, Vector3.left);
+            DrawSlots(playerAnchors);
             Gizmos.color = enemyColor;
-            DrawSlots(enemyFront, Vector3.right);
+            DrawSlots(enemyAnchors);
         }
 
-        /// <summary>Clears the board and starts playing the script from its first step.</summary>
+        public int GetAnchorCount(TeamTypeEnum team)
+        {
+            var anchors = GetAnchors(team);
+
+            return anchors?.Length ?? 0;
+        }
+
+        public string ValidateLayout()
+        {
+            return ValidateTeamLayout(TeamTypeEnum.Player, "Player team") ?? ValidateTeamLayout(TeamTypeEnum.Enemy, "Enemy team");
+        }
+
+        private string ValidateTeamLayout(TeamTypeEnum team, string teamName)
+        {
+            var anchors = GetAnchors(team);
+
+            for (var i = 0; i < anchors.Length; i++)
+            {
+                if (anchors[i] == null)
+                {
+                    return $"{teamName} position anchor {i} is not assigned.";
+                }
+            }
+
+            return null;
+        }
+
+        public void CreateViews()
+        {
+            if (views != null)
+            {
+                return;
+            }
+
+            views = new UnitViewsController(unitViewPrefab, viewsParent, GetAnchorCount(TeamTypeEnum.Player), GetAnchorCount(TeamTypeEnum.Enemy));
+            allViews.AddRange(views.PlayerViews);
+            allViews.AddRange(views.EnemyViews);
+            allViews.Add(views.CopyView);
+        }
+
+        /// <summary>Its battle start redraws both lineups, which looks the same as the setup that may be showing.</summary>
         public void Play(BattleScript battleScript)
         {
-            Clear();
             script = battleScript;
             nextCommand = 0;
             nextStep = 0;
@@ -111,111 +137,91 @@ namespace DesertFighters.Presentation
             IsPaused = false;
         }
 
-        /// <summary>Stops playback and clears the board.</summary>
         public void Stop()
         {
-            Clear();
+            HideAll();
             script = null;
         }
 
-        /// <summary>Clears the board and shows both lineups at their slots, front first, taken from the starting spawns of a script. The script is not played. Animations run, even if a battle was paused.</summary>
-        public void ShowSetup(BattleScript setupScript)
+        /// <summary>Animations run, even if a battle was paused.</summary>
+        public void ShowSetup(IReadOnlyList<StartingUnit> startingUnits)
         {
-            Clear();
             script = null;
             IsPaused = false;
-
-            foreach (var spawn in setupScript.Commands.OfType<UnitSpawnedCommand>().Where(command => command.Step == 0 && command.SummonerId == -1))
-            {
-                var view = Spawn(spawn.Team, spawn.Slot, spawn.UnitId, spawn.DisplayName, spawn.Hp, spawn.Atk);
-
-                if (view != null && spawn.Team == TeamTypeEnum.Player)
-                {
-                    playerSetupViews.Add(view);
-                }
-            }
+            ShowLineups(startingUnits);
         }
 
-        /// <summary>The world position of a player slot.</summary>
         public Vector3 GetPlayerSlotPosition(int slot)
         {
             return GetSlotPosition(TeamTypeEnum.Player, slot);
         }
 
-        /// <summary>Moves a player setup view to a new place in the slot order, shifting those in between. Positions are not changed.</summary>
+        /// <summary>Positions are not changed.</summary>
         public void ReorderPlayerSetup(int from, int to)
         {
-            var view = playerSetupViews[from];
-            playerSetupViews.RemoveAt(from);
-            playerSetupViews.Insert(to, view);
+            var view = playerSetupOrder[from];
+            playerSetupOrder.RemoveAt(from);
+            playerSetupOrder.Insert(to, view);
         }
 
-        /// <summary>Shows a semi-transparent copy of a player unit at a slot, using a spare player view. Returns null when there is none.</summary>
         public UnitView ShowCopy(UnitView source, int slot, float alpha)
         {
-            var copy = Spawn(TeamTypeEnum.Player, slot, -1, source.DisplayName, source.Hp, source.Atk);
-
-            if (copy != null)
-            {
-                copy.SetPreview(alpha);
-            }
-
-            return copy;
+            Fill(views.CopyView, TeamTypeEnum.Player, slot, -1, source.DisplayName, source.ClassName, source.Art, source.Hp, source.Atk);
+            views.CopyView.SetPreview(alpha);
+            return views.CopyView;
         }
 
-        /// <summary>Returns a copy to the pool.</summary>
-        public void HideCopy(UnitView copy)
+        public void HideCopy()
         {
-            if (copy == null)
-            {
-                return;
-            }
-
-            activeViews.Remove(copy);
-            Release(copy);
+            views.CopyView.gameObject.SetActive(false);
         }
 
-        /// <summary>Pauses or resumes playback and all animations. Ignored when no script is playing (setup).</summary>
+        /// <summary>Ignored when no script is playing (setup).</summary>
         public void SetPaused(bool paused)
         {
             IsPaused = paused && script != null;
         }
 
-        /// <summary>Returns every unit view to the pool.</summary>
-        public void Clear()
+        private void HideAll()
         {
-            playerSetupViews.Clear();
+            playerSetupOrder.Clear();
 
-            for (var i = activeViews.Count - 1; i >= 0; i--)
+            foreach (var view in allViews)
             {
-                Release(activeViews[i]);
+                view.gameObject.SetActive(false);
             }
-
-            activeViews.Clear();
         }
 
-        /// <summary>Advances every view's animations by deltaTime and recycles the ones that finished dying. Not called while paused.</summary>
         private void Tick(float deltaTime)
         {
-            for (var i = activeViews.Count - 1; i >= 0; i--)
+            foreach (var view in allViews)
             {
-                activeViews[i].Tick(deltaTime);
-
-                if (activeViews[i].IsFinished)
+                if (!view.gameObject.activeSelf)
                 {
-                    Release(activeViews[i]);
-                    activeViews.RemoveAt(i);
+                    continue;
+                }
+
+                view.Tick(deltaTime);
+
+                if (view.IsFinished)
+                {
+                    view.gameObject.SetActive(false);
                 }
             }
         }
 
         private void AdvanceSteps(float deltaTime)
         {
-            stepProgress += deltaTime * stepsPerSecond;
-
-            while (stepProgress >= 1f && nextStep < script.StepCount)
+            if (nextStep >= script.StepCount)
             {
-                stepProgress -= 1f;
+                return;
+            }
+
+            stepProgress = Mathf.Min(stepProgress + deltaTime * stepsPerSecond, 1f);
+
+            if (stepProgress >= 1f)
+            {
+                stepProgress = 0f;
                 PlayStep(nextStep);
                 nextStep++;
             }
@@ -238,15 +244,14 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Shows one command. stepSeconds is the length of a playback step; animations scale with it.</summary>
         private void Apply(BattleCommand command, float stepSeconds)
         {
             var duration = Mathf.Min(stepSeconds * 0.8f, MAX_ANIMATION_SECONDS);
 
             switch (command)
             {
-                case UnitSpawnedCommand spawned:
-                    ShowSpawned(spawned, duration);
+                case BattleStartedCommand started:
+                    ShowLineups(started.Units);
                     break;
                 case AbilityTriggeredCommand ability:
                     ShowAbility(ability, duration);
@@ -266,33 +271,28 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Takes a free view from the team's pool, places it at the slot, shows it and sets it up. Returns null (and logs) when the pool is empty.</summary>
-        private UnitView Spawn(TeamTypeEnum team, int slot, int unitId, string displayName, int hp, int atk)
+        private void Fill(UnitView view, TeamTypeEnum team, int slot, int unitId, string displayName, string className, CharacterArtCatalog.Entry art, int hp, int atk)
         {
-            var isPlayer = team == TeamTypeEnum.Player;
-            var freeViews = isPlayer ? freePlayerViews : freeEnemyViews;
-
-            if (freeViews.Count == 0)
-            {
-                Debug.LogError($"BattleBoard has no free {(isPlayer ? "player" : "enemy")} unit view. Add more views to that team on the board.");
-                return null;
-            }
-
-            var view = freeViews.Pop();
             view.transform.position = GetSlotPosition(team, slot);
             view.gameObject.SetActive(true);
-            view.Initialize(unitId, displayName, isPlayer ? playerColor : enemyColor, hp, atk);
-            activeViews.Add(view);
-            return view;
+            view.Initialize(unitId, displayName, className, team, team == TeamTypeEnum.Player ? playerColor : enemyColor, art, art != null ? artCatalog.UnitHeight : 0f, hp, atk);
         }
 
-        private void ShowSpawned(UnitSpawnedCommand command, float duration)
+        /// <summary>View i is slot i at the battle start; during the battle units are found by unit id, since deaths move units between slots.</summary>
+        private void ShowLineups(IReadOnlyList<StartingUnit> startingUnits)
         {
-            var view = Spawn(command.Team, command.Slot, command.UnitId, command.DisplayName, command.Hp, command.Atk);
+            HideAll();
 
-            if (view != null)
+            foreach (var unit in startingUnits)
             {
-                view.PlaySpawn(duration);
+                var isPlayer = unit.Team == TeamTypeEnum.Player;
+                var view = (isPlayer ? views.PlayerViews : views.EnemyViews)[unit.Slot];
+                Fill(view, unit.Team, unit.Slot, unit.UnitId, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+
+                if (isPlayer)
+                {
+                    playerSetupOrder.Add(view);
+                }
             }
         }
 
@@ -300,8 +300,8 @@ namespace DesertFighters.Presentation
         {
             if (TryFindView(command.SourceId, out var view))
             {
-                view.PlayPulse(duration);
-                view.PlayFlash(abilityColor, duration);
+                view.Animation.PlayPulse(duration);
+                view.Animation.PlayFlash(abilityColor, duration);
             }
         }
 
@@ -309,7 +309,7 @@ namespace DesertFighters.Presentation
         {
             if (TryFindView(command.AttackerId, out var attacker) && TryFindView(command.TargetId, out var target))
             {
-                attacker.PlayLunge(target.transform.position, duration);
+                attacker.Animation.PlayLunge(target.transform.position, duration);
             }
         }
 
@@ -327,11 +327,11 @@ namespace DesertFighters.Presentation
 
             if (isDamage)
             {
-                view.PlayFlash(color, duration);
+                view.Animation.PlayFlash(color, duration);
             }
             else
             {
-                view.PlayPulse(duration);
+                view.Animation.PlayPulse(duration);
             }
         }
 
@@ -339,7 +339,7 @@ namespace DesertFighters.Presentation
         {
             if (TryFindView(command.UnitId, out var view))
             {
-                view.PlayDeath(duration);
+                view.Animation.PlayDeath(duration);
             }
         }
 
@@ -349,27 +349,30 @@ namespace DesertFighters.Presentation
             {
                 if (TryFindView(command.OrderedUnitIds[slot], out var view))
                 {
-                    view.MoveTo(GetSlotPosition(command.Team, slot), duration);
+                    view.Animation.MoveTo(GetSlotPosition(command.Team, slot), duration);
                 }
             }
         }
 
-        /// <summary>The front slot of the team, with each slot behind it one spacing further back. Any slot number works.</summary>
         private Vector3 GetSlotPosition(TeamTypeEnum team, int slot)
         {
-            var isPlayer = team == TeamTypeEnum.Player;
-            var front = isPlayer ? playerFront.position : enemyFront.position;
-            var backDirection = isPlayer ? Vector3.left : Vector3.right;
-            return front + backDirection * (slotSpacing * slot);
+            return GetAnchors(team)[slot].position;
+        }
+
+        private Transform[] GetAnchors(TeamTypeEnum team)
+        {
+            return team == TeamTypeEnum.Player ? playerAnchors : enemyAnchors;
         }
 
         private bool TryFindView(int unitId, out UnitView view)
         {
-            for (var i = 0; i < activeViews.Count; i++)
+            for (var i = 0; i < allViews.Count; i++)
             {
-                if (activeViews[i].UnitId == unitId)
+                var candidate = allViews[i];
+
+                if (candidate.gameObject.activeSelf && candidate.UnitId == unitId)
                 {
-                    view = activeViews[i];
+                    view = candidate;
                     return true;
                 }
             }
@@ -378,27 +381,32 @@ namespace DesertFighters.Presentation
             return false;
         }
 
-        private void DrawSlots(Transform front, Vector3 backDirection)
+        private static void DrawSlots(Transform[] anchors)
         {
-            if (front == null)
+            if (anchors == null)
             {
                 return;
             }
 
-            for (var slot = 0; slot < previewSlotsPerTeam; slot++)
+            foreach (var anchor in anchors)
             {
-                Gizmos.DrawWireSphere(front.position + backDirection * (slotSpacing * slot), 0.5f);
+                if (anchor != null)
+                {
+                    Gizmos.DrawWireSphere(anchor.position, 0.5f);
+                }
             }
         }
 
-        /// <summary>Hides the view and returns it to its own team's pool.</summary>
-        private void Release(UnitView view)
+        private CharacterArtCatalog.Entry FindArt(string characterId)
         {
-            view.gameObject.SetActive(false);
-            (Array.IndexOf(playerViews, view) >= 0 ? freePlayerViews : freeEnemyViews).Push(view);
+            return artCatalog != null && artCatalog.TryGetEntry(characterId, out var entry) ? entry : null;
         }
 
-        /// <summary>Signed amounts for a popup, e.g. "-1", "+2" or "+1 +2 atk".</summary>
+        private static string FormatClass(CharacterClass? characterClass)
+        {
+            return characterClass?.ToString() ?? string.Empty;
+        }
+
         private static string FormatAmount(int hp, int atk)
         {
             if (hp != 0 && atk != 0)

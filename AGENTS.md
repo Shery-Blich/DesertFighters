@@ -1,6 +1,6 @@
 # AGENTS.md
 
-DesertFighters is a 2D auto-battler in the style of Super Auto Pets, built in Unity (URP, PC + mobile). Two teams of up to 3 units each (the default capacity) fight, and only the front units attack. Everything else happens through ability triggers defined in JSON.
+DesertFighters is a 2D auto-battler in the style of Super Auto Pets, built in Unity (URP, PC + mobile). Two teams fight (the size of each is its number of position anchors on the board, 3 in the scene), and only the front units attack. Everything else happens through ability triggers defined in JSON.
 
 This file tells you where things are so you don't need to read the whole repo. For the details (diagrams, algorithm, step rules), see `ARCHITECTURE.md`. Read only the section you need.
 
@@ -12,6 +12,8 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Data definitions, enums, JSON loading and validation | `Assets/_Project/Scripts/Data/` |
 | Battle simulation (pure C#) | `Assets/_Project/Scripts/BattleLogic/Simulation/` |
 | Visuals, playback, UI (MonoBehaviours) | `Assets/_Project/Scripts/BattleLogic/Presentation/` |
+| Character Editor tool and inspector drawers (Editor only) | `Assets/_Project/Scripts/Editor/` |
+| Character art: the catalog asset and the sprites | `Assets/_Project/Art/` (`CharacterArtCatalog.asset`, `Characters/`) |
 | EditMode tests and test helpers (`TestBattle`) | `Assets/_Project/Tests/EditMode/` |
 | The only scene | `Assets/Scenes/GameplayScene.unity` |
 | Unit prefab | `Assets/_Project/Prefabs/UnitView.prefab` |
@@ -24,30 +26,47 @@ This file tells you where things are so you don't need to read the whole repo. F
 | JSON fields of a character, ability, target or effect | `Data/CharacterDefinition.cs`, `AbilityDefinition.cs`, `TargetDefinition.cs`, `EffectDefinition.cs` |
 | Enums (trigger, target, effect types) | `Data/Enums/` |
 | Enums (team, battle result) | `BattleLogic/Simulation/Enums/` |
-| Parsing, id from file name, summon references | `Data/CharacterLoader.cs` |
+| Parsing, id from file name, plain unknown-field messages | `Data/CharacterLoader.cs` |
+| Reading enums by name, with the plain "not a valid ..." message | `Data/NamedEnumConverter.cs` |
+| Writing a character back to JSON | `Data/CharacterWriter.cs` (the written shape is declared on the definition classes) |
 | Per-character validation rules and messages | `Data/CharacterValidator.cs` |
-| Battle loop, attacks, damage, trigger order, stat changes, spawning | `BattleLogic/Simulation/BattleSimulator.cs` |
-| What an effect does (Damage, Buff, Summon) | `BattleLogic/Simulation/AbilityResolver.cs` |
+| Battle loop, attacks, damage, trigger order, stat changes, battle start | `BattleLogic/Simulation/BattleSimulator.cs` |
+| What an effect does (Damage, Buff, Heal) | `BattleLogic/Simulation/AbilityResolver.cs` |
 | Who an ability targets | `BattleLogic/Simulation/TargetSelector.cs` |
+| Battle length caps (`MAX_TURNS`, `MAX_STEPS`) | `BattleLogic/Simulation/BattleSimulator.cs` |
 | Command types, `BattleScript` | `BattleLogic/Simulation/BattleCommands.cs` |
 | Team order and slots | `BattleLogic/Simulation/BattleTeam.cs` |
-| How commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
-| Lineups (typed or random), loading, setup phase, start, the UI buttons and labels | `BattleLogic/Presentation/BattleController.cs` |
+| Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
+| The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
+| Loading, setup phase, start, the Setup/Running/Ended state | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
+| Lineups (character files or random roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
+| The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
 | Drag-and-drop reordering of the player lineup in setup | `BattleLogic/Presentation/LineupArranger.cs` |
-| Unit animations and stat labels | `BattleLogic/Presentation/UnitView.cs` |
+| Stat labels, sprite and fit on the body, popups | `BattleLogic/Presentation/UnitView.cs` |
+| Unit animations (move, lunge, flash, pulse, death, drag lift, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
+| Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/CharacterArtCatalog.cs` |
+| The Character Editor window (list, dirty, save, rename, delete, play) | `Editor/CharacterEditorWindow.cs` |
+| The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |
+| Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
+| Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
+| Hint under empty lineups, warning for lineup entries that are not character files | `Editor/BattleControllerEditor.cs` |
 
 ## Rules
 
+**AI Agents**
+- **Ignore `ONBOARDING.md`:** `ONBOARDING.md` is strictly for human developers. AI agents (Claude, Gemini, etc.) must NEVER open, read, or process `ONBOARDING.md`.
+
 **Architecture**
-- **Four assemblies, dependencies one way:** Presentation → Simulation → Data, and Tests → Data + Simulation. Don't merge, split or add assemblies.
+- **Five assemblies, dependencies one way:** Editor → Presentation → Simulation → Data, and Tests → Data + Simulation. `DesertFighters.Editor` is Editor-platform only and references Data and Presentation. Don't merge, split or add assemblies.
 - **Data and Simulation are engine-free** (`noEngineReferences`). Never use `UnityEngine` there.
 - **Presentation has no game logic.** It only displays the values the commands carry. Damage, targets and winners are decided in Simulation.
+- **Unit prefab layout:** `UnitView` (root) > `Visual` (holds `UnitAnimation`, the code animations) > `GFX` (art-owned) > `Body` (sprite renderer written by code). Never add art or change transforms outside `GFX` by hand; code never writes `GFX`. See `ARCHITECTURE.md` "Unit prefab layout".
 - **One unit type, behavior from data.** No per-character classes. A new target or effect is one enum value plus one `case` (in `TargetSelector` or `AbilityResolver`).
-- **Determinism:** randomness is only the `System.Random` passed into `BattleSimulator.Run`. Never iterate a dictionary or hash set in a way that affects gameplay order. Don't add or reorder `Random` calls casually, because that changes seeded battles.
+- **Determinism:** the simulation has no randomness; the only random roll is the lineup roll in `BattleController`. Never iterate a dictionary or hash set in a way that affects gameplay order.
 - **Commands are typed classes in `BattleCommands.cs`.** Don't turn them into a generic or flat event shape.
 
 **Folders**
-- **Folder rule (`Scripts/`):** `Data/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, each with an optional `Enums/` subfolder and no other subfolders. No folder may hold a single script.
+- **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, each with an optional `Enums/` subfolder and no other subfolders. No folder may hold a single script.
 - **Enums go in their layer's `Enums/` folder, one enum per file** (`*Enum.cs`), inside the layer's namespace. Commands stay grouped in `BattleCommands.cs`.
 
 **Data and validation**
@@ -58,7 +77,10 @@ This file tells you where things are so you don't need to read the whole repo. F
 - Match the surrounding code:
   - Braces on new lines and `var`.
   - `UPPER_SNAKE` constants.
-  - `[SerializeField] private` fields with `[Header]` groups.
+  - `[SerializeField] private` fields with `[Header]` groups (for values used only inside the class).
+- No field + pass-through getter pairs. Use an auto-property with `private set`.
+- Inspector values that are exposed publicly are `[field: SerializeField]` auto-properties (with `[field: Header(...)]` / `[field: Tooltip(...)]` where needed). Fields used only inside the class stay `[SerializeField] private` fields.
+- **Exception:** a collection the class edits in place (Add/Remove/Insert) keeps a `private readonly List<T>` plus a read-only `IReadOnlyList<T>` getter.
 
 ## Working with Unity
 
@@ -72,4 +94,4 @@ This file tells you where things are so you don't need to read the whole repo. F
 
 1. **Compile:** the Unity console has no compile errors.
 2. **Tests:** run the EditMode tests through MCP (`tests-run`). All must pass. Open scenes must be saved first.
-3. **Play:** for presentation or scene changes, enter Play Mode in `GameplayScene`. Setup shows both lineups; the battle starts when Start is pressed (unless `playOnStart` is on) and plays to a result with no console errors, then setup returns.
+3. **Play:** for presentation or scene changes, enter Play Mode in `GameplayScene`. Setup shows both lineups; the battle starts when Start is pressed (unless `playOnStart` is on) and plays to a result with no console errors, then Continue returns to setup.

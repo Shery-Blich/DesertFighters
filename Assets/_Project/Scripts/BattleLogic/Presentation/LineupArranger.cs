@@ -1,14 +1,13 @@
-using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Lets the player drag their own units to reorder the lineup during setup. Sits on the collider covering the player's half of the board and receives the EventSystem drag events (mouse and touch). The dragged unit follows the pointer, a semi-transparent copy marks the target slot, and the units in between slide to make room. Contains no battle rules; it only reports the new order to the controller. Enabled only during setup.</summary>
     [RequireComponent(typeof(Collider2D))]
     public sealed class LineupArranger : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         private const float TOUCH_RADIUS_FRACTION = 0.5f;
+        private const float SINGLE_UNIT_TOUCH_RADIUS = 1f;
         private const float REFERENCE_DPI = 160f;
         private const float SETUP_SLIDE_SECONDS = 0.15f;
 
@@ -63,8 +62,8 @@ namespace DesertFighters.Presentation
             }
 
             var press = ToWorld(eventData.pressPosition);
-            var slot = NearestSlot(press.x);
-            var touchRadius = Vector3.Distance(board.GetPlayerSlotPosition(0), board.GetPlayerSlotPosition(1)) * TOUCH_RADIUS_FRACTION;
+            var slot = NearestSlot(press);
+            var touchRadius = GetTouchRadius();
 
             if (Vector2.Distance(press, board.GetPlayerSlotPosition(slot)) > touchRadius)
             {
@@ -76,7 +75,7 @@ namespace DesertFighters.Presentation
             targetSlot = slot;
             dragView = board.PlayerSetupViews[slot];
             copyView = board.ShowCopy(dragView, slot, copyAlpha);
-            dragView.SetLifted(true, liftScale);
+            dragView.Animation.SetLifted(true, liftScale);
             FollowPointer(ToWorld(eventData.position));
         }
 
@@ -89,7 +88,7 @@ namespace DesertFighters.Presentation
 
             var point = ToWorld(eventData.position);
             FollowPointer(point);
-            UpdateTarget(point.x);
+            UpdateTarget(point);
         }
 
         public void OnEndDrag(PointerEventData eventData)
@@ -109,7 +108,6 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Ends a drag in progress by sliding everything back to where it was. Does nothing when no unit is being dragged.</summary>
         private void CancelDrag()
         {
             if (dragView == null)
@@ -121,13 +119,13 @@ namespace DesertFighters.Presentation
 
             for (var slot = 0; slot < views.Count; slot++)
             {
-                views[slot].MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
+                views[slot].Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
             }
 
             EndDrag();
         }
 
-        /// <summary>Scales the EventSystem's drag threshold by the screen density, once, so a touch drag feels the same on high-DPI phones. A dpi of 0 (unknown) leaves the threshold as it is.</summary>
+        /// <summary>Scaled by screen density, once, so a touch drag feels the same on high-DPI phones. A dpi of 0 (unknown) leaves it as it is.</summary>
         private void ScaleDragThreshold()
         {
             if (dragThresholdScaled || EventSystem.current == null)
@@ -145,28 +143,61 @@ namespace DesertFighters.Presentation
             return dragView != null && eventData.pointerId == dragPointerId;
         }
 
-        /// <summary>The occupied player slot nearest the given world x.</summary>
-        private int NearestSlot(float x)
+        /// <summary>Half the smallest distance between neighbouring occupied slots, so uneven spacing never makes two touch areas overlap. A single unit uses a fixed radius.</summary>
+        private float GetTouchRadius()
         {
-            return Enumerable.Range(0, board.PlayerSetupViews.Count).OrderBy(slot => SlotDistance(slot, x)).First();
+            var count = board.PlayerSetupViews.Count;
+
+            if (count < 2)
+            {
+                return SINGLE_UNIT_TOUCH_RADIUS;
+            }
+
+            var smallest = float.MaxValue;
+
+            for (var slot = 0; slot < count - 1; slot++)
+            {
+                smallest = Mathf.Min(smallest, Vector2.Distance(board.GetPlayerSlotPosition(slot), board.GetPlayerSlotPosition(slot + 1)));
+            }
+
+            return smallest * TOUCH_RADIUS_FRACTION;
         }
 
-        private float SlotDistance(int slot, float x)
+        private int NearestSlot(Vector2 point)
         {
-            return Mathf.Abs(x - board.GetPlayerSlotPosition(slot).x);
+            var nearest = 0;
+            var nearestDistance = float.MaxValue;
+
+            for (var slot = 0; slot < board.PlayerSetupViews.Count; slot++)
+            {
+                var distance = SlotDistance(slot, point);
+
+                if (distance < nearestDistance)
+                {
+                    nearest = slot;
+                    nearestDistance = distance;
+                }
+            }
+
+            return nearest;
+        }
+
+        private float SlotDistance(int slot, Vector2 point)
+        {
+            return Vector2.Distance(point, board.GetPlayerSlotPosition(slot));
         }
 
         private void FollowPointer(Vector3 point)
         {
-            dragView.SetPosition(point + Vector3.up * liftOffset);
+            dragView.Animation.SetPosition(point + Vector3.up * liftOffset);
         }
 
-        /// <summary>Moves the target to the occupied slot nearest the pointer, but only once that slot is clearly closer than the current target.</summary>
-        private void UpdateTarget(float pointerX)
+        /// <summary>Switches only once the other slot is clearly closer than the current target.</summary>
+        private void UpdateTarget(Vector2 pointer)
         {
-            var nearest = NearestSlot(pointerX);
+            var nearest = NearestSlot(pointer);
 
-            if (nearest == targetSlot || SlotDistance(targetSlot, pointerX) - SlotDistance(nearest, pointerX) < hysteresisMargin)
+            if (nearest == targetSlot || SlotDistance(targetSlot, pointer) - SlotDistance(nearest, pointer) < hysteresisMargin)
             {
                 return;
             }
@@ -175,25 +206,36 @@ namespace DesertFighters.Presentation
 
             if (copyView != null)
             {
-                copyView.MoveTo(board.GetPlayerSlotPosition(targetSlot), SETUP_SLIDE_SECONDS);
+                copyView.Animation.MoveTo(board.GetPlayerSlotPosition(targetSlot), SETUP_SLIDE_SECONDS);
             }
 
             ShiftOthers();
         }
 
-        /// <summary>Slides every other unit to where it would end up if the dragged unit were dropped on the target slot.</summary>
         private void ShiftOthers()
         {
-            var order = board.PlayerSetupViews.ToList();
-            order.RemoveAt(originSlot);
-            order.Insert(targetSlot, dragView);
+            var views = board.PlayerSetupViews;
 
-            for (var slot = 0; slot < order.Count; slot++)
+            for (var i = 0; i < views.Count; i++)
             {
-                if (order[slot] != dragView)
+                if (i == originSlot)
                 {
-                    order[slot].MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
+                    continue;
                 }
+
+                // Views between the origin and the target slide one slot toward the origin; the rest stay.
+                var slot = i;
+
+                if (originSlot < targetSlot && i > originSlot && i <= targetSlot)
+                {
+                    slot = i - 1;
+                }
+                else if (originSlot > targetSlot && i >= targetSlot && i < originSlot)
+                {
+                    slot = i + 1;
+                }
+
+                views[i].Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
             }
         }
 
@@ -204,14 +246,14 @@ namespace DesertFighters.Presentation
                 controller.MovePlayerUnit(originSlot, targetSlot);
             }
 
-            dragView.MoveTo(board.GetPlayerSlotPosition(targetSlot), SETUP_SLIDE_SECONDS);
+            dragView.Animation.MoveTo(board.GetPlayerSlotPosition(targetSlot), SETUP_SLIDE_SECONDS);
             EndDrag();
         }
 
         private void EndDrag()
         {
-            dragView.SetLifted(false, 1f);
-            board.HideCopy(copyView);
+            dragView.Animation.SetLifted(false, 1f);
+            board.HideCopy();
             dragView = null;
             copyView = null;
         }

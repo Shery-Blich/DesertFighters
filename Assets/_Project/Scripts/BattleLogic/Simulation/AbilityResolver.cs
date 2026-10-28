@@ -4,10 +4,8 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Resolves abilities in two phases so units acting at the same moment see the same board: Plan picks targets without changing anything, Apply records the activation and carries out its effect. Adding an effect type is one enum value plus one case in each phase.</summary>
     internal static class AbilityResolver
     {
-        /// <summary>One planned activation: who acts with which ability, on which targets or with how many summons.</summary>
         internal sealed class Activation
         {
             public BattleUnit Source { get; }
@@ -16,27 +14,21 @@ namespace DesertFighters.Simulation
 
             public List<BattleUnit> Targets { get; }
 
-            public int SummonCount { get; }
-
-            public Activation(BattleUnit source, AbilityDefinition ability, List<BattleUnit> targets, int summonCount)
+            public Activation(BattleUnit source, AbilityDefinition ability, List<BattleUnit> targets)
             {
                 Source = source;
                 Ability = ability;
                 Targets = targets;
-                SummonCount = summonCount;
             }
         }
 
-        /// <summary>Returns null when the activation would do nothing (no targets, no room), so it records nothing.</summary>
+        /// <summary>Returns null when the activation would do nothing (no targets), so nothing is recorded.</summary>
         public static Activation Plan(BattleSimulator simulator, BattleUnit source, AbilityDefinition ability)
         {
             switch (ability.Effect.Type)
             {
-                case EffectType.Damage or EffectType.Buff:
+                case EffectType.Damage or EffectType.Buff or EffectType.Heal:
                     return PlanStatChange(simulator, source, ability);
-
-                case EffectType.Summon:
-                    return PlanSummon(simulator, source, ability);
 
                 default:
                     return null;
@@ -59,8 +51,8 @@ namespace DesertFighters.Simulation
 
                     break;
 
-                case EffectType.Summon:
-                    ApplySummon(simulator, activation);
+                case EffectType.Heal:
+                    ApplyHeal(simulator, activation);
 
                     break;
             }
@@ -68,16 +60,9 @@ namespace DesertFighters.Simulation
 
         private static Activation PlanStatChange(BattleSimulator simulator, BattleUnit source, AbilityDefinition ability)
         {
-            var targets = TargetSelector.Select(simulator, source, ability.Target);
+            var targets = TargetSelector.Select(simulator, source, ability);
 
-            return targets.Count == 0 ? null : new Activation(source, ability, targets, 0);
-        }
-
-        private static Activation PlanSummon(BattleSimulator simulator, BattleUnit source, AbilityDefinition ability)
-        {
-            var room = FreeRoom(simulator, source);
-
-            return room <= 0 ? null : new Activation(source, ability, null, Math.Min(ability.Effect.SummonCount, room));
+            return targets.Count == 0 ? null : new Activation(source, ability, targets);
         }
 
         private static void ApplyStatChange(BattleSimulator simulator, Activation activation, int sign)
@@ -86,32 +71,28 @@ namespace DesertFighters.Simulation
 
             for (var i = 0; i < activation.Targets.Count; i++)
             {
-                simulator.ChangeStats(activation.Source, activation.Targets[i], sign * effect.Hp, sign * effect.Atk);
+                var target = activation.Targets[i];
+
+                if (sign > 0 && target.IsAlive)
+                {
+                    target.MaxHp += effect.Hp;
+                }
+
+                simulator.ChangeStats(activation.Source, target, sign * effect.Hp, sign * effect.Atk);
             }
         }
 
-        /// <summary>Summons follow Super Auto Pets: they take a dying source's slot, or go in front of a living source.</summary>
-        private static void ApplySummon(BattleSimulator simulator, Activation activation)
+        /// <summary>Capped at the target's max hp (its spawn hp plus hp buffs). A target at or above max hp gets a 0 change, which ChangeStats ignores.</summary>
+        private static void ApplyHeal(BattleSimulator simulator, Activation activation)
         {
-            var source = activation.Source;
             var effect = activation.Ability.Effect;
-            var definition = simulator.Repository.Get(effect.SummonId);
-            var index = simulator.GetTeam(source.Team).IndexOf(source);
 
-            for (var i = 0; i < activation.SummonCount; i++)
+            for (var i = 0; i < activation.Targets.Count; i++)
             {
-                simulator.SpawnUnit(definition, source.Team, effect.Hp, effect.Atk, index + i, source.Id);
+                var target = activation.Targets[i];
+
+                simulator.ChangeStats(activation.Source, target, Math.Max(0, Math.Min(effect.Hp, target.MaxHp - target.Hp)), 0);
             }
-
-            simulator.EmitReposition(source.Team);
-        }
-
-        /// <summary>Dying units hold their slot until they die, so they count against capacity. A dying source's own slot is reused.</summary>
-        private static int FreeRoom(BattleSimulator simulator, BattleUnit source)
-        {
-            var occupied = simulator.GetTeam(source.Team).Order.Count - (source.IsAlive ? 0 : 1);
-            
-            return simulator.TeamCapacity - occupied;
         }
     }
 }

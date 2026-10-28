@@ -1,0 +1,18 @@
+{
+    "displayName": "CoolEitan",
+    "class": "Attacker",
+    "hp": 20,
+    "atk": 10,
+    "abilities": [
+        {
+            "trigger": "OnHurt",
+            "target": {
+                "type": "AllEnemies"
+            },
+            "effect": {
+                "type": "Damage",
+                "hp": 2
+            }
+        }
+    ]
+}

@@ -5,16 +5,18 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Runs a whole battle up front and returns it as a script of commands. Pure C#. An instance is one running battle: both teams, the queued triggers and the script being recorded. Everything that changes the battle goes through here, so state, triggers and commands never disagree.</summary>
     public sealed class BattleSimulator
     {
-        /// <summary>The most units one team can have in the battle at once unless Run is given another limit.</summary>
-        public const int DEFAULT_TEAM_CAPACITY = 3;
+        /// <summary>A battle with no result after this many ends in a Draw.</summary>
+        public const int MAX_TURNS = 50;
 
-        /// <summary>Triggers waiting to resolve, each tagged with the step that caused it. Tags never decrease, so the list is in step order.</summary>
+        /// <summary>Also cuts short a trigger loop that needs no attacks.</summary>
+        public const int MAX_STEPS = 300;
+
+        /// <summary>Triggers waiting to resolve, each tagged with the step that caused it. Tags never decrease, so the list is in step order. A unit that faints drops its pending OnHurt and OnAttack.</summary>
         private readonly List<(BattleUnit Unit, TriggerType Trigger, int Step)> pending = new List<(BattleUnit Unit, TriggerType Trigger, int Step)>();
 
-        /// <summary>The unresolved rest of the moment being resolved, sorted, with each unit's slot when the moment began.</summary>
+        /// <summary>The unresolved rest of the moment being resolved, sorted, with each unit's slot when the moment began. A unit that faints drops its OnHurt and OnAttack from here too.</summary>
         private readonly List<(BattleUnit Unit, TriggerType Trigger, int Slot)> moment = new List<(BattleUnit Unit, TriggerType Trigger, int Slot)>();
 
         /// <summary>Units at 0 hp still on the board because abilities of their own are pending, in the order they fainted.</summary>
@@ -26,35 +28,30 @@ namespace DesertFighters.Simulation
         private readonly BattleTeam playerTeam = new BattleTeam();
         private readonly BattleTeam enemyTeam = new BattleTeam();
 
-        private int nextUnitId;
+        private int turns;
 
-        internal CharacterRepository Repository { get; }
+        /// <summary>The step of the attack exchange being resolved, or -1. Only triggers caused by that step act in pairs.</summary>
+        private int attackStep = -1;
 
-        /// <summary>Only used by abilities that target randomly. Trigger order never depends on it.</summary>
-        internal Random Random { get; }
+        private readonly CharacterRepository repository;
 
-        /// <summary>The most units one team can have in the battle at once, summons included.</summary>
-        internal int TeamCapacity { get; }
-
-        private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, int teamCapacity, Random random, BattleScript script)
+        private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, BattleScript script)
         {
-            Repository = repository;
+            this.repository = repository;
             this.playerLineup = playerLineup;
             this.enemyLineup = enemyLineup;
-            TeamCapacity = teamCapacity;
-            Random = random;
             this.script = script;
         }
 
-        /// <summary>Simulates the battle with the given lineups (front first). An invalid setup returns a script with an error and no commands. Pass a seeded Random to replay a battle exactly.</summary>
+        /// <summary>An invalid setup returns a script with an error and no commands.</summary>
         public static BattleScript Run(
             CharacterRepository repository,
             IReadOnlyList<string> playerLineup,
             IReadOnlyList<string> enemyLineup,
-            int teamCapacity = DEFAULT_TEAM_CAPACITY,
-            Random random = null)
+            int playerCapacity,
+            int enemyCapacity)
         {
-            var error = ValidateLineup("Player team", playerLineup, repository, teamCapacity) ?? ValidateLineup("Enemy team", enemyLineup, repository, teamCapacity);
+            var error = ValidateLineup(TeamTypeEnum.Player, playerLineup, repository, playerCapacity) ?? ValidateLineup(TeamTypeEnum.Enemy, enemyLineup, repository, enemyCapacity);
 
             if (error != null)
             {
@@ -62,20 +59,22 @@ namespace DesertFighters.Simulation
             }
 
             var script = new BattleScript();
-            new BattleSimulator(repository, playerLineup, enemyLineup, teamCapacity, random ?? new Random(), script).RunBattle();
+            new BattleSimulator(repository, playerLineup, enemyLineup, script).RunBattle();
             return script;
         }
 
-        private static string ValidateLineup(string teamName, IReadOnlyList<string> lineup, CharacterRepository repository, int teamCapacity)
+        public static string ValidateLineup(TeamTypeEnum team, IReadOnlyList<string> lineup, CharacterRepository repository, int capacity)
         {
+            var teamName = team == TeamTypeEnum.Player ? "Player team" : "Enemy team";
+
             if (lineup == null || lineup.Count == 0)
             {
                 return $"{teamName} has no characters.";
             }
 
-            if (lineup.Count > teamCapacity)
+            if (lineup.Count > capacity)
             {
-                return $"{teamName} has {lineup.Count} characters but the limit is {teamCapacity}.";
+                return $"{teamName} has {lineup.Count} characters but the limit is {capacity}.";
             }
 
             for (var i = 0; i < lineup.Count; i++)
@@ -87,6 +86,20 @@ namespace DesertFighters.Simulation
             }
 
             return null;
+        }
+
+        /// <summary>The starting units of one team, front first, numbered from firstUnitId. The lineup must be valid.</summary>
+        public static List<StartingUnit> BuildStartingUnits(TeamTypeEnum team, IReadOnlyList<string> lineup, CharacterRepository repository, int firstUnitId)
+        {
+            var units = new List<StartingUnit>();
+
+            for (var i = 0; i < lineup.Count; i++)
+            {
+                var definition = repository.Get(lineup[i]);
+                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, definition.Hp, definition.Atk));
+            }
+
+            return units;
         }
 
         internal BattleTeam GetTeam(TeamTypeEnum id)
@@ -102,34 +115,48 @@ namespace DesertFighters.Simulation
         private void RunBattle()
         {
             script.BeginStep();
-            SpawnLineup(playerLineup, TeamTypeEnum.Player);
-            SpawnLineup(enemyLineup, TeamTypeEnum.Enemy);
+            var startingUnits = BuildStartingUnits(TeamTypeEnum.Player, playerLineup, repository, 0);
+            startingUnits.AddRange(BuildStartingUnits(TeamTypeEnum.Enemy, enemyLineup, repository, playerLineup.Count));
+
+            foreach (var startingUnit in startingUnits)
+            {
+                PlaceUnit(startingUnit);
+            }
+
+            script.Add(new BattleStartedCommand(startingUnits));
+            QueueOpeningTriggers();
             var result = ResolveUntilStable();
 
             while (!result.HasValue)
             {
-                if (!RunAttackExchange())
+                if (turns >= MAX_TURNS || StepLimitReached || !RunAttackExchange())
                 {
                     result = BattleResult.Draw;
                     break;
                 }
 
+                turns++;
                 result = ResolveUntilStable();
             }
 
             End(result.Value);
         }
 
-        private void SpawnLineup(IReadOnlyList<string> lineup, TeamTypeEnum team)
+        /// <summary>The player's units first, each team front to back.</summary>
+        private void QueueOpeningTriggers()
         {
-            for (var i = 0; i < lineup.Count; i++)
+            foreach (var unit in playerTeam.Order)
             {
-                var definition = Repository.Get(lineup[i]);
-                SpawnUnit(definition, team, definition.Hp, definition.Atk, i, -1);
+                QueueTrigger(unit, TriggerType.OnBattleStart);
+            }
+
+            foreach (var unit in enemyTeam.Order)
+            {
+                QueueTrigger(unit, TriggerType.OnBattleStart);
             }
         }
 
-        /// <summary>One exchange: both front units hit each other for their atk, all in one step. Returns false when nobody can attack.</summary>
+        /// <summary>Both front units hit each other for their atk, all in one step. Returns false when nobody can attack.</summary>
         private bool RunAttackExchange()
         {
             var playerFront = playerTeam.FrontAlive();
@@ -145,6 +172,7 @@ namespace DesertFighters.Simulation
 
             script.BeginStep();
             script.Add(new AttackCommand(playerFront.Id, enemyFront.Id));
+            attackStep = script.StepCount - 1;
             script.Add(new AttackCommand(enemyFront.Id, playerFront.Id));
             QueueTrigger(playerFront, TriggerType.OnAttack);
             QueueTrigger(enemyFront, TriggerType.OnAttack);
@@ -162,18 +190,27 @@ namespace DesertFighters.Simulation
             return true;
         }
 
-        /// <summary>Resolves moments in the order their steps happened until nothing is pending, then checks for a winner. Units that fainted with nothing pending die right away.</summary>
+        /// <summary>Units that fainted with nothing pending die right away.</summary>
         private BattleResult? ResolveUntilStable()
         {
             RemoveFinishedDying();
 
             while (pending.Count > 0)
             {
+                if (StepLimitReached)
+                {
+                    pending.Clear();
+                    moment.Clear();
+                    return BattleResult.Draw;
+                }
+
                 ResolveMoment();
             }
 
             return CheckEnd();
         }
+
+        private bool StepLimitReached => script.StepCount >= MAX_STEPS;
 
         private BattleResult? CheckEnd()
         {
@@ -193,7 +230,7 @@ namespace DesertFighters.Simulation
             return alivePlayer > 0 ? BattleResult.PlayerWins : BattleResult.EnemyWins;
         }
 
-        /// <summary>Resolves every trigger caused by the earliest pending step. Order: trigger type (OnSpawn, OnAttack, OnHurt, OnDeath), then front-most slot. The same trigger type from the same slot of both teams acts together. Dying units die as soon as nothing of theirs is pending.</summary>
+        /// <summary>Resolves every trigger caused by the earliest pending step. Order: trigger type (OnBattleStart, OnAttack, OnHurt, OnDeath), then front-most slot, the player first on equal slots. Only for the attack exchange step does the same trigger type from the same slot of both teams act together; every other trigger resolves alone, one per step. Dying units die as soon as nothing of theirs is pending.</summary>
         private void ResolveMoment()
         {
             var step = pending[0].Step;
@@ -204,13 +241,14 @@ namespace DesertFighters.Simulation
             moment.AddRange(triggers
                 .Select(trigger => (trigger.Unit, trigger.Trigger, Slot: GetTeam(trigger.Unit.Team).IndexOf(trigger.Unit)))
                 .OrderBy(trigger => TriggerRank(trigger.Trigger))
-                .ThenBy(trigger => trigger.Slot));
+                .ThenBy(trigger => trigger.Slot)
+                .ThenBy(trigger => trigger.Unit.Team));
 
-            while (moment.Count > 0)
+            while (moment.Count > 0 && !StepLimitReached)
             {
                 var first = moment[0];
                 moment.RemoveAt(0);
-                var partner = TakePartner(first);
+                var partner = step == attackStep ? TakePartner(first) : null;
 
                 if (partner.HasValue && first.Unit.Team != TeamTypeEnum.Player)
                 {
@@ -223,13 +261,15 @@ namespace DesertFighters.Simulation
 
                 RemoveFinishedDying();
             }
+
+            moment.Clear();
         }
 
         private static int TriggerRank(TriggerType trigger)
         {
             switch (trigger)
             {
-                case TriggerType.OnSpawn:
+                case TriggerType.OnBattleStart:
                     return 0;
                 case TriggerType.OnAttack:
                     return 1;
@@ -240,7 +280,6 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Removes and returns the next trigger of the same type and slot from the other team, if there is one.</summary>
         private (BattleUnit Unit, TriggerType Trigger, int Slot)? TakePartner((BattleUnit Unit, TriggerType Trigger, int Slot) first)
         {
             var index = moment.FindIndex(other => other.Trigger == first.Trigger && other.Slot == first.Slot && other.Unit.Team != first.Unit.Team);
@@ -255,13 +294,13 @@ namespace DesertFighters.Simulation
             return partner;
         }
 
-        /// <summary>Resolves the trigger for one unit, or for two units that act together. The nth matching ability of each shares a step: both pick targets from the same board before either effect applies. The player unit plans first so random picks stay repeatable.</summary>
+        /// <summary>Resolves the trigger for one unit, or for two units that act together. The nth matching ability of each shares a step: both pick targets from the same board before either effect applies. The player unit goes first, so the order of effects is fixed.</summary>
         private void ResolveTogether(BattleUnit first, BattleUnit second, TriggerType trigger)
         {
             for (var n = 0; ; n++)
             {
-                var firstAbility = FindAbility(first, trigger, n);
-                var secondAbility = second != null ? FindAbility(second, trigger, n) : null;
+                var firstAbility = CanAct(first, trigger) ? FindAbility(first, trigger, n) : null;
+                var secondAbility = second != null && CanAct(second, trigger) ? FindAbility(second, trigger, n) : null;
 
                 if (firstAbility == null && secondAbility == null)
                 {
@@ -274,6 +313,11 @@ namespace DesertFighters.Simulation
                 if (firstActivation == null && secondActivation == null)
                 {
                     continue;
+                }
+
+                if (StepLimitReached)
+                {
+                    return;
                 }
 
                 script.BeginStep();
@@ -290,19 +334,40 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>The nth of the unit's abilities with this trigger, or null.</summary>
-        private static AbilityDefinition FindAbility(BattleUnit unit, TriggerType trigger, int n)
+        /// <summary>A fainted unit only gets to use its OnDeath.</summary>
+        private static bool CanAct(BattleUnit unit, TriggerType trigger)
         {
-            return unit.Definition.Abilities.Where(ability => ability.Trigger == trigger).ElementAtOrDefault(n);
+            return unit.IsAlive || trigger == TriggerType.OnDeath;
         }
 
-        /// <summary>Records that the source's ability activated, in the current step.</summary>
+        private static AbilityDefinition FindAbility(BattleUnit unit, TriggerType trigger, int n)
+        {
+            var abilities = unit.Definition.Abilities;
+            var matches = 0;
+
+            for (var i = 0; i < abilities.Count; i++)
+            {
+                if (abilities[i].Trigger != trigger)
+                {
+                    continue;
+                }
+
+                if (matches == n)
+                {
+                    return abilities[i];
+                }
+
+                matches++;
+            }
+
+            return null;
+        }
+
         internal void RecordAbility(BattleUnit source, TriggerType trigger)
         {
             script.Add(new AbilityTriggeredCommand(source.Id, trigger));
         }
 
-        /// <summary>Records the final command and the result.</summary>
         private void End(BattleResult result)
         {
             script.BeginStep();
@@ -310,7 +375,7 @@ namespace DesertFighters.Simulation
             script.Result = result;
         }
 
-        /// <summary>Queues a trigger, tagged with the current step, when the unit has an ability for it. Callers only queue for units that were alive when the event happened.</summary>
+        /// <summary>Callers only queue for units that were alive when the event happened.</summary>
         private void QueueTrigger(BattleUnit unit, TriggerType trigger)
         {
             if (FindAbility(unit, trigger, 0) != null)
@@ -319,7 +384,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Changes hp/atk by the amounts (negative = damage), never below 0. A unit at 0 hp faints: it queues OnDeath and dies once nothing of its own is pending. OnHurt is queued when another unit took hp from it.</summary>
+        /// <summary>Changes hp/atk by the amounts (negative = damage), never below 0. A unit at 0 hp faints: its pending OnHurt and OnAttack are dropped, it queues OnDeath and dies once nothing of its own is pending. OnHurt is queued when another unit took hp from it.</summary>
         internal void ChangeStats(BattleUnit source, BattleUnit target, int hpAmount, int atkAmount)
         {
             if (!target.IsAlive)
@@ -349,35 +414,22 @@ namespace DesertFighters.Simulation
 
             if (!target.IsAlive)
             {
+                pending.RemoveAll(trigger => trigger.Unit == target && IsDroppedOnFaint(trigger.Trigger));
+                moment.RemoveAll(trigger => trigger.Unit == target && IsDroppedOnFaint(trigger.Trigger));
                 QueueTrigger(target, TriggerType.OnDeath);
                 dying.Add(target);
             }
         }
 
-        /// <summary>Creates a unit, places it in its team at the index and queues its OnSpawn.</summary>
-        internal void SpawnUnit(CharacterDefinition definition, TeamTypeEnum team, int hp, int atk, int index, int summonerId)
+        private static bool IsDroppedOnFaint(TriggerType trigger)
         {
-            var unit = new BattleUnit(nextUnitId++, definition, team, hp, atk);
-            var battleTeam = GetTeam(team);
-            battleTeam.Insert(index, unit);
-
-            script.Add(new UnitSpawnedCommand(
-                unit.Id,
-                definition.Id,
-                definition.DisplayName,
-                team,
-                battleTeam.IndexOf(unit),
-                hp,
-                atk,
-                summonerId));
-
-            QueueTrigger(unit, TriggerType.OnSpawn);
+            return trigger == TriggerType.OnHurt || trigger == TriggerType.OnAttack;
         }
 
-        /// <summary>Records the team's current order so the presentation can close gaps or make room.</summary>
-        internal void EmitReposition(TeamTypeEnum team)
+        private void PlaceUnit(StartingUnit startingUnit)
         {
-            script.Add(new TeamRepositionedCommand(team, GetTeam(team).UnitIds()));
+            var definition = repository.Get(startingUnit.CharacterId);
+            GetTeam(startingUnit.Team).Add(new BattleUnit(startingUnit.UnitId, definition, startingUnit.Team, startingUnit.Hp, startingUnit.Atk));
         }
 
         /// <summary>Dying units with nothing of their own pending die together in one step: they leave their team and the team closes the gap in that same step.</summary>
@@ -392,16 +444,26 @@ namespace DesertFighters.Simulation
 
             script.BeginStep();
 
+            var playerLost = false;
+            var enemyLost = false;
+
             foreach (var unit in finished)
             {
                 dying.Remove(unit);
                 script.Add(new UnitDiedCommand(unit.Id));
                 GetTeam(unit.Team).Remove(unit);
+                playerLost |= unit.Team == TeamTypeEnum.Player;
+                enemyLost |= unit.Team == TeamTypeEnum.Enemy;
             }
 
-            foreach (var team in finished.Select(unit => unit.Team).Distinct().OrderBy(team => team))
+            if (playerLost)
             {
-                EmitReposition(team);
+                script.Add(new TeamRepositionedCommand(TeamTypeEnum.Player, playerTeam.UnitIds()));
+            }
+
+            if (enemyLost)
+            {
+                script.Add(new TeamRepositionedCommand(TeamTypeEnum.Enemy, enemyTeam.UnitIds()));
             }
         }
 

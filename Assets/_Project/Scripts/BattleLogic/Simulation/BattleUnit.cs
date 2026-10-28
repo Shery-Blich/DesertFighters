@@ -2,7 +2,6 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Runtime state of one unit in a battle. The only unit type: behavior comes from its definition's abilities.</summary>
     public sealed class BattleUnit
     {
         public int Id { get; }
@@ -10,6 +9,9 @@ namespace DesertFighters.Simulation
         public CharacterDefinition Definition { get; }
 
         public TeamTypeEnum Team { get; }
+
+        /// <summary>The most hp healing can restore: the hp the unit spawned with, raised by every hp buff. Damage never lowers it.</summary>
+        public int MaxHp { get; internal set; }
 
         public int Hp { get; internal set; }
 
@@ -23,6 +25,7 @@ namespace DesertFighters.Simulation
             Id = id;
             Definition = definition;
             Team = team;
+            MaxHp = hp;
             Hp = hp;
             Atk = atk;
         }

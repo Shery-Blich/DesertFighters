@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>A countdown the owner advances manually, so pausing the game freezes it.</summary>
     internal struct AnimationTimer
     {
         public float Elapsed;

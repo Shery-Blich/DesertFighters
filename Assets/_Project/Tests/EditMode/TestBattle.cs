@@ -11,15 +11,18 @@ namespace DesertFighters.Tests
     /// <summary>JSON builders and a battle runner so tests define characters the same way stakeholders do.</summary>
     internal static class TestBattle
     {
+        /// <summary>The team limit most tests run with.</summary>
+        public const int DEFAULT_TEAM_CAPACITY = 3;
+
         /// <summary>A character file: named after the id, like the files the game ships.</summary>
         public static (string Name, string Json) Character(string id, int hp, int atk, params string[] abilities)
         {
             return ($"{id}.json", $"{{ \"displayName\": \"{id}\", \"hp\": {hp}, \"atk\": {atk}, \"abilities\": [{string.Join(",", abilities)}] }}");
         }
 
-        public static string Ability(string trigger, string targetType, string effectJson, int count = 1)
+        public static string Ability(string trigger, string targetType, string effectJson)
         {
-            return $"{{ \"trigger\": \"{trigger}\", \"target\": {{ \"type\": \"{targetType}\", \"count\": {count} }}, \"effect\": {effectJson} }}";
+            return $"{{ \"trigger\": \"{trigger}\", \"target\": {{ \"type\": \"{targetType}\" }}, \"effect\": {effectJson} }}";
         }
 
         public static string DamageEffect(int hp, int atk = 0)
@@ -32,9 +35,9 @@ namespace DesertFighters.Tests
             return $"{{ \"type\": \"Buff\", \"hp\": {hp}, \"atk\": {atk} }}";
         }
 
-        public static string SummonEffect(string summonId, int count, int hp, int atk)
+        public static string HealEffect(int hp)
         {
-            return $"{{ \"type\": \"Summon\", \"summonId\": \"{summonId}\", \"summonCount\": {count}, \"hp\": {hp}, \"atk\": {atk} }}";
+            return $"{{ \"type\": \"Heal\", \"hp\": {hp} }}";
         }
 
         /// <summary>Loads character files the way the game does.</summary>
@@ -76,10 +79,9 @@ namespace DesertFighters.Tests
             return CharacterLoader.Load(sources);
         }
 
-        /// <summary>Runs a battle with a seeded random, so results are repeatable.</summary>
-        public static BattleScript Run(CharacterRepository repository, string[] playerTeam, string[] enemyTeam, int seed = 1, int teamCapacity = BattleSimulator.DEFAULT_TEAM_CAPACITY)
+        public static BattleScript Run(CharacterRepository repository, string[] playerTeam, string[] enemyTeam, int teamCapacity = DEFAULT_TEAM_CAPACITY)
         {
-            return BattleSimulator.Run(repository, playerTeam, enemyTeam, teamCapacity, new System.Random(seed));
+            return BattleSimulator.Run(repository, playerTeam, enemyTeam, teamCapacity, teamCapacity);
         }
 
         public static List<T> Commands<T>(BattleScript script) where T : BattleCommand

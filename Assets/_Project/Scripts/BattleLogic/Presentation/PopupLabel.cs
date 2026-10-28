@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>A floating number above a unit. Pre-placed as a child of the unit view and reused for every hit; its position in the prefab is where it starts.</summary>
     public sealed class PopupLabel : MonoBehaviour
     {
         private const float RISE = 1f;
@@ -22,7 +21,6 @@ namespace DesertFighters.Presentation
             Hide();
         }
 
-        /// <summary>Starts the rise-and-fade animation with new text.</summary>
         public void Show(string text, Color color, float duration)
         {
             label.text = text;
@@ -32,7 +30,6 @@ namespace DesertFighters.Presentation
             Apply();
         }
 
-        /// <summary>Advances the animation and hides the label when it ends.</summary>
         public void Tick(float deltaTime)
         {
             timer.Advance(deltaTime);
@@ -44,7 +41,6 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Stops the animation immediately.</summary>
         public void Hide()
         {
             timer = default;
