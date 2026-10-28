@@ -1,55 +1,52 @@
+using DesertFighters.Simulation;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Visual of one unit. Shows what commands say; owns no game state. Animations advance only through Tick so pausing freezes them. Instances are pooled, so Initialize resets everything.</summary>
+    /// <summary>The form of one unit: labels, stats, the sprite and its fit, popups and the unit id. Shows what commands say; owns no game state. Movement and recolouring are in UnitAnimation. Views are reused, so Initialize resets everything.</summary>
     public sealed class UnitView : MonoBehaviour
     {
-        private const float LUNGE_DISTANCE = 0.7f;
-        private const float PULSE_SCALE = 0.25f;
-        private const int LIFTED_SORTING_ORDER = 10;
-
         [Header("References")]
-        [SerializeField] private Transform visual;
-        [SerializeField] private SortingGroup sortingGroup;
+        [Tooltip("Animation: everything that moves or recolours the unit. It sits on the Visual object.")]
+        [SerializeField] private UnitAnimation unitAnimation;
+        [Tooltip("Body: sprite, colour, flip and transform are set by code. Artists may change its material and sorting order only.")]
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private TMP_Text hpLabel;
         [SerializeField] private TMP_Text atkLabel;
         [SerializeField] private TMP_Text nameLabel;
+        [SerializeField] private TMP_Text classLabel;
         [SerializeField] private PopupLabel[] popups;
 
-        private Color baseColor = Color.white;
-        private Color flashColor = Color.white;
-        private Vector3 moveFrom;
-        private Vector3 moveTo;
-        private Vector3 lungeDirection;
-        private AnimationTimer moveTimer;
-        private AnimationTimer lungeTimer;
-        private AnimationTimer flashTimer;
-        private AnimationTimer pulseTimer;
-        private AnimationTimer spawnTimer;
-        private AnimationTimer deathTimer;
-        private float previewAlpha = 1f;
-        private float liftScale = 1f;
+        private Sprite placeholderSprite;
+        private Vector3 placeholderPosition;
+        private Vector3 placeholderScale;
+        private bool placeholderKnown;
         private int nextPopup;
-        private bool dead;
 
         public int UnitId { get; private set; }
 
+        /// <summary>The art this view was filled with, or null for the placeholder square.</summary>
+        public CharacterArtCatalog.Entry Art { get; private set; }
+
         public string DisplayName => nameLabel.text;
+
+        /// <summary>The class shown under the name, empty when the character has none.</summary>
+        public string ClassName => classLabel.text;
 
         public int Hp { get; private set; }
 
         public int Atk { get; private set; }
+
+        /// <summary>The animations of this unit: slide, lunge, flash, pulse, death, drag lift.</summary>
+        public UnitAnimation Animation => unitAnimation;
 
         /// <summary>True once the death animation has played and no popup is still showing, so the view can be reused.</summary>
         public bool IsFinished
         {
             get
             {
-                if (!dead || deathTimer.Active)
+                if (!unitAnimation.DeathFinished)
                 {
                     return false;
                 }
@@ -66,34 +63,64 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Prepares the view for a new unit at its position, clearing everything left from its previous use.</summary>
-        public void Initialize(int unitId, string displayName, Color teamColor, int hp, int atk)
+        /// <summary>Fills the view like a form with a new unit, clearing everything left from its previous use. With a sprite in the art entry the body shows it, fitted to unitHeight, untinted and facing right (left for enemies); without one the body is the placeholder square in the team color.</summary>
+        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk)
         {
             UnitId = unitId;
-            baseColor = teamColor;
             nameLabel.text = displayName;
+            classLabel.text = className;
+            nameLabel.color = teamColor;
+            classLabel.color = teamColor;
+            var bodyColor = ApplyArt(team, teamColor, art, unitHeight);
             SetStats(hp, atk);
 
-            dead = false;
-            moveTimer = default;
-            lungeTimer = default;
-            flashTimer = default;
-            pulseTimer = default;
-            spawnTimer = default;
-            deathTimer = default;
-
+            unitAnimation.ResetAnimations(bodyColor);
             nextPopup = 0;
             SetPreview(1f);
-            SetLifted(false, 1f);
 
             for (var i = 0; i < popups.Length; i++)
             {
                 popups[i].Hide();
             }
+        }
 
-            moveTo = transform.position;
-            moveFrom = moveTo;
-            ApplyVisual();
+        /// <summary>Puts the sprite and its fit on the body, or restores the placeholder square, so nothing of the previous unit is left. Returns the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
+        private Color ApplyArt(TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight)
+        {
+            if (!placeholderKnown)
+            {
+                placeholderKnown = true;
+                placeholderSprite = body.sprite;
+                placeholderPosition = body.transform.localPosition;
+                placeholderScale = body.transform.localScale;
+            }
+
+            Art = art;
+            var sprite = art?.Sprite;
+
+            if (sprite == null)
+            {
+                body.sprite = placeholderSprite;
+                body.flipX = false;
+                body.transform.localPosition = placeholderPosition;
+                body.transform.localScale = placeholderScale;
+                return teamColor;
+            }
+
+            var fit = art.AutoFit ? unitHeight / Mathf.Max(sprite.bounds.size.y, 0.0001f) : 1f;
+            var scale = fit * art.Scale;
+            body.sprite = sprite;
+            body.flipX = team == TeamTypeEnum.Enemy;
+            body.transform.localPosition = new Vector3(art.Offset.x, art.Offset.y - unitHeight * 0.5f, placeholderPosition.z);
+            body.transform.localScale = new Vector3(scale, scale, placeholderScale.z);
+            return Color.white;
+        }
+
+        /// <summary>Gives the unit already shown its battle id and stats, without touching its look or animations.</summary>
+        public void Bind(int unitId, int hp, int atk)
+        {
+            UnitId = unitId;
+            SetStats(hp, atk);
         }
 
         /// <summary>Shows the given hp and atk.</summary>
@@ -108,70 +135,11 @@ namespace DesertFighters.Presentation
         /// <summary>Makes the whole unit (body and labels, not popups) semi-transparent for use as a placeholder copy. Pass 1 for a normal unit.</summary>
         public void SetPreview(float alpha)
         {
-            previewAlpha = alpha;
             hpLabel.alpha = alpha;
             atkLabel.alpha = alpha;
             nameLabel.alpha = alpha;
-            ApplyVisual();
-        }
-
-        /// <summary>Lifts the unit while it is dragged: enlarged by scale and drawn above every other unit. Pass false to put it back.</summary>
-        public void SetLifted(bool lifted, float scale)
-        {
-            liftScale = lifted ? scale : 1f;
-            sortingGroup.sortingOrder = lifted ? LIFTED_SORTING_ORDER : 0;
-            ApplyVisual();
-        }
-
-        /// <summary>Puts the unit at a position immediately, dropping any slide in progress. Used while it follows the pointer.</summary>
-        public void SetPosition(Vector3 position)
-        {
-            moveTimer = default;
-            moveFrom = position;
-            moveTo = position;
-            transform.position = position;
-        }
-
-        /// <summary>Slides the unit to a new position.</summary>
-        public void MoveTo(Vector3 position, float duration)
-        {
-            moveFrom = transform.position;
-            moveTo = position;
-            moveTimer.Start(duration);
-        }
-
-        /// <summary>Lunges towards a point and back.</summary>
-        public void PlayLunge(Vector3 towards, float duration)
-        {
-            lungeDirection = (towards - transform.position).normalized;
-            lungeTimer.Start(duration);
-        }
-
-        /// <summary>Tints the body with a color that fades back to the team color.</summary>
-        public void PlayFlash(Color color, float duration)
-        {
-            flashColor = color;
-            flashTimer.Start(duration);
-        }
-
-        /// <summary>Briefly grows and shrinks the unit.</summary>
-        public void PlayPulse(float duration)
-        {
-            pulseTimer.Start(duration);
-        }
-
-        /// <summary>Grows the unit in from nothing.</summary>
-        public void PlaySpawn(float duration)
-        {
-            spawnTimer.Start(duration);
-            ApplyVisual();
-        }
-
-        /// <summary>Shrinks and fades the unit out.</summary>
-        public void PlayDeath(float duration)
-        {
-            dead = true;
-            deathTimer.Start(duration);
+            classLabel.alpha = alpha;
+            unitAnimation.SetPreview(alpha);
         }
 
         /// <summary>Floats a short text above the unit. The pre-placed labels take turns, so a burst of hits overwrites the oldest.</summary>
@@ -181,62 +149,11 @@ namespace DesertFighters.Presentation
             nextPopup = (nextPopup + 1) % popups.Length;
         }
 
-        /// <summary>Advances every animation of this unit.</summary>
+        /// <summary>Advances the animation and the popups of this unit.</summary>
         public void Tick(float deltaTime)
         {
-            moveTimer.Advance(deltaTime);
-            lungeTimer.Advance(deltaTime);
-            flashTimer.Advance(deltaTime);
-            pulseTimer.Advance(deltaTime);
-            spawnTimer.Advance(deltaTime);
-            deathTimer.Advance(deltaTime);
-
-            ApplyMovement();
-            ApplyVisual();
+            unitAnimation.Tick(deltaTime);
             TickPopups(deltaTime);
-        }
-
-        private void ApplyMovement()
-        {
-            if (moveTimer.Active || moveTimer.Duration > 0f)
-            {
-                transform.position = Vector3.Lerp(moveFrom, moveTo, Mathf.SmoothStep(0f, 1f, moveTimer.Progress));
-            }
-        }
-
-        private void ApplyVisual()
-        {
-            var offset = lungeTimer.Active ? lungeDirection * (Mathf.Sin(Mathf.PI * lungeTimer.Progress) * LUNGE_DISTANCE) : Vector3.zero;
-            visual.localPosition = offset;
-            visual.localScale = Vector3.one * (CalculateSpawnScale() * CalculatePulseScale() * CalculateDeathScale() * liftScale);
-            body.color = CalculateColor();
-        }
-
-        private float CalculateSpawnScale()
-        {
-            return spawnTimer.Active ? Mathf.SmoothStep(0f, 1f, spawnTimer.Progress) : 1f;
-        }
-
-        private float CalculatePulseScale()
-        {
-            return pulseTimer.Active ? 1f + PULSE_SCALE * Mathf.Sin(Mathf.PI * pulseTimer.Progress) : 1f;
-        }
-
-        private float CalculateDeathScale()
-        {
-            if (!dead)
-            {
-                return 1f;
-            }
-
-            return deathTimer.Active ? 1f - deathTimer.Progress : 0f;
-        }
-
-        private Color CalculateColor()
-        {
-            var color = flashTimer.Active ? Color.Lerp(flashColor, baseColor, flashTimer.Progress) : baseColor;
-            color.a = (dead ? (deathTimer.Active ? 1f - deathTimer.Progress : 0f) : 1f) * previewAlpha;
-            return color;
         }
 
         private void TickPopups(float deltaTime)
