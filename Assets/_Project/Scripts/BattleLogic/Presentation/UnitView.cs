@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DesertFighters.Presentation
 {
@@ -8,9 +9,11 @@ namespace DesertFighters.Presentation
     {
         private const float LUNGE_DISTANCE = 0.7f;
         private const float PULSE_SCALE = 0.25f;
+        private const int LIFTED_SORTING_ORDER = 10;
 
         [Header("References")]
         [SerializeField] private Transform visual;
+        [SerializeField] private SortingGroup sortingGroup;
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private TMP_Text hpLabel;
         [SerializeField] private TMP_Text atkLabel;
@@ -28,10 +31,18 @@ namespace DesertFighters.Presentation
         private AnimationTimer pulseTimer;
         private AnimationTimer spawnTimer;
         private AnimationTimer deathTimer;
+        private float previewAlpha = 1f;
+        private float liftScale = 1f;
         private int nextPopup;
         private bool dead;
 
         public int UnitId { get; private set; }
+
+        public string DisplayName => nameLabel.text;
+
+        public int Hp { get; private set; }
+
+        public int Atk { get; private set; }
 
         /// <summary>True once the death animation has played and no popup is still showing, so the view can be reused.</summary>
         public bool IsFinished
@@ -72,6 +83,8 @@ namespace DesertFighters.Presentation
             deathTimer = default;
 
             nextPopup = 0;
+            SetPreview(1f);
+            SetLifted(false, 1f);
 
             for (var i = 0; i < popups.Length; i++)
             {
@@ -86,8 +99,37 @@ namespace DesertFighters.Presentation
         /// <summary>Shows the given hp and atk.</summary>
         public void SetStats(int hp, int atk)
         {
+            Hp = hp;
+            Atk = atk;
             hpLabel.text = hp.ToString();
             atkLabel.text = atk.ToString();
+        }
+
+        /// <summary>Makes the whole unit (body and labels, not popups) semi-transparent for use as a placeholder copy. Pass 1 for a normal unit.</summary>
+        public void SetPreview(float alpha)
+        {
+            previewAlpha = alpha;
+            hpLabel.alpha = alpha;
+            atkLabel.alpha = alpha;
+            nameLabel.alpha = alpha;
+            ApplyVisual();
+        }
+
+        /// <summary>Lifts the unit while it is dragged: enlarged by scale and drawn above every other unit. Pass false to put it back.</summary>
+        public void SetLifted(bool lifted, float scale)
+        {
+            liftScale = lifted ? scale : 1f;
+            sortingGroup.sortingOrder = lifted ? LIFTED_SORTING_ORDER : 0;
+            ApplyVisual();
+        }
+
+        /// <summary>Puts the unit at a position immediately, dropping any slide in progress. Used while it follows the pointer.</summary>
+        public void SetPosition(Vector3 position)
+        {
+            moveTimer = default;
+            moveFrom = position;
+            moveTo = position;
+            transform.position = position;
         }
 
         /// <summary>Slides the unit to a new position.</summary>
@@ -166,7 +208,7 @@ namespace DesertFighters.Presentation
         {
             var offset = lungeTimer.Active ? lungeDirection * (Mathf.Sin(Mathf.PI * lungeTimer.Progress) * LUNGE_DISTANCE) : Vector3.zero;
             visual.localPosition = offset;
-            visual.localScale = Vector3.one * (CalculateSpawnScale() * CalculatePulseScale() * CalculateDeathScale());
+            visual.localScale = Vector3.one * (CalculateSpawnScale() * CalculatePulseScale() * CalculateDeathScale() * liftScale);
             body.color = CalculateColor();
         }
 
@@ -193,7 +235,7 @@ namespace DesertFighters.Presentation
         private Color CalculateColor()
         {
             var color = flashTimer.Active ? Color.Lerp(flashColor, baseColor, flashTimer.Progress) : baseColor;
-            color.a = dead ? (deathTimer.Active ? 1f - deathTimer.Progress : 0f) : 1f;
+            color.a = (dead ? (deathTimer.Active ? 1f - deathTimer.Progress : 0f) : 1f) * previewAlpha;
             return color;
         }
 

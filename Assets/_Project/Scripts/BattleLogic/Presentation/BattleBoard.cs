@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DesertFighters.Simulation;
 using UnityEngine;
 using UnityEngine.Serialization;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Plays a BattleScript step by step and turns its commands into visuals: spawns, moves and animates unit views. Contains no rules; it only shows the values commands carry, at the chosen game speed.</summary>
+    /// <summary>Shows the lineups before a battle (setup), plays a BattleScript step by step and turns its commands into visuals: spawns, moves and animates unit views. Contains no rules; it only shows the values commands carry, at the chosen game speed.</summary>
     public sealed class BattleBoard : MonoBehaviour
     {
         private const float MAX_ANIMATION_SECONDS = 0.6f;
@@ -43,6 +44,8 @@ namespace DesertFighters.Presentation
         private readonly Stack<UnitView> freePlayerViews = new Stack<UnitView>();
         private readonly Stack<UnitView> freeEnemyViews = new Stack<UnitView>();
 
+        private readonly List<UnitView> playerSetupViews = new List<UnitView>();
+
         private BattleScript script;
         private int nextCommand;
         private int nextStep;
@@ -51,6 +54,9 @@ namespace DesertFighters.Presentation
         public event Action<BattleResult> BattleEnded;
 
         public bool IsPaused { get; private set; }
+
+        /// <summary>The player's setup views, front slot first.</summary>
+        public IReadOnlyList<UnitView> PlayerSetupViews => playerSetupViews;
 
         public float StepsPerSecond
         {
@@ -112,15 +118,74 @@ namespace DesertFighters.Presentation
             script = null;
         }
 
-        /// <summary>Pauses or resumes playback and all animations.</summary>
+        /// <summary>Clears the board and shows both lineups at their slots, front first, taken from the starting spawns of a script. The script is not played. Animations run, even if a battle was paused.</summary>
+        public void ShowSetup(BattleScript setupScript)
+        {
+            Clear();
+            script = null;
+            IsPaused = false;
+
+            foreach (var spawn in setupScript.Commands.OfType<UnitSpawnedCommand>().Where(command => command.Step == 0 && command.SummonerId == -1))
+            {
+                var view = Spawn(spawn.Team, spawn.Slot, spawn.UnitId, spawn.DisplayName, spawn.Hp, spawn.Atk);
+
+                if (view != null && spawn.Team == TeamTypeEnum.Player)
+                {
+                    playerSetupViews.Add(view);
+                }
+            }
+        }
+
+        /// <summary>The world position of a player slot.</summary>
+        public Vector3 GetPlayerSlotPosition(int slot)
+        {
+            return GetSlotPosition(TeamTypeEnum.Player, slot);
+        }
+
+        /// <summary>Moves a player setup view to a new place in the slot order, shifting those in between. Positions are not changed.</summary>
+        public void ReorderPlayerSetup(int from, int to)
+        {
+            var view = playerSetupViews[from];
+            playerSetupViews.RemoveAt(from);
+            playerSetupViews.Insert(to, view);
+        }
+
+        /// <summary>Shows a semi-transparent copy of a player unit at a slot, using a spare player view. Returns null when there is none.</summary>
+        public UnitView ShowCopy(UnitView source, int slot, float alpha)
+        {
+            var copy = Spawn(TeamTypeEnum.Player, slot, -1, source.DisplayName, source.Hp, source.Atk);
+
+            if (copy != null)
+            {
+                copy.SetPreview(alpha);
+            }
+
+            return copy;
+        }
+
+        /// <summary>Returns a copy to the pool.</summary>
+        public void HideCopy(UnitView copy)
+        {
+            if (copy == null)
+            {
+                return;
+            }
+
+            activeViews.Remove(copy);
+            Release(copy);
+        }
+
+        /// <summary>Pauses or resumes playback and all animations. Ignored when no script is playing (setup).</summary>
         public void SetPaused(bool paused)
         {
-            IsPaused = paused;
+            IsPaused = paused && script != null;
         }
 
         /// <summary>Returns every unit view to the pool.</summary>
         public void Clear()
         {
+            playerSetupViews.Clear();
+
             for (var i = activeViews.Count - 1; i >= 0; i--)
             {
                 Release(activeViews[i]);
@@ -201,24 +266,34 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void ShowSpawned(UnitSpawnedCommand command, float duration)
+        /// <summary>Takes a free view from the team's pool, places it at the slot, shows it and sets it up. Returns null (and logs) when the pool is empty.</summary>
+        private UnitView Spawn(TeamTypeEnum team, int slot, int unitId, string displayName, int hp, int atk)
         {
-            var isPlayer = command.Team == TeamTypeEnum.Player;
+            var isPlayer = team == TeamTypeEnum.Player;
             var freeViews = isPlayer ? freePlayerViews : freeEnemyViews;
 
             if (freeViews.Count == 0)
             {
                 Debug.LogError($"BattleBoard has no free {(isPlayer ? "player" : "enemy")} unit view. Add more views to that team on the board.");
-                return;
+                return null;
             }
 
             var view = freeViews.Pop();
-            view.transform.position = GetSlotPosition(command.Team, command.Slot);
+            view.transform.position = GetSlotPosition(team, slot);
             view.gameObject.SetActive(true);
-            var color = isPlayer ? playerColor : enemyColor;
-            view.Initialize(command.UnitId, command.DisplayName, color, command.Hp, command.Atk);
-            view.PlaySpawn(duration);
+            view.Initialize(unitId, displayName, isPlayer ? playerColor : enemyColor, hp, atk);
             activeViews.Add(view);
+            return view;
+        }
+
+        private void ShowSpawned(UnitSpawnedCommand command, float duration)
+        {
+            var view = Spawn(command.Team, command.Slot, command.UnitId, command.DisplayName, command.Hp, command.Atk);
+
+            if (view != null)
+            {
+                view.PlaySpawn(duration);
+            }
         }
 
         private void ShowAbility(AbilityTriggeredCommand command, float duration)

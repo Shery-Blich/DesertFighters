@@ -382,10 +382,15 @@ classDiagram
         -bool playOnStart
         -int maxTeamSize
         -BattleBoard board
+        -LineupArranger arranger
         -Button startButton, pauseButton
         -Slider speedSlider
-        -TMP_Text pauseLabel, speedLabel, resultLabel, errorLabel
+        -TMP_Text startLabel, pauseLabel, speedLabel, resultLabel, errorLabel
         +StartBattle() bool
+        +MovePlayerUnit(from, to)
+    }
+    class LineupArranger {
+        -float liftOffset, liftScale, hysteresisMargin, copyAlpha
     }
     class BattleBoard {
         -float stepsPerSecond
@@ -395,6 +400,9 @@ classDiagram
         +bool IsPaused
         +float StepsPerSecond
         +event BattleEnded
+        +ShowSetup(script)
+        +ReorderPlayerSetup(from, to)
+        +ShowCopy / HideCopy
         +Play(script)
         +Stop()
         +SetPaused(paused)
@@ -420,6 +428,9 @@ classDiagram
     class OrthographicWidthFitter
 
     BattleController --> BattleBoard
+    BattleController --> LineupArranger
+    LineupArranger --> BattleBoard
+    LineupArranger --> BattleController
     BattleBoard o-- UnitView : pre-placed, reused
     UnitView o-- PopupLabel : pre-placed, reused
     UnitView *-- AnimationTimer
@@ -438,8 +449,17 @@ classDiagram
   - `Board` holds `BattleBoard`, the two front anchors (`PlayerFront`, `EnemyFront`) and the pre-placed views under `UnitViews/PlayerTeam` (`PlayerView0-6`) and `UnitViews/EnemyTeam` (`EnemyView0-6`).
   - The orthographic camera has the width fitter.
   - `DebugUI` holds the Start, Pause and speed controls, all wired into `BattleController`.
-- **Lineups:** with **Random Lineups** on (the default), every start fills both teams with `maxTeamSize` random characters, picked from all loaded files. The picks are logged to the console. With it off, the typed Player Team and Enemy Team lists are used.
-- **Editing:** `randomLineups`, the lineups, `maxTeamSize` and `Play On Start` are Inspector fields on `BattleController`. Playback speed is on `BattleBoard`.
+- **Lineups:** the Player Team and Enemy Team lists are used as typed. An empty list means a random team of `maxTeamSize` characters, rolled once at startup (with the controller's own `lineupRandom`, not the battle's `Random`). The controller keeps the current lineups, so the arranged order survives battles.
+- **Setup phase:**
+  - On startup and after `BattleEnded` (after `setupReturnDelay` seconds) the controller reloads and validates the data and lineups, then runs a dry simulation to validate them and passes its script to `BattleBoard.ShowSetup`. The board shows both lineups at their slots (the lineup spawns of the first step) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
+  - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The Start button reads "Start" in setup and "Restart" while a battle runs.
+  - `Play On Start` skips setup and starts the battle immediately (off in the scene).
+- **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It receives EventSystem drag events (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time) and is enabled only during setup.
+  - The unit nearest the press (within half a slot spacing) is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
+  - A semi-transparent copy (`BattleBoard.ShowCopy`, a spare pooled player view) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
+  - Dropping inside the area reorders (insert and shift) through `BattleController.MovePlayerUnit`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Dropping outside, or an interrupted drag, snaps everything back. Enemy units are not draggable.
+  - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
+- **Editing:** the lineups, `maxTeamSize`, `Play On Start` and `setupReturnDelay` are Inspector fields on `BattleController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
 
 ---
 
@@ -468,7 +488,7 @@ Assets/
 
 | I want to… | Do this |
 |---|---|
-| Add a character | Add a JSON file in `Resources/Data/Characters/` (its file name is its id). With Random Lineups on, it can appear in the next battle. |
+| Add a character | Add a JSON file in `Resources/Data/Characters/` (its file name is its id). With an empty lineup list, it can appear in the next random roll. |
 | Change a stat or ability | Edit the character's JSON |
 | Add a new target type | Add the enum value and a `case` in `TargetSelector.Select` |
 | Add a new effect type | Add the enum value and a `case` in `AbilityResolver.Resolve` |

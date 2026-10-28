@@ -32,7 +32,8 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Command types, `BattleScript` | `BattleLogic/Simulation/BattleCommands.cs` |
 | Team order and slots | `BattleLogic/Simulation/BattleTeam.cs` |
 | How commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
-| Lineups (typed or random), loading, start, the UI buttons and labels | `BattleLogic/Presentation/BattleController.cs` |
+| Lineups (typed or random), loading, setup phase, start, the UI buttons and labels | `BattleLogic/Presentation/BattleController.cs` |
+| Drag-and-drop reordering of the player lineup in setup | `BattleLogic/Presentation/LineupArranger.cs` |
 | Unit animations and stat labels | `BattleLogic/Presentation/UnitView.cs` |
 
 ## Rules
@@ -71,4 +72,4 @@ This file tells you where things are so you don't need to read the whole repo. F
 
 1. **Compile:** the Unity console has no compile errors.
 2. **Tests:** run the EditMode tests through MCP (`tests-run`). All must pass. Open scenes must be saved first.
-3. **Play:** for presentation or scene changes, enter Play Mode in `GameplayScene`. A battle auto-plays to a result with no console errors.
+3. **Play:** for presentation or scene changes, enter Play Mode in `GameplayScene`. Setup shows both lineups; the battle starts when Start is pressed (unless `playOnStart` is on) and plays to a result with no console errors, then setup returns.
