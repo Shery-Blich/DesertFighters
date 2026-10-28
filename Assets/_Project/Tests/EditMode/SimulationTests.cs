@@ -356,7 +356,7 @@ namespace DesertFighters.Tests
         public void DyingUnit_IsSkippedByFirstAlly()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("dyer", 1, 1, TestBattle.Ability("OnDeath", "Self", TestBattle.BuffEffect(1))),
+                TestBattle.Character("dyer", 1, 1, TestBattle.Ability("OnDeath", "AllEnemies", TestBattle.DamageEffect(1))),
                 TestBattle.Character("caster", 5, 1, TestBattle.Ability("OnHurt", "FirstAlly", TestBattle.BuffEffect(1))),
                 TestBattle.Character("tank", 50, 1),
                 TestBattle.Character("zapper", 50, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(1))));

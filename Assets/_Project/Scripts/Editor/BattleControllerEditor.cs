@@ -4,7 +4,6 @@ using UnityEditor;
 
 namespace DesertFighters.EditorTools
 {
-    /// <summary>The normal BattleController inspector, plus a hint under an empty lineup list and a warning for entries that are not character files.</summary>
     [CustomEditor(typeof(BattleController))]
     internal sealed class BattleControllerEditor : UnityEditor.Editor
     {
@@ -29,7 +28,6 @@ namespace DesertFighters.EditorTools
             serializedObject.ApplyModifiedProperties();
         }
 
-        /// <summary>The hint for an empty lineup, and a warning for each entry that is not a character file in Resources/Data/Characters.</summary>
         private static void DrawLineupHints(SerializedProperty lineup)
         {
             if (lineup.arraySize == 0)

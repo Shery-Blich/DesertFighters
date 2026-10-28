@@ -5,13 +5,12 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Runs a whole battle up front and returns it as a script of commands. Pure C#. An instance is one running battle: both teams, the queued triggers and the script being recorded. Everything that changes the battle goes through here, so state, triggers and commands never disagree.</summary>
     public sealed class BattleSimulator
     {
-        /// <summary>The most attack exchanges a battle can have. A battle with no result after this many ends in a Draw.</summary>
+        /// <summary>A battle with no result after this many ends in a Draw.</summary>
         public const int MAX_TURNS = 50;
 
-        /// <summary>The most steps a script can have before the battle is cut short as a Draw, wherever it is (also inside a trigger loop that needs no attacks).</summary>
+        /// <summary>Also cuts short a trigger loop that needs no attacks.</summary>
         public const int MAX_STEPS = 300;
 
         /// <summary>Triggers waiting to resolve, each tagged with the step that caused it. Tags never decrease, so the list is in step order. A unit that faints drops its pending OnHurt and OnAttack.</summary>
@@ -29,7 +28,6 @@ namespace DesertFighters.Simulation
         private readonly BattleTeam playerTeam = new BattleTeam();
         private readonly BattleTeam enemyTeam = new BattleTeam();
 
-        private int nextUnitId;
         private int turns;
 
         /// <summary>The step of the attack exchange being resolved, or -1. Only triggers caused by that step act in pairs.</summary>
@@ -45,7 +43,7 @@ namespace DesertFighters.Simulation
             this.script = script;
         }
 
-        /// <summary>Simulates the battle with the given lineups (front first); each team can have at most its own capacity of characters. An invalid setup returns a script with an error and no commands. The simulation has no randomness: the same lineups always play the same way.</summary>
+        /// <summary>An invalid setup returns a script with an error and no commands.</summary>
         public static BattleScript Run(
             CharacterRepository repository,
             IReadOnlyList<string> playerLineup,
@@ -53,7 +51,7 @@ namespace DesertFighters.Simulation
             int playerCapacity,
             int enemyCapacity)
         {
-            var error = ValidateLineup("Player team", playerLineup, repository, playerCapacity) ?? ValidateLineup("Enemy team", enemyLineup, repository, enemyCapacity);
+            var error = ValidateLineup(TeamTypeEnum.Player, playerLineup, repository, playerCapacity) ?? ValidateLineup(TeamTypeEnum.Enemy, enemyLineup, repository, enemyCapacity);
 
             if (error != null)
             {
@@ -65,8 +63,10 @@ namespace DesertFighters.Simulation
             return script;
         }
 
-        private static string ValidateLineup(string teamName, IReadOnlyList<string> lineup, CharacterRepository repository, int capacity)
+        public static string ValidateLineup(TeamTypeEnum team, IReadOnlyList<string> lineup, CharacterRepository repository, int capacity)
         {
+            var teamName = team == TeamTypeEnum.Player ? "Player team" : "Enemy team";
+
             if (lineup == null || lineup.Count == 0)
             {
                 return $"{teamName} has no characters.";
@@ -88,6 +88,20 @@ namespace DesertFighters.Simulation
             return null;
         }
 
+        /// <summary>The starting units of one team, front first, numbered from firstUnitId. The lineup must be valid.</summary>
+        public static List<StartingUnit> BuildStartingUnits(TeamTypeEnum team, IReadOnlyList<string> lineup, CharacterRepository repository, int firstUnitId)
+        {
+            var units = new List<StartingUnit>();
+
+            for (var i = 0; i < lineup.Count; i++)
+            {
+                var definition = repository.Get(lineup[i]);
+                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, definition.Hp, definition.Atk));
+            }
+
+            return units;
+        }
+
         internal BattleTeam GetTeam(TeamTypeEnum id)
         {
             return id == TeamTypeEnum.Player ? playerTeam : enemyTeam;
@@ -101,9 +115,14 @@ namespace DesertFighters.Simulation
         private void RunBattle()
         {
             script.BeginStep();
-            var startingUnits = new List<StartingUnit>();
-            PlaceLineup(playerLineup, TeamTypeEnum.Player, startingUnits);
-            PlaceLineup(enemyLineup, TeamTypeEnum.Enemy, startingUnits);
+            var startingUnits = BuildStartingUnits(TeamTypeEnum.Player, playerLineup, repository, 0);
+            startingUnits.AddRange(BuildStartingUnits(TeamTypeEnum.Enemy, enemyLineup, repository, playerLineup.Count));
+
+            foreach (var startingUnit in startingUnits)
+            {
+                PlaceUnit(startingUnit);
+            }
+
             script.Add(new BattleStartedCommand(startingUnits));
             QueueOpeningTriggers();
             var result = ResolveUntilStable();
@@ -123,16 +142,7 @@ namespace DesertFighters.Simulation
             End(result.Value);
         }
 
-        private void PlaceLineup(IReadOnlyList<string> lineup, TeamTypeEnum team, List<StartingUnit> startingUnits)
-        {
-            for (var i = 0; i < lineup.Count; i++)
-            {
-                var definition = repository.Get(lineup[i]);
-                PlaceUnit(definition, team, startingUnits);
-            }
-        }
-
-        /// <summary>Queues OnBattleStart for every starting unit: the player's units first, each team front to back.</summary>
+        /// <summary>The player's units first, each team front to back.</summary>
         private void QueueOpeningTriggers()
         {
             foreach (var unit in playerTeam.Order)
@@ -146,7 +156,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>One exchange: both front units hit each other for their atk, all in one step. Returns false when nobody can attack.</summary>
+        /// <summary>Both front units hit each other for their atk, all in one step. Returns false when nobody can attack.</summary>
         private bool RunAttackExchange()
         {
             var playerFront = playerTeam.FrontAlive();
@@ -180,7 +190,7 @@ namespace DesertFighters.Simulation
             return true;
         }
 
-        /// <summary>Resolves moments in the order their steps happened until nothing is pending, then checks for a winner. Units that fainted with nothing pending die right away.</summary>
+        /// <summary>Units that fainted with nothing pending die right away.</summary>
         private BattleResult? ResolveUntilStable()
         {
             RemoveFinishedDying();
@@ -270,7 +280,6 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Removes and returns the next trigger of the same type and slot from the other team, if there is one.</summary>
         private (BattleUnit Unit, TriggerType Trigger, int Slot)? TakePartner((BattleUnit Unit, TriggerType Trigger, int Slot) first)
         {
             var index = moment.FindIndex(other => other.Trigger == first.Trigger && other.Slot == first.Slot && other.Unit.Team != first.Unit.Team);
@@ -331,7 +340,6 @@ namespace DesertFighters.Simulation
             return unit.IsAlive || trigger == TriggerType.OnDeath;
         }
 
-        /// <summary>The nth of the unit's abilities with this trigger, or null.</summary>
         private static AbilityDefinition FindAbility(BattleUnit unit, TriggerType trigger, int n)
         {
             var abilities = unit.Definition.Abilities;
@@ -355,13 +363,11 @@ namespace DesertFighters.Simulation
             return null;
         }
 
-        /// <summary>Records that the source's ability activated, in the current step.</summary>
         internal void RecordAbility(BattleUnit source, TriggerType trigger)
         {
             script.Add(new AbilityTriggeredCommand(source.Id, trigger));
         }
 
-        /// <summary>Records the final command and the result.</summary>
         private void End(BattleResult result)
         {
             script.BeginStep();
@@ -369,7 +375,7 @@ namespace DesertFighters.Simulation
             script.Result = result;
         }
 
-        /// <summary>Queues a trigger, tagged with the current step, when the unit has an ability for it. Callers only queue for units that were alive when the event happened.</summary>
+        /// <summary>Callers only queue for units that were alive when the event happened.</summary>
         private void QueueTrigger(BattleUnit unit, TriggerType trigger)
         {
             if (FindAbility(unit, trigger, 0) != null)
@@ -420,22 +426,10 @@ namespace DesertFighters.Simulation
             return trigger == TriggerType.OnHurt || trigger == TriggerType.OnAttack;
         }
 
-        /// <summary>Creates a starting unit, adds it to the back of its team and records it for the battle start.</summary>
-        private void PlaceUnit(CharacterDefinition definition, TeamTypeEnum team, List<StartingUnit> startingUnits)
+        private void PlaceUnit(StartingUnit startingUnit)
         {
-            var unit = new BattleUnit(nextUnitId++, definition, team, definition.Hp, definition.Atk);
-            var battleTeam = GetTeam(team);
-            battleTeam.Add(unit);
-
-            startingUnits.Add(new StartingUnit(
-                unit.Id,
-                definition.Id,
-                definition.DisplayName,
-                definition.Class,
-                team,
-                battleTeam.IndexOf(unit),
-                definition.Hp,
-                definition.Atk));
+            var definition = repository.Get(startingUnit.CharacterId);
+            GetTeam(startingUnit.Team).Add(new BattleUnit(startingUnit.UnitId, definition, startingUnit.Team, startingUnit.Hp, startingUnit.Atk));
         }
 
         /// <summary>Dying units with nothing of their own pending die together in one step: they leave their team and the team closes the gap in that same step.</summary>

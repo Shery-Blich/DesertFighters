@@ -15,17 +15,17 @@ MonoBehaviour:
   <UnitHeight>k__BackingField: 1.5
   <Entries>k__BackingField:
   - <Character>k__BackingField: {fileID: 4900000, guid: ee9edda3c367d2c47886f32abcedce66, type: 3}
-    <Sprite>k__BackingField: {fileID: 21300000, guid: 0027dd905ee910e4ca3a9fc8083f9769, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: abcc5e2b449536140a32eb9f7270136f, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 2
     <Offset>k__BackingField: {x: 0, y: 0}
   - <Character>k__BackingField: {fileID: 4900000, guid: 801d4ddf63ac5a8489a5076a4313a9aa, type: 3}
-    <Sprite>k__BackingField: {fileID: 21300000, guid: abcc5e2b449536140a32eb9f7270136f, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 0027dd905ee910e4ca3a9fc8083f9769, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 2
     <Offset>k__BackingField: {x: 0, y: 0}
   - <Character>k__BackingField: {fileID: 4900000, guid: 3299dd333b5b075499f51301e6822391, type: 3}
-    <Sprite>k__BackingField: {fileID: 21300000, guid: abcc5e2b449536140a32eb9f7270136f, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 0027dd905ee910e4ca3a9fc8083f9769, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 2
     <Offset>k__BackingField: {x: 0, y: 0}

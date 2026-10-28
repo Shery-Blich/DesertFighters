@@ -3,7 +3,6 @@ using UnityEngine.EventSystems;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Lets the player drag their own units to reorder the lineup during setup. Sits on the collider covering the player's half of the board and receives the EventSystem drag events (mouse and touch). The dragged unit follows the pointer, a semi-transparent copy marks the target slot, and the units in between slide to make room. Contains no battle rules; it only reports the new order to the controller. Enabled only during setup.</summary>
     [RequireComponent(typeof(Collider2D))]
     public sealed class LineupArranger : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
@@ -109,7 +108,6 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Ends a drag in progress by sliding everything back to where it was. Does nothing when no unit is being dragged.</summary>
         private void CancelDrag()
         {
             if (dragView == null)
@@ -127,7 +125,7 @@ namespace DesertFighters.Presentation
             EndDrag();
         }
 
-        /// <summary>Scales the EventSystem's drag threshold by the screen density, once, so a touch drag feels the same on high-DPI phones. A dpi of 0 (unknown) leaves the threshold as it is.</summary>
+        /// <summary>Scaled by screen density, once, so a touch drag feels the same on high-DPI phones. A dpi of 0 (unknown) leaves it as it is.</summary>
         private void ScaleDragThreshold()
         {
             if (dragThresholdScaled || EventSystem.current == null)
@@ -145,7 +143,7 @@ namespace DesertFighters.Presentation
             return dragView != null && eventData.pointerId == dragPointerId;
         }
 
-        /// <summary>Half the smallest distance between neighbouring occupied player slots, so uneven spacing never makes two touch areas overlap. A single unit uses a fixed radius.</summary>
+        /// <summary>Half the smallest distance between neighbouring occupied slots, so uneven spacing never makes two touch areas overlap. A single unit uses a fixed radius.</summary>
         private float GetTouchRadius()
         {
             var count = board.PlayerSetupViews.Count;
@@ -165,7 +163,6 @@ namespace DesertFighters.Presentation
             return smallest * TOUCH_RADIUS_FRACTION;
         }
 
-        /// <summary>The occupied player slot nearest the given world point, by 2D distance.</summary>
         private int NearestSlot(Vector2 point)
         {
             var nearest = 0;
@@ -195,7 +192,7 @@ namespace DesertFighters.Presentation
             dragView.Animation.SetPosition(point + Vector3.up * liftOffset);
         }
 
-        /// <summary>Moves the target to the occupied slot nearest the pointer, but only once that slot is clearly closer than the current target.</summary>
+        /// <summary>Switches only once the other slot is clearly closer than the current target.</summary>
         private void UpdateTarget(Vector2 pointer)
         {
             var nearest = NearestSlot(pointer);
@@ -215,7 +212,6 @@ namespace DesertFighters.Presentation
             ShiftOthers();
         }
 
-        /// <summary>Slides every other unit to where it would end up if the dragged unit were dropped on the target slot.</summary>
         private void ShiftOthers()
         {
             var views = board.PlayerSetupViews;

@@ -4,7 +4,6 @@ using Newtonsoft.Json.Converters;
 
 namespace DesertFighters.Data
 {
-    /// <summary>Reads and writes an enum by name. An unknown name (such as a removed target type) is reported in plain words with its field path, "path: 'value' is not a valid kind.", instead of a raw serializer error.</summary>
     internal sealed class NamedEnumConverter : StringEnumConverter
     {
         private readonly string kind;

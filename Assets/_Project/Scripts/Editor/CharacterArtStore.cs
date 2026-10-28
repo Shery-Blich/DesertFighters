@@ -6,7 +6,6 @@ using UnityEngine;
 
 namespace DesertFighters.EditorTools
 {
-    /// <summary>The art settings of one character as the form edits them.</summary>
     internal sealed class ArtDraft
     {
         public Sprite Sprite { get; set; }
@@ -28,7 +27,6 @@ namespace DesertFighters.EditorTools
         }
     }
 
-    /// <summary>Reads and writes the character art catalog asset through its serialized fields, so undo, dirty flags and saving work like any inspector edit.</summary>
     internal static class CharacterArtStore
     {
         private const string ENTRIES = "<Entries>k__BackingField";
@@ -38,13 +36,11 @@ namespace DesertFighters.EditorTools
         private const string SCALE = "<Scale>k__BackingField";
         private const string OFFSET = "<Offset>k__BackingField";
 
-        /// <summary>The catalog, or null when the asset does not exist.</summary>
         public static CharacterArtCatalog Load()
         {
             return AssetDatabase.LoadAssetAtPath<CharacterArtCatalog>(CharacterStore.CATALOG_PATH);
         }
 
-        /// <summary>The standard unit height, for previews. Falls back to the catalog's default when there is no catalog yet.</summary>
         public static float UnitHeight()
         {
             var catalog = Load();
@@ -63,7 +59,7 @@ namespace DesertFighters.EditorTools
             return new ArtDraft { Sprite = entry.Sprite, AutoFit = entry.AutoFit, Scale = entry.Scale, Offset = entry.Offset };
         }
 
-        /// <summary>Saves the art of a character: a sprite creates or updates its entry (linked to the character's JSON asset, which must already be imported), no sprite removes it.</summary>
+        /// <summary>The character's JSON asset must already be imported.</summary>
         public static void Set(string id, ArtDraft art)
         {
             if (art.Sprite == null)
@@ -83,7 +79,7 @@ namespace DesertFighters.EditorTools
             Apply(serialized, catalog);
         }
 
-        /// <summary>Removes the character's entry. Call it before the JSON file is deleted, while the reference can still be matched by name.</summary>
+        /// <summary>Call it before the JSON file is deleted, while the reference can still be matched by name.</summary>
         public static void Remove(string id)
         {
             var catalog = Load();
@@ -107,7 +103,6 @@ namespace DesertFighters.EditorTools
             Apply(serialized, catalog);
         }
 
-        /// <summary>How many entries have lost their character file (the reference is missing).</summary>
         public static int CountMissingReferences()
         {
             var catalog = Load();

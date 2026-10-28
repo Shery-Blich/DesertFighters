@@ -2,7 +2,6 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Runtime state of one unit in a battle. The only unit type: behavior comes from its definition's abilities.</summary>
     public sealed class BattleUnit
     {
         public int Id { get; }

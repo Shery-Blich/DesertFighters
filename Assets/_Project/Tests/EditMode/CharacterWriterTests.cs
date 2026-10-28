@@ -16,7 +16,7 @@ namespace DesertFighters.Tests
                 Atk = 3,
                 Abilities =
                 {
-                    Ability(TriggerType.OnDeath, TargetType.Self, new EffectDefinition { Type = EffectType.Heal, Hp = 2 }),
+                    Ability(TriggerType.OnDeath, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Heal, Hp = 2 }),
                     Ability(TriggerType.OnAttack, TargetType.AllCharacters, new EffectDefinition { Type = EffectType.Damage, Hp = 1 }),
                     Ability(TriggerType.OnHurt, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Buff, Hp = 1, Atk = 2 })
                 }

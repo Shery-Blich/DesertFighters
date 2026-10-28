@@ -8,7 +8,6 @@ using UnityEngine;
 
 namespace DesertFighters.EditorTools
 {
-    /// <summary>The designer-facing character browser: list, add, edit, rename and delete characters, give them art, and press Play. It edits a CharacterDefinition (parsed from the saved JSON) and writes it with CharacterWriter; CharacterForm draws the form. Every rule message comes from CharacterLoader, run over all files with the edited character standing in for its own file.</summary>
     public sealed class CharacterEditorWindow : EditorWindow
     {
         private const float LIST_WIDTH = 230f;
@@ -30,9 +29,8 @@ namespace DesertFighters.EditorTools
 
         private string nameError;
         private List<string> draftErrors = new List<string>();
-        private List<string> otherErrors = new List<string>();
 
-        private HashSet<string> idsWithErrors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private bool isDirty;
         private HashSet<string> idsWithoutArt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int missingArt;
 
@@ -77,14 +75,15 @@ namespace DesertFighters.EditorTools
             }
         }
 
-        private bool IsDirty()
+        public override void DiscardChanges()
         {
-            if (draft == null)
-            {
-                return false;
-            }
+            Revert();
+            base.DiscardChanges();
+        }
 
-            return nameText != selectedId || CharacterWriter.ToJson(draft) != savedJson || !art.SameAs(savedArt);
+        private void UpdateDirty()
+        {
+            isDirty = draft != null && (nameText != selectedId || CharacterWriter.ToJson(draft) != savedJson || !art.SameAs(savedArt));
         }
 
         private bool HasErrors()
@@ -102,10 +101,8 @@ namespace DesertFighters.EditorTools
                 DrawForm();
             }
 
-            hasUnsavedChanges = IsDirty();
+            hasUnsavedChanges = isDirty;
         }
-
-        // Toolbar
 
         private void DrawToolbar()
         {
@@ -133,8 +130,6 @@ namespace DesertFighters.EditorTools
             }
         }
 
-        // Character list
-
         private void DrawList()
         {
             using (new EditorGUILayout.VerticalScope(GUILayout.Width(LIST_WIDTH)))
@@ -157,7 +152,7 @@ namespace DesertFighters.EditorTools
                 }
 
                 EditorGUILayout.EndScrollView();
-                EditorGUILayout.LabelField("* unsaved   ! has errors   ~ no art", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField("* unsaved   ~ no art", EditorStyles.miniLabel);
             }
         }
 
@@ -165,8 +160,7 @@ namespace DesertFighters.EditorTools
         {
             var isSelected = !isNew && id == selectedId;
             var label = isSelected && nameText != id ? $"{nameText}  (was {id})" : id;
-            var markers = (isSelected && IsDirty() ? " *" : string.Empty)
-                + (idsWithErrors.Contains(id) ? " !" : string.Empty)
+            var markers = (isSelected && isDirty ? " *" : string.Empty)
                 + (idsWithoutArt.Contains(id) ? " ~" : string.Empty);
 
             return label + markers;
@@ -191,8 +185,6 @@ namespace DesertFighters.EditorTools
             GUI.Label(rect, label, style);
         }
 
-        // Form
-
         private void DrawForm()
         {
             using (new EditorGUILayout.VerticalScope())
@@ -210,6 +202,7 @@ namespace DesertFighters.EditorTools
 
                     if (EditorGUI.EndChangeCheck())
                     {
+                        UpdateDirty();
                         Revalidate();
                     }
 
@@ -237,8 +230,6 @@ namespace DesertFighters.EditorTools
             DrawWarnings();
         }
 
-        // Validation and buttons
-
         private void DrawValidation()
         {
             EditorGUILayout.Space();
@@ -264,11 +255,6 @@ namespace DesertFighters.EditorTools
 
         private void DrawWarnings()
         {
-            foreach (var error in otherErrors)
-            {
-                EditorGUILayout.HelpBox($"Another file: {error}", MessageType.Warning);
-            }
-
             if (missingArt > 0)
             {
                 EditorGUILayout.HelpBox($"The art catalog has {missingArt} entr{(missingArt == 1 ? "y" : "ies")} whose character file is missing.", MessageType.Warning);
@@ -281,7 +267,7 @@ namespace DesertFighters.EditorTools
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUI.DisabledScope(HasErrors() || !IsDirty()))
+                using (new EditorGUI.DisabledScope(HasErrors() || !isDirty))
                 {
                     if (GUILayout.Button("Save", GUILayout.Height(28f)))
                     {
@@ -289,7 +275,7 @@ namespace DesertFighters.EditorTools
                     }
                 }
 
-                using (new EditorGUI.DisabledScope(!IsDirty()))
+                using (new EditorGUI.DisabledScope(!isDirty))
                 {
                     if (GUILayout.Button("Revert", GUILayout.Height(28f)))
                     {
@@ -299,28 +285,10 @@ namespace DesertFighters.EditorTools
             }
         }
 
-        // Actions
-
         private void RefreshLists()
         {
             CharacterStore.ForgetCachedIds();
             var ids = CharacterStore.ListIds();
-            var sources = ids.Select(id => ($"{id}.json", CharacterStore.ReadJson(id))).ToList();
-            var errors = CharacterLoader.Load(sources).Errors;
-
-            var filesWithErrors = new HashSet<string>(StringComparer.Ordinal);
-
-            foreach (var error in errors)
-            {
-                var end = error.IndexOf(".json:", StringComparison.Ordinal);
-
-                if (end >= 0)
-                {
-                    filesWithErrors.Add(error.Substring(0, end));
-                }
-            }
-
-            idsWithErrors = new HashSet<string>(ids.Where(filesWithErrors.Contains), StringComparer.OrdinalIgnoreCase);
             idsWithoutArt = new HashSet<string>(ids.Where(id => CharacterArtStore.Get(id).Sprite == null), StringComparer.OrdinalIgnoreCase);
             missingArt = CharacterArtStore.CountMissingReferences();
         }
@@ -334,9 +302,10 @@ namespace DesertFighters.EditorTools
 
             var original = isNew ? null : selectedId;
             nameError = CharacterStore.CheckName(nameText, original);
-            var (own, others) = CharacterStore.Validate(original, nameText ?? string.Empty, nameError, draft);
-            draftErrors = own;
-            otherErrors = others;
+            draftErrors = CharacterStore.Validate(draft);
+            saveChangesMessage = HasErrors()
+                ? "The character has errors and cannot be saved. Choosing Save keeps the window open; Don't Save discards the changes."
+                : "The character has unsaved changes.";
         }
 
         private void NewCharacter()
@@ -355,6 +324,7 @@ namespace DesertFighters.EditorTools
             savedJson = null;
             savedArt = art.Clone();
             loadError = null;
+            UpdateDirty();
             Revalidate();
             GUI.FocusControl(null);
         }
@@ -383,7 +353,7 @@ namespace DesertFighters.EditorTools
                 art = null;
                 loadError = error;
                 draftErrors = new List<string>();
-                otherErrors = new List<string>();
+                isDirty = false;
                 return;
             }
 
@@ -393,6 +363,7 @@ namespace DesertFighters.EditorTools
             art = CharacterArtStore.Get(id);
             savedJson = CharacterWriter.ToJson(draft);
             savedArt = art.Clone();
+            UpdateDirty();
             Revalidate();
         }
 
@@ -415,16 +386,26 @@ namespace DesertFighters.EditorTools
             art = null;
             loadError = null;
             draftErrors = new List<string>();
-            otherErrors = new List<string>();
             nameError = null;
+            isDirty = false;
             RefreshLists();
         }
 
-        /// <summary>Asks what to do with unsaved changes. Returns false when the designer cancels or a needed save fails.</summary>
         private bool ConfirmLeave()
         {
-            if (!IsDirty())
+            if (!isDirty)
             {
+                return true;
+            }
+
+            if (HasErrors())
+            {
+                if (EditorUtility.DisplayDialog("Unsaved changes", $"'{nameText}' has errors and cannot be saved.", "Keep editing", "Discard changes"))
+                {
+                    return false;
+                }
+
+                Revert();
                 return true;
             }
 
@@ -439,7 +420,6 @@ namespace DesertFighters.EditorTools
             }
         }
 
-        /// <summary>Saves the JSON and the art entry together, following a rename through every reference. Returns false when it did not save.</summary>
         private bool TrySave()
         {
             if (draft == null)
@@ -470,6 +450,7 @@ namespace DesertFighters.EditorTools
             selectedId = nameText;
             savedJson = CharacterWriter.ToJson(draft);
             savedArt = art.Clone();
+            UpdateDirty();
             RefreshLists();
             Revalidate();
             return true;
@@ -500,7 +481,14 @@ namespace DesertFighters.EditorTools
 
         private void Play()
         {
-            if (IsDirty())
+            if (isDirty && HasErrors())
+            {
+                if (!EditorUtility.DisplayDialog("Unsaved changes", $"'{nameText}' has errors and cannot be saved. Play with the last saved version?", "Play saved version", "Cancel"))
+                {
+                    return;
+                }
+            }
+            else if (isDirty)
             {
                 switch (EditorUtility.DisplayDialogComplex("Unsaved changes", "Save the character before playing?", "Save", "Play without saving", "Cancel"))
                 {

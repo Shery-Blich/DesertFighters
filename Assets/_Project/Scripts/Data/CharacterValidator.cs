@@ -3,34 +3,33 @@ using System.Collections.Generic;
 
 namespace DesertFighters.Data
 {
-    /// <summary>Checks a parsed character for values the simulation cannot run with, with stakeholder-readable messages.</summary>
     internal static class CharacterValidator
     {
-        public static void Validate(string source, CharacterDefinition character, List<string> errors)
+        public static void Validate(CharacterDefinition character, List<string> errors)
         {
             if (string.IsNullOrWhiteSpace(character.DisplayName))
             {
-                errors.Add($"{source}: 'displayName' must not be empty.");
+                errors.Add($"'displayName' must not be empty.");
             }
 
             if (character.Class.HasValue && !Enum.IsDefined(typeof(CharacterClass), character.Class.Value))
             {
-                errors.Add($"{source}: class: '{character.Class.Value}' is not a valid class.");
+                errors.Add($"class: '{character.Class.Value}' is not a valid class.");
             }
 
             if (character.Hp < 1)
             {
-                errors.Add($"{source}: 'hp' must be at least 1 (found {character.Hp}).");
+                errors.Add($"'hp' must be at least 1 (found {character.Hp}).");
             }
 
             if (character.Atk < 1)
             {
-                errors.Add($"{source}: 'atk' must be at least 1 (found {character.Atk}).");
+                errors.Add($"'atk' must be at least 1 (found {character.Atk}).");
             }
 
             for (var i = 0; i < character.Abilities.Count; i++)
             {
-                ValidateAbility($"{source}: abilities[{i}]", character.Abilities[i], errors);
+                ValidateAbility($"abilities[{i}]", character.Abilities[i], errors);
             }
         }
 
@@ -50,6 +49,10 @@ namespace DesertFighters.Data
             if (!Enum.IsDefined(typeof(TargetType), ability.Target.Type))
             {
                 errors.Add($"{where}.target.type: '{ability.Target.Type}' is not a valid target type.");
+            }
+            else if (ability.Trigger == TriggerType.OnDeath && ability.Target.Type == TargetType.Self)
+            {
+                errors.Add($"{where}.target.type: an OnDeath ability cannot target Self.");
             }
 
             if (!Enum.IsDefined(typeof(EffectType), ability.Effect.Type))

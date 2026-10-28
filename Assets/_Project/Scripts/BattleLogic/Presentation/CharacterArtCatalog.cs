@@ -5,14 +5,11 @@ using UnityEngine.Serialization;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Maps a character (a reference to its JSON file) to its sprite and fit settings. Characters without an entry (or with no sprite) are shown as the tinted placeholder square. The Character Editor fills it in; the reference follows the file when it is renamed, and lookups compare the file name (the id) ignoring case.</summary>
     [CreateAssetMenu(fileName = "CharacterArtCatalog", menuName = "DesertFighters/Character Art Catalog")]
     public sealed class CharacterArtCatalog : ScriptableObject
     {
-        /// <summary>The standard unit height of a new catalog. The placeholder square is this tall.</summary>
         public const float DEFAULT_UNIT_HEIGHT = 1.5f;
 
-        /// <summary>The art of one character.</summary>
         [Serializable]
         public sealed class Entry
         {
@@ -36,7 +33,6 @@ namespace DesertFighters.Presentation
             public Vector2 Offset { get; private set; }
         }
 
-        /// <summary>The standard height of a unit's art, in world units.</summary>
         [field: Header("Fit")]
         [field: Tooltip("The height every auto-fitted sprite is scaled to. Sprites should have their pivot at the bottom centre.")]
         [field: SerializeField, Min(0.1f), FormerlySerializedAs("unitHeight")]
@@ -46,7 +42,7 @@ namespace DesertFighters.Presentation
         [field: SerializeField, FormerlySerializedAs("entries")]
         public List<Entry> Entries { get; private set; } = new List<Entry>();
 
-        /// <summary>Finds the entry for a character id, ignoring case, by the name of the referenced JSON file. Returns false when there is none.</summary>
+        /// <summary>Matches the name of the referenced JSON file, ignoring case.</summary>
         public bool TryGetEntry(string characterId, out Entry entry)
         {
             for (var i = 0; i < Entries.Count; i++)

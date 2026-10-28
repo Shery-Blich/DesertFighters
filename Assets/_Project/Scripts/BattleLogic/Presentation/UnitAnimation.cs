@@ -3,7 +3,6 @@ using UnityEngine.Rendering;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Everything that moves or recolours one unit: slide, lunge, flash, pulse and death, plus the drag lift (scale and sorting order) and the setup copy's transparency. Sits on the prefab's Visual object; the unit root is its parent. Animations advance only through Tick so pausing freezes them.</summary>
     public sealed class UnitAnimation : MonoBehaviour
     {
         private const float LUNGE_DISTANCE = 0.7f;
@@ -30,13 +29,11 @@ namespace DesertFighters.Presentation
         private float liftScale = 1f;
         private bool dead;
 
-        /// <summary>The unit root, which slides around the board.</summary>
         private Transform Unit => transform.parent;
 
-        /// <summary>True once the death animation has been started and has played to its end.</summary>
         public bool DeathFinished => dead && !deathTimer.Active;
 
-        /// <summary>Stops every animation and puts the unit back to normal at its current position. bodyColor is the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
+        /// <summary>bodyColor is the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
         public void ResetAnimations(Color bodyColor)
         {
             baseColor = bodyColor;
@@ -54,14 +51,14 @@ namespace DesertFighters.Presentation
             Apply();
         }
 
-        /// <summary>Makes the body semi-transparent for use as a placeholder copy. Pass 1 for a normal unit.</summary>
+        /// <summary>Pass 1 for a normal unit.</summary>
         public void SetPreview(float alpha)
         {
             previewAlpha = alpha;
             Apply();
         }
 
-        /// <summary>Lifts the unit while it is dragged: enlarged by scale and drawn above every other unit. Pass false to put it back.</summary>
+        /// <summary>Pass false to put it back.</summary>
         public void SetLifted(bool lifted, float scale)
         {
             liftScale = lifted ? scale : 1f;
@@ -69,7 +66,7 @@ namespace DesertFighters.Presentation
             Apply();
         }
 
-        /// <summary>Puts the unit at a position immediately, dropping any slide in progress. Used while it follows the pointer.</summary>
+        /// <summary>Drops any slide in progress.</summary>
         public void SetPosition(Vector3 position)
         {
             moveTimer = default;
@@ -78,7 +75,6 @@ namespace DesertFighters.Presentation
             Unit.position = position;
         }
 
-        /// <summary>Slides the unit to a new position.</summary>
         public void MoveTo(Vector3 position, float duration)
         {
             moveFrom = Unit.position;
@@ -86,49 +82,46 @@ namespace DesertFighters.Presentation
             moveTimer.Start(duration);
         }
 
-        /// <summary>Lunges towards a point and back.</summary>
         public void PlayLunge(Vector3 towards, float duration)
         {
             lungeDirection = (towards - Unit.position).normalized;
             lungeTimer.Start(duration);
         }
 
-        /// <summary>Tints the body with a color that fades back to the base color.</summary>
         public void PlayFlash(Color color, float duration)
         {
             flashColor = color;
             flashTimer.Start(duration);
         }
 
-        /// <summary>Briefly grows and shrinks the unit.</summary>
         public void PlayPulse(float duration)
         {
             pulseTimer.Start(duration);
         }
 
-        /// <summary>Shrinks and fades the unit out.</summary>
         public void PlayDeath(float duration)
         {
             dead = true;
             deathTimer.Start(duration);
         }
 
-        /// <summary>Advances every animation of this unit.</summary>
         public void Tick(float deltaTime)
         {
+            var wasMoving = moveTimer.Active;
+
             moveTimer.Advance(deltaTime);
             lungeTimer.Advance(deltaTime);
             flashTimer.Advance(deltaTime);
             pulseTimer.Advance(deltaTime);
             deathTimer.Advance(deltaTime);
 
-            ApplyMovement();
+            ApplyMovement(wasMoving);
             Apply();
         }
 
-        private void ApplyMovement()
+        private void ApplyMovement(bool wasMoving)
         {
-            if (moveTimer.Active || moveTimer.Duration > 0f)
+            if (wasMoving)
             {
                 Unit.position = Vector3.Lerp(moveFrom, moveTo, Mathf.SmoothStep(0f, 1f, moveTimer.Progress));
             }

@@ -7,7 +7,6 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Holds the battle setup edited in the inspector, shows the lineups for arranging (setup), asks the simulation for a battle script when Start is pressed and hands it to the board, and reacts to the HUD's start, pause and speed events. After a battle it returns to setup with the same order. The scene itself (board, HUD) is built in the editor, not by this component.</summary>
     public sealed class BattleController : MonoBehaviour
     {
         private const string RESOURCES_PATH = "Data/Characters";
@@ -68,7 +67,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Reloads the character JSON, simulates a battle with the current lineups and plays it. Returns false when something was invalid; the board is then cleared and the error is shown.</summary>
+        /// <summary>Reloads the character JSON on every start, so data edits are picked up.</summary>
         public bool StartBattle()
         {
             hud.ClearResult();
@@ -88,58 +87,47 @@ namespace DesertFighters.Presentation
             return true;
         }
 
-        /// <summary>Moves the player's unit at slot from to slot to, shifting the units in between, in the lineup and on the board. Called by the arranger when a drag is dropped.</summary>
         public void MovePlayerUnit(int from, int to)
         {
             lineups.MovePlayerUnit(from, to);
             board.ReorderPlayerSetup(from, to);
         }
 
-        /// <summary>Shows both lineups on the board and enables dragging. Returns false when something was invalid; the board is then cleared and the error is shown.</summary>
         private bool EnterSetup()
         {
-            // The simulation owns the lineup rules, so the dry run behind the setup view reports bad ids or sizes now rather than at Start.
-            var script = Simulate();
+            var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
-            if (script == null)
+            if (repository == null)
             {
                 return false;
             }
 
+            var error = BattleSimulator.ValidateLineup(TeamTypeEnum.Player, lineups.Player, repository, playerCapacity)
+                ?? BattleSimulator.ValidateLineup(TeamTypeEnum.Enemy, lineups.Enemy, repository, enemyCapacity);
+
+            if (error != null)
+            {
+                Fail(error);
+                return false;
+            }
+
+            var startingUnits = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Player, lineups.Player, repository, 0);
+            startingUnits.AddRange(BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, lineups.Enemy, repository, lineups.Player.Count));
+
             hud.ClearError();
             state = BattleState.Setup;
-            board.ShowSetup(script);
+            board.ShowSetup(startingUnits);
             arranger.enabled = true;
             RefreshHud();
             return true;
         }
 
-        /// <summary>The one path to a battle script: loads the characters, prepares the lineups and runs the simulation. Returns null after showing the error when any step fails.</summary>
         private BattleScript Simulate()
         {
-            var repository = LoadCharacters();
+            var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
-            if (!repository.IsValid)
+            if (repository == null)
             {
-                Fail(string.Join("\n", repository.Errors));
-                return null;
-            }
-
-            var playerCapacity = board.GetAnchorCount(TeamTypeEnum.Player);
-            var enemyCapacity = board.GetAnchorCount(TeamTypeEnum.Enemy);
-            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, playerCapacity, enemyCapacity);
-
-            if (lineupError != null)
-            {
-                Fail(lineupError);
-                return null;
-            }
-
-            var layoutError = board.ValidateLayout();
-
-            if (layoutError != null)
-            {
-                Fail(layoutError);
                 return null;
             }
 
@@ -154,7 +142,31 @@ namespace DesertFighters.Presentation
             return script;
         }
 
-        /// <summary>Reads every character JSON in Resources, sorted by name so error output is stable.</summary>
+        private CharacterRepository PrepareLineups(out int playerCapacity, out int enemyCapacity)
+        {
+            playerCapacity = board.GetAnchorCount(TeamTypeEnum.Player);
+            enemyCapacity = board.GetAnchorCount(TeamTypeEnum.Enemy);
+            var repository = LoadCharacters();
+
+            if (!repository.IsValid)
+            {
+                Fail(string.Join("\n", repository.Errors));
+                return null;
+            }
+
+            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, playerCapacity, enemyCapacity)
+                ?? board.ValidateLayout();
+
+            if (lineupError != null)
+            {
+                Fail(lineupError);
+                return null;
+            }
+
+            return repository;
+        }
+
+        /// <summary>Sorted by name so error output is stable.</summary>
         private static CharacterRepository LoadCharacters()
         {
             var assets = Resources.LoadAll<TextAsset>(RESOURCES_PATH);

@@ -4,7 +4,6 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Picks the units an ability affects. Only living units are ever returned, and every pick is a fixed position, so nothing is random. Adding a target type is one enum value plus one case.</summary>
     internal static class TargetSelector
     {
         public static List<BattleUnit> Select(BattleSimulator simulator, BattleUnit source, AbilityDefinition ability)

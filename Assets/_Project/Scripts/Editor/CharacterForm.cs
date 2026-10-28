@@ -7,7 +7,6 @@ using UnityEngine;
 
 namespace DesertFighters.EditorTools
 {
-    /// <summary>Draws the character form: name, fields, ability rows, art fields and the sprite preview. It edits the character and art it is given and never touches files; saving, validation and the list belong to the window.</summary>
     internal sealed class CharacterForm
     {
         private const float PREVIEW_HEIGHT = 150f;
@@ -21,7 +20,7 @@ namespace DesertFighters.EditorTools
         private ArtDraft art;
         private float unitHeight;
 
-        /// <summary>Draws the whole form and returns the (possibly edited) name. unitHeight is the standard unit height of the art catalog, for the preview.</summary>
+        /// <summary>unitHeight is the standard unit height of the art catalog, for the preview.</summary>
         public string Draw(string name, CharacterDefinition character, ArtDraft art, float unitHeight)
         {
             nameText = name;
@@ -69,7 +68,7 @@ namespace DesertFighters.EditorTools
             }
         }
 
-        /// <summary>Draws one ability. Returns false when the list changed and drawing must stop for this frame.</summary>
+        /// <summary>Returns false when the list changed and drawing must stop for this frame.</summary>
         private bool DrawAbility(int index)
         {
             var ability = character.Abilities[index];
@@ -116,7 +115,8 @@ namespace DesertFighters.EditorTools
                     OnEffectTypeChanged(ability);
                 }
 
-                ability.Target.Type = (TargetType)EditorGUILayout.EnumPopup("Target type", ability.Target.Type);
+                var isOnDeath = ability.Trigger == TriggerType.OnDeath;
+                ability.Target.Type = (TargetType)EditorGUI.EnumPopup(EditorGUILayout.GetControlRect(), new GUIContent("Target type"), ability.Target.Type, option => !(isOnDeath && (TargetType)option == TargetType.Self), false);
 
                 if (ability.Effect.Type == EffectType.Heal)
                 {
@@ -173,7 +173,7 @@ namespace DesertFighters.EditorTools
             DrawPreview();
         }
 
-        /// <summary>The sprite on a standard-height frame, as a player unit (facing right) and as an enemy (facing left). It mirrors how UnitView places the body: bottom centre of the frame, then the offset.</summary>
+        /// <summary>Mirrors how UnitView places the body: bottom centre of the frame, then the offset.</summary>
         private void DrawPreview()
         {
             var rect = EditorGUILayout.GetControlRect(false, PREVIEW_HEIGHT + 20f);
@@ -209,6 +209,7 @@ namespace DesertFighters.EditorTools
                 (maxX - minX) * scale * pixelsPerUnit,
                 bounds.size.y * scale * pixelsPerUnit);
 
+            // textureRect throws for sprites packed in tight mode in a Sprite Atlas; add a fallback (e.g. sprite.rect when packed) once atlases are used.
             var area = sprite.textureRect;
             var uv = new Rect(area.x / texture.width, area.y / texture.height, area.width / texture.width, area.height / texture.height);
 

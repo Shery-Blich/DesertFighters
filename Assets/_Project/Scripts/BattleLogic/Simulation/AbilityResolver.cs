@@ -4,10 +4,8 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Simulation
 {
-    /// <summary>Resolves abilities in two phases so units acting at the same moment see the same board: Plan picks targets without changing anything, Apply records the activation and carries out its effect. Adding an effect type is one enum value plus one case in each phase.</summary>
     internal static class AbilityResolver
     {
-        /// <summary>One planned activation: who acts with which ability, on which targets.</summary>
         internal sealed class Activation
         {
             public BattleUnit Source { get; }
@@ -24,7 +22,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Returns null when the activation would do nothing (no targets), so it records nothing.</summary>
+        /// <summary>Returns null when the activation would do nothing (no targets), so nothing is recorded.</summary>
         public static Activation Plan(BattleSimulator simulator, BattleUnit source, AbilityDefinition ability)
         {
             switch (ability.Effect.Type)
@@ -84,7 +82,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Restores hp up to the target's max hp (its spawn hp plus hp buffs). A target at or above max hp gets a 0 change, which ChangeStats ignores.</summary>
+        /// <summary>Capped at the target's max hp (its spawn hp plus hp buffs). A target at or above max hp gets a 0 change, which ChangeStats ignores.</summary>
         private static void ApplyHeal(BattleSimulator simulator, Activation activation)
         {
             var effect = activation.Ability.Effect;

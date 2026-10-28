@@ -187,7 +187,8 @@ The enums live in `Data/Enums/`, one per file:
 - Unknown fields are errors, reported in plain words with the file and the path, e.g. `a.json: abilities[0]: 'atack' is not a known field.`
 - `target` and `effect` cannot be null. `abilities: null` means the character has no abilities.
 - `hp` and `atk` must be at least 1.
-- Trigger, target, effect and class values must be real names (`NamedEnumConverter` reports `<path>: '<value>' is not a valid <kind>.`). Numbers are errors. A removed target such as `RandomEnemy` or `FrontEnemy` is reported with its file and field.
+- Trigger, target, effect and class values must be real names (`NamedEnumConverter` reports `<path>: '<value>' is not a valid <kind>.`). A number that is not a defined value is an error; a number that matches one (e.g. `"trigger": 0`) is accepted as that value. A removed target such as `RandomEnemy` or `FrontEnemy` is reported with its file and field.
+- An OnDeath ability cannot target Self (`abilities[n].target.type: an OnDeath ability cannot target Self.`).
 - Damage and Buff need a non-zero `hp` or `atk`.
 - Heal needs `hp` >= 1 and `atk` 0. It restores hp up to the unit's max hp and uses no other field.
 - File names must not differ only in upper/lower case.
@@ -437,7 +438,7 @@ classDiagram
         +float StepsPerSecond
         +event BattleEnded
         +CreateViews()
-        +ShowSetup(script)
+        +ShowSetup(startingUnits)
         +ReorderPlayerSetup(from, to)
         +ShowCopy / HideCopy
         +Play(script)
@@ -503,7 +504,7 @@ classDiagram
   - `DebugUI` holds `BattleHud` (the Start, Pause and speed controls and the result and error labels), which `BattleController` listens to.
 - **Lineups:** the Player Team and Enemy Team lists hold references to character JSON files (`TextAsset`s from `Resources/Data/Characters`). At setup each reference becomes its id, the asset name, and the ids go to the simulation as before; an empty slot is reported as an error (`Player team slot 0 has no character file assigned.`) and a file outside the characters folder fails the usual unknown-id check. Because they are real references, a lineup follows a character when its file is renamed, and shows Missing when the file is deleted. An empty list means a random team with one character per anchor of the team, rolled once at startup (with the `Lineups` class's own random; the simulation has no randomness). The `Lineups` class (plain C#, no scene objects) turns the files into ids, rolls the random teams once and keeps the arranged order, so the order survives battles and a future map or camp screen can supply or receive a lineup.
 - **Setup phase:**
-  - On startup and when Continue is pressed after a battle the controller reloads and validates the data and lineups, then runs a dry simulation to validate them and passes its script to `BattleBoard.ShowSetup`. Starting a battle takes the same load, lineups and simulate path, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units of the battle-start command) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
+  - On startup and when Continue is pressed after a battle the controller reloads and validates the data and lineups, then checks each lineup with `BattleSimulator.ValidateLineup` (no battle is simulated), builds the starting units with `BattleSimulator.BuildStartingUnits` (the same call `Run` uses, with the same unit ids) and passes them to `BattleBoard.ShowSetup`. Starting a battle takes the same load and lineups, then simulates, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
   - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The battle-start command does not create or animate anything: each unit is matched by team and slot to the setup view already standing there, which takes the unit id and stats (a mismatch is logged as an error). Without setup views (`Play On Start`) the units are placed at their slots. The controller keeps one `BattleState` (Setup, Running, Ended) and tells `BattleHud` to show it. The Start button reads "Start" in setup and "Restart" while a battle runs. When the battle ends the board stays on the final state with the result showing, the pause button is not interactable and the button reads "Continue"; pressing it returns to setup. Nothing returns to setup automatically.
   - `Play On Start` skips setup and starts the battle immediately (off in the scene).
 - **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It receives EventSystem drag events (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time) and is enabled only during setup.
@@ -542,8 +543,9 @@ classDiagram
 
 - **List and form:** every file in `Resources/Data/Characters` with search, New and Delete. The form has the name (file name, checked as typed: not empty, legal in a file name, no duplicate ignoring case), display name, class, HP, ATK, abilities (add, remove, reorder) and art. Dropdowns come from the enums, so a new trigger, target or effect type appears by itself. The form repeats one validator rule: which fields apply (a Heal shows "HP heal" and no ATK field; its atk stays 0).
 - **Editing and writer:** the window edits a `CharacterDefinition` parsed from the file (`CharacterLoader.TryParse`, which also opens a file that is invalid but readable), and `CharacterWriter` turns it into JSON in the shape the loader reads (indented, fixed field order, default and unused fields left out). Saving an existing file reformats it. `CharacterForm` draws the form (fields, ability rows, art fields, preview) and never touches files.
-- **Dirty:** the character counts as changed when the name box differs from the file name, the JSON the form would write differs from the saved JSON, or the art differs from the saved art. A new character has no saved JSON, so it already counts as changed.
-- **Validation:** there are no extra rules. The window runs `CharacterLoader.Load` over all files with the edited character in place of its own file and shows the messages; Save is disabled while it has errors. A file with an unknown field fails to open in the form and shows its error.
+- **Dirty:** the window keeps this as a field, recomputed on a form change and on load, new, save, revert and clear. The character counts as changed when the name box differs from the file name, the JSON the form would write differs from the saved JSON, or the art differs from the saved art. A new character has no saved JSON, so it already counts as changed.
+- **Validation:** there are no extra rules. The window checks only the open character, through `CharacterLoader.ValidateJson` (the same parse and validator as `Load`, without the duplicate-name check, which the name box covers), and shows the messages without a file name. Other files are not checked in the tool and give no warnings; the game reports them at Play, with the file name. Save is disabled while the draft has errors. A file with an unknown field fails to open in the form and shows its error.
+- **Leaving with errors:** switching character, New or closing the window with unsaved changes and no errors asks Save / Discard / Cancel. With errors there is no Save: the dialog offers Keep editing or Discard changes (Discard restores the last saved file, or drops a new character). Play with errors in the draft offers to play the last saved version or cancel. Closing the window uses Unity's own unsaved-changes dialog; its message says when the draft has errors, and Save there does not save an invalid file. A file that was already invalid on disk and opened without changes is not dirty, so leaving is allowed.
 - **Art:** sprite, auto fit, scale and offset, with a preview on a standard-height frame facing right and left. Save writes the JSON and then links the catalog entry to the imported JSON asset; a character without a sprite has no entry. A catalog entry whose character file is missing is shown as a warning.
 - **Rename** goes through the AssetDatabase (keeps the `.meta` GUID; all checks run first and files are only touched at the end; a change of case only is done in two steps for Windows, and a failed second step is undone). No other file changes. The catalog entry and the lineups on `BattleController` refer to the file itself, so they follow the rename with no update, and the tool never touches or checks the scene.
 - **Delete** asks for confirmation, removes the catalog entry and then the file, and keeps the sprite. Lineups are not checked; a lineup that held the file shows Missing and setup reports an empty slot.
@@ -554,7 +556,7 @@ classDiagram
 |---|---|
 | `CharacterEditorWindow.cs` | The window: list, selection, dirty, save, rename, delete, play |
 | `CharacterForm.cs` | Draws the form and the art preview |
-| `CharacterStore.cs` | Files on disk, name checks, validating the edited character among all files |
+| `CharacterStore.cs` | Files on disk, name checks, validating the edited character |
 | `CharacterArtStore.cs` | Catalog entries through serialized properties |
 | `BattleControllerEditor.cs` | Empty-lineup hint and the warning for non-character entries |
 

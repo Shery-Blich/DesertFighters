@@ -6,7 +6,6 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The battle controls and readouts: the Start/Restart/Continue button, Pause, the speed slider, and the result and error labels. It shows the state it is given and raises events for the player's clicks; it decides nothing.</summary>
     public sealed class BattleHud : MonoBehaviour
     {
         [Header("Start")]
@@ -45,7 +44,7 @@ namespace DesertFighters.Presentation
             speedSlider.onValueChanged.RemoveListener(OnSpeedChanged);
         }
 
-        /// <summary>Sets the slider's range and shows the starting speed, without raising SpeedChanged.</summary>
+        /// <summary>Does not raise SpeedChanged.</summary>
         public void SetSpeedRange(float min, float max, float value)
         {
             speedSlider.minValue = min;
@@ -59,7 +58,6 @@ namespace DesertFighters.Presentation
             speedLabel.text = $"Speed: {stepsPerSecond:0.0} steps/s";
         }
 
-        /// <summary>Shows the buttons for a state: the start button reads Start, Restart or Continue, and Pause works only while a battle runs.</summary>
         public void ShowState(BattleState state, bool paused)
         {
             startLabel.text = state switch

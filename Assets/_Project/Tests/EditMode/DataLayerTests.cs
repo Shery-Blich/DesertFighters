@@ -68,6 +68,7 @@ namespace DesertFighters.Tests
         [TestCase("OnBattleStart", "RandomEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomEnemy' is not a valid target type.", TestName = "RemovedRandomEnemyTarget")]
         [TestCase("OnBattleStart", "RandomAlly", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomAlly' is not a valid target type.", TestName = "RemovedRandomAllyTarget")]
         [TestCase("OnBattleStart", "FrontEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'FrontEnemy' is not a valid target type.", TestName = "RenamedFrontEnemyTarget")]
+        [TestCase("OnDeath", "Self", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: an OnDeath ability cannot target Self.", TestName = "OnDeathCannotTargetSelf")]
         [TestCase("OnBattleStart", "Self", "{ \"type\": \"Heal\", \"hp\": 0 }", "a.json: abilities[0].effect: 'hp' is the amount healed and must be at least 1 (found 0).", TestName = "HealZeroHp")]
         [TestCase("OnBattleStart", "Self", "{ \"type\": \"Heal\", \"hp\": 2, \"atk\": 1 }", "a.json: abilities[0].effect: 'atk' must be 0 for a Heal (found 1); a Heal only restores hp.", TestName = "HealWithAtk")]
         public void BadAbility_IsReported(string trigger, string target, string effect, string expected)
