@@ -54,7 +54,7 @@ namespace DesertFighters.Tests
         public void OpeningSpawnTriggers_ResolveOnePerStep_PlayerFirstOnEqualSlots()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("pinger", 5, 1, TestBattle.Ability("OnSpawn", "Self", TestBattle.BuffEffect(1))));
+                TestBattle.Character("pinger", 5, 1, TestBattle.Ability("OnBattleStart", "Self", TestBattle.BuffEffect(1))));
 
             var script = TestBattle.Run(repository, new[] { "pinger" }, new[] { "pinger" });
             var triggered = TestBattle.Commands<AbilityTriggeredCommand>(script);
@@ -167,7 +167,7 @@ namespace DesertFighters.Tests
         public void SpawnTriggers_ResolveFrontMostSlotFirst()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("pinger", 5, 1, TestBattle.Ability("OnSpawn", "Self", TestBattle.BuffEffect(1))));
+                TestBattle.Character("pinger", 5, 1, TestBattle.Ability("OnBattleStart", "Self", TestBattle.BuffEffect(1))));
 
             var script = TestBattle.Run(repository, new[] { "pinger", "pinger" }, new[] { "pinger" });
             var order = TestBattle.Commands<AbilityTriggeredCommand>(script).Select(command => command.SourceId).ToList();
@@ -225,9 +225,9 @@ namespace DesertFighters.Tests
         {
             var repository = TestBattle.Repository(
                 TestBattle.Character("masochist", 5, 1,
-                    TestBattle.Ability("OnSpawn", "Self", TestBattle.DamageEffect(1)),
+                    TestBattle.Ability("OnBattleStart", "Self", TestBattle.DamageEffect(1)),
                     TestBattle.Ability("OnHurt", "Self", TestBattle.BuffEffect(1))),
-                TestBattle.Character("debuffer", 3, 1, TestBattle.Ability("OnSpawn", "AllEnemies", TestBattle.DamageEffect(0, 1))),
+                TestBattle.Character("debuffer", 3, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 1))),
                 TestBattle.Character("target", 5, 2, TestBattle.Ability("OnHurt", "Self", TestBattle.BuffEffect(1))));
 
             var selfDamage = TestBattle.Run(repository, new[] { "masochist" }, new[] { "target" });
@@ -247,7 +247,7 @@ namespace DesertFighters.Tests
         public void AtkNeverDropsBelowZero()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("debuffer", 5, 1, TestBattle.Ability("OnSpawn", "AllEnemies", TestBattle.DamageEffect(0, 5))),
+                TestBattle.Character("debuffer", 5, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 5))),
                 TestBattle.Character("target", 5, 1));
 
             var script = TestBattle.Run(repository, new[] { "debuffer" }, new[] { "target" });
@@ -259,7 +259,7 @@ namespace DesertFighters.Tests
         public void NoValidTargets_SkipsTheActivationEntirely()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("lonely", 5, 1, TestBattle.Ability("OnSpawn", "AllyAhead", TestBattle.BuffEffect(1))),
+                TestBattle.Character("lonely", 5, 1, TestBattle.Ability("OnBattleStart", "AllyAhead", TestBattle.BuffEffect(1))),
                 TestBattle.Character("tank", 5, 1));
 
             var script = TestBattle.Run(repository, new[] { "lonely" }, new[] { "tank" });
@@ -271,7 +271,7 @@ namespace DesertFighters.Tests
         public void AllAlliesExcludesTheSource()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("buffer", 5, 1, TestBattle.Ability("OnSpawn", "AllAllies", TestBattle.BuffEffect(1))),
+                TestBattle.Character("buffer", 5, 1, TestBattle.Ability("OnBattleStart", "AllAllies", TestBattle.BuffEffect(1))),
                 TestBattle.Character("tank", 10, 1));
 
             var script = TestBattle.Run(repository, new[] { "buffer", "tank" }, new[] { "tank" });
@@ -281,11 +281,11 @@ namespace DesertFighters.Tests
             Assert.AreEqual(1, buffed[0].TargetId);
         }
 
-        /// <summary>Runs a battle where the caster (one OnSpawn buff on the given target) stands among tanks. Returns the ids of the units it buffed, in buff order, before the first attack.</summary>
+        /// <summary>Runs a battle where the caster (one OnBattleStart buff on the given target) stands among tanks. Returns the ids of the units it buffed, in buff order, before the first attack.</summary>
         private static List<int> SpawnBuffTargets(string target, string[] player, string[] enemy, int casterId)
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("caster", 50, 1, TestBattle.Ability("OnSpawn", target, TestBattle.BuffEffect(1))),
+                TestBattle.Character("caster", 50, 1, TestBattle.Ability("OnBattleStart", target, TestBattle.BuffEffect(1))),
                 TestBattle.Character("tank", 50, 1));
 
             return BuffTargetsBeforeFirstAttack(TestBattle.Run(repository, player, enemy), casterId);
@@ -359,7 +359,7 @@ namespace DesertFighters.Tests
                 TestBattle.Character("dyer", 1, 1, TestBattle.Ability("OnDeath", "Self", TestBattle.BuffEffect(1))),
                 TestBattle.Character("caster", 5, 1, TestBattle.Ability("OnHurt", "FirstAlly", TestBattle.BuffEffect(1))),
                 TestBattle.Character("tank", 50, 1),
-                TestBattle.Character("zapper", 50, 1, TestBattle.Ability("OnSpawn", "AllEnemies", TestBattle.DamageEffect(1))));
+                TestBattle.Character("zapper", 50, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(1))));
 
             var script = TestBattle.Run(repository, new[] { "dyer", "caster", "tank" }, new[] { "zapper" });
             var buffed = BuffTargetsBeforeFirstAttack(script, 1);
@@ -458,7 +458,7 @@ namespace DesertFighters.Tests
             var repository = TestBattle.Repository(
                 TestBattle.Character("mother", 1, 1, TestBattle.Ability("OnDeath", "AllEnemies", TestBattle.DamageEffect(1))),
                 TestBattle.Character("victim", 1, 1),
-                TestBattle.Character("zapper", 5, 1, TestBattle.Ability("OnSpawn", "AllEnemies", TestBattle.DamageEffect(1))));
+                TestBattle.Character("zapper", 5, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(1))));
             var script = TestBattle.Run(repository, new[] { "victim", "mother" }, new[] { "zapper" }, 2);
             var victimDied = TestBattle.Commands<UnitDiedCommand>(script).Single(command => command.UnitId == 0);
             var motherDied = TestBattle.Commands<UnitDiedCommand>(script).Single(command => command.UnitId == 1);
@@ -508,12 +508,12 @@ namespace DesertFighters.Tests
         public void Heal_OnAFullHpUnit_EmitsNoStatChange()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("medic", 10, 4, TestBattle.Ability("OnSpawn", "Self", TestBattle.HealEffect(3))),
+                TestBattle.Character("medic", 10, 4, TestBattle.Ability("OnBattleStart", "Self", TestBattle.HealEffect(3))),
                 TestBattle.Character("weak", 1, 1));
 
             var script = TestBattle.Run(repository, new[] { "medic" }, new[] { "weak" });
 
-            Assert.IsTrue(TestBattle.Commands<AbilityTriggeredCommand>(script).Any(command => command.SourceId == 0 && command.Trigger == TriggerType.OnSpawn));
+            Assert.IsTrue(TestBattle.Commands<AbilityTriggeredCommand>(script).Any(command => command.SourceId == 0 && command.Trigger == TriggerType.OnBattleStart));
             Assert.AreEqual(0, HealedChanges(script, 0).Count);
             Assert.AreEqual(0, TestBattle.Commands<StatChangedCommand>(script).Count(command => command.TargetId == 0 && command.HpAmount == 0 && command.AtkAmount == 0));
         }
@@ -523,7 +523,7 @@ namespace DesertFighters.Tests
         {
             var repository = TestBattle.Repository(
                 TestBattle.Character("buffed", 3, 1,
-                    TestBattle.Ability("OnSpawn", "Self", TestBattle.BuffEffect(7)),
+                    TestBattle.Ability("OnBattleStart", "Self", TestBattle.BuffEffect(7)),
                     TestBattle.Ability("OnAttack", "Self", TestBattle.HealEffect(5))),
                 TestBattle.Character("striker", 1, 7));
 
@@ -551,7 +551,7 @@ namespace DesertFighters.Tests
         {
             var repository = TestBattle.Repository(
                 TestBattle.Character("loop", 5, 1,
-                    TestBattle.Ability("OnSpawn", "AllEnemies", TestBattle.DamageEffect(1)),
+                    TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(1)),
                     TestBattle.Ability("OnHurt", "AllEnemies", TestBattle.DamageEffect(1)),
                     TestBattle.Ability("OnHurt", "Self", TestBattle.HealEffect(1))));
 

@@ -5,7 +5,7 @@ namespace DesertFighters.Data
     {
         OnHurt,
         OnAttack,
-        OnSpawn,
+        OnBattleStart,
         OnDeath
     }
 }

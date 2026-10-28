@@ -49,8 +49,8 @@ namespace DesertFighters.Tests
         [TestCase("{ \"displayName\": \"A\", \"hp\": 0, \"atk\": 1 }", "'hp' must be at least 1", TestName = "ZeroHp")]
         [TestCase("{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 0 }", "'atk' must be at least 1", TestName = "ZeroAtk")]
         [TestCase("{ \"displayName\": \" \", \"hp\": 1, \"atk\": 1 }", "'displayName'", TestName = "BlankDisplayName")]
-        [TestCase("{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnSpawn\", \"target\": null, \"effect\": { \"type\": \"Buff\", \"hp\": 1 } }] }", "target", TestName = "NullTarget")]
-        [TestCase("{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnSpawn\", \"target\": { \"type\": \"Self\" }, \"effect\": null }] }", "effect", TestName = "NullEffect")]
+        [TestCase("{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnBattleStart\", \"target\": null, \"effect\": { \"type\": \"Buff\", \"hp\": 1 } }] }", "target", TestName = "NullTarget")]
+        [TestCase("{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnBattleStart\", \"target\": { \"type\": \"Self\" }, \"effect\": null }] }", "effect", TestName = "NullEffect")]
         public void BadFile_IsReportedWithFileAndField(string json, string expected)
         {
             var repository = TestBattle.Load(json);
@@ -62,14 +62,14 @@ namespace DesertFighters.Tests
 
         [TestCase("OnDeth", "Self", "{ \"type\": \"Buff\", \"hp\": 1 }", "OnDeth", TestName = "MisspelledTrigger")]
         [TestCase("9", "Self", "{ \"type\": \"Buff\", \"hp\": 1 }", "trigger", TestName = "NumericTrigger")]
-        [TestCase("OnSpawn", "Self", "{ \"type\": 7, \"hp\": 1 }", "effect.type", TestName = "NumericEffect")]
-        [TestCase("OnSpawn", "Self", "{ \"type\": \"Damage\", \"hp\": 0, \"atk\": 0 }", "do nothing", TestName = "NoOpDamage")]
-        [TestCase("OnSpawn", "Self", "{ \"type\": \"Damage\", \"hp\": -1 }", "negative", TestName = "NegativeDamage")]
-        [TestCase("OnSpawn", "RandomEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomEnemy' is not a valid target type.", TestName = "RemovedRandomEnemyTarget")]
-        [TestCase("OnSpawn", "RandomAlly", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomAlly' is not a valid target type.", TestName = "RemovedRandomAllyTarget")]
-        [TestCase("OnSpawn", "FrontEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'FrontEnemy' is not a valid target type.", TestName = "RenamedFrontEnemyTarget")]
-        [TestCase("OnSpawn", "Self", "{ \"type\": \"Heal\", \"hp\": 0 }", "a.json: abilities[0].effect: 'hp' is the amount healed and must be at least 1 (found 0).", TestName = "HealZeroHp")]
-        [TestCase("OnSpawn", "Self", "{ \"type\": \"Heal\", \"hp\": 2, \"atk\": 1 }", "a.json: abilities[0].effect: 'atk' must be 0 for a Heal (found 1); a Heal only restores hp.", TestName = "HealWithAtk")]
+        [TestCase("OnBattleStart", "Self", "{ \"type\": 7, \"hp\": 1 }", "effect.type", TestName = "NumericEffect")]
+        [TestCase("OnBattleStart", "Self", "{ \"type\": \"Damage\", \"hp\": 0, \"atk\": 0 }", "do nothing", TestName = "NoOpDamage")]
+        [TestCase("OnBattleStart", "Self", "{ \"type\": \"Damage\", \"hp\": -1 }", "negative", TestName = "NegativeDamage")]
+        [TestCase("OnBattleStart", "RandomEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomEnemy' is not a valid target type.", TestName = "RemovedRandomEnemyTarget")]
+        [TestCase("OnBattleStart", "RandomAlly", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomAlly' is not a valid target type.", TestName = "RemovedRandomAllyTarget")]
+        [TestCase("OnBattleStart", "FrontEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'FrontEnemy' is not a valid target type.", TestName = "RenamedFrontEnemyTarget")]
+        [TestCase("OnBattleStart", "Self", "{ \"type\": \"Heal\", \"hp\": 0 }", "a.json: abilities[0].effect: 'hp' is the amount healed and must be at least 1 (found 0).", TestName = "HealZeroHp")]
+        [TestCase("OnBattleStart", "Self", "{ \"type\": \"Heal\", \"hp\": 2, \"atk\": 1 }", "a.json: abilities[0].effect: 'atk' must be 0 for a Heal (found 1); a Heal only restores hp.", TestName = "HealWithAtk")]
         public void BadAbility_IsReported(string trigger, string target, string effect, string expected)
         {
             var repository = TestBattle.Load(TestBattle.Character("a", 1, 1, TestBattle.Ability(trigger, target, effect)));
@@ -82,7 +82,7 @@ namespace DesertFighters.Tests
         public void UnknownField_IsReportedInPlainWords_WithFileAndPath()
         {
             var top = TestBattle.Load(("a.json", "{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 1, \"atack\": 1 }"));
-            var nested = TestBattle.Load(("b.json", "{ \"displayName\": \"B\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnSpawn\", \"target\": { \"type\": \"Self\", \"count\": 1 }, \"effect\": { \"type\": \"Buff\", \"hp\": 1 } }] }"));
+            var nested = TestBattle.Load(("b.json", "{ \"displayName\": \"B\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnBattleStart\", \"target\": { \"type\": \"Self\", \"count\": 1 }, \"effect\": { \"type\": \"Buff\", \"hp\": 1 } }] }"));
 
             Assert.AreEqual("a.json: 'atack' is not a known field.", top.Errors[0]);
             Assert.AreEqual("b.json: abilities[0].target: 'count' is not a known field.", nested.Errors[0]);
@@ -113,7 +113,7 @@ namespace DesertFighters.Tests
         {
             var cls = TestBattle.Load(("a.json", "{ \"displayName\": \"A\", \"class\": \"Wizard\", \"hp\": 1, \"atk\": 1 }"));
             var trigger = TestBattle.Load(TestBattle.Character("b", 1, 1, TestBattle.Ability("OnDeth", "Self", TestBattle.BuffEffect(1))));
-            var effect = TestBattle.Load(TestBattle.Character("c", 1, 1, TestBattle.Ability("OnSpawn", "Self", "{ \"type\": \"Poison\", \"hp\": 1 }")));
+            var effect = TestBattle.Load(TestBattle.Character("c", 1, 1, TestBattle.Ability("OnBattleStart", "Self", "{ \"type\": \"Poison\", \"hp\": 1 }")));
 
             Assert.AreEqual("a.json: class: 'Wizard' is not a valid class.", cls.Errors[0]);
             Assert.AreEqual("b.json: abilities[0].trigger: 'OnDeth' is not a valid trigger.", trigger.Errors[0]);

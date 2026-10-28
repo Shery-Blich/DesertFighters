@@ -73,7 +73,7 @@ namespace DesertFighters.Tests
                 DisplayName = "Plain",
                 Hp = 2,
                 Atk = 2,
-                Abilities = { Ability(TriggerType.OnSpawn, TargetType.Self, new EffectDefinition { Type = EffectType.Damage, Hp = 1 }) }
+                Abilities = { Ability(TriggerType.OnBattleStart, TargetType.Self, new EffectDefinition { Type = EffectType.Damage, Hp = 1 }) }
             };
 
             var json = CharacterWriter.ToJson(character);

@@ -60,7 +60,7 @@ namespace DesertFighters.EditorTools
             {
                 character.Abilities.Add(new AbilityDefinition
                 {
-                    Trigger = TriggerType.OnSpawn,
+                    Trigger = TriggerType.OnBattleStart,
                     Target = new TargetDefinition { Type = TargetType.Self },
                     Effect = new EffectDefinition { Type = EffectType.Buff, Hp = 1 }
                 });

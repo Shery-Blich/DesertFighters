@@ -149,7 +149,7 @@ classDiagram
 ```
 
 The enums live in `Data/Enums/`, one per file:
-- `TriggerType` (OnHurt, OnAttack, OnSpawn, OnDeath) is in `TriggerTypesEnum.cs`.
+- `TriggerType` (OnHurt, OnAttack, OnBattleStart, OnDeath) is in `TriggerTypesEnum.cs`.
 - `TargetType` (Self, AllyAhead, AllyBehind, FirstAlly, LastAlly, FirstEnemy, LastEnemy, AllAllies, AllEnemies, AllCharacters) is in `TargetTypesEnum.cs`. Every type is a fixed position; nothing is random.
 - `CharacterClass` (Attacker, Buffer, Healer) is in `CharacterClassEnum.cs`. It is optional and only shown in battle.
 - `EffectType` (Damage, Buff, Heal) is in `EffectTypeEnum.cs`.
@@ -349,7 +349,7 @@ The battle-start command lists the starting units of both teams (player first, e
 flowchart TD
     Start([Run]) --> Validate{"Setup valid?<br/>known ids, 1..capacity per team"}
     Validate -- no --> Err([Script with Error, no commands])
-    Validate -- yes --> Spawn["Battle start<br/>create units, record lineups, queue OnSpawn"]
+    Validate -- yes --> Spawn["Battle start<br/>create units, record lineups, queue OnBattleStart"]
     Spawn --> Stable
 
     subgraph Stable["Resolve until stable"]
@@ -375,9 +375,9 @@ flowchart TD
 Rules that matter:
 
 - **Moments.** Every step that causes triggers starts a moment. Moments resolve in the order their steps happened, so a unit that fainted earlier dies earlier.
-- **Order inside a moment:** OnSpawn, OnAttack, OnHurt, OnDeath. Within a type, front-most slot first, the player first on equal slots.
+- **Order inside a moment:** OnBattleStart, OnAttack, OnHurt, OnDeath. Within a type, front-most slot first, the player first on equal slots.
 - **Pairs only off the attack exchange.** The same trigger type from the same slot of both teams acts together in one step only when the attack exchange caused it. Both pick targets from the same board, then both effects apply.
-- **Everything else resolves one activation per step**, including the opening OnSpawn triggers and everything caused by an ability, in the order it was caused. There is no coin flip and no randomness in ordering.
+- **Everything else resolves one activation per step**, including the opening OnBattleStart triggers and everything caused by an ability, in the order it was caused. There is no coin flip and no randomness in ordering.
 - **A unit faints the moment its hp reaches 0.** From then on it can't be targeted and ignores new events. Its pending OnHurt and OnAttack are dropped, wherever they are queued. Its OnDeath still runs.
 - **A fainted unit dies as soon as nothing of its own is pending.** That is the step right after its last ability, or right after the killing step if it has none. Units that finish in the same step die together. They leave the team, and the team closes up, in that same step.
 - **Hurt** fires only when hp actually drops and the damage came from a different unit.

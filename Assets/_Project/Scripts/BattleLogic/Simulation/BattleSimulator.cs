@@ -132,12 +132,12 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Queues OnSpawn for every starting unit: the player's units first, each team front to back.</summary>
+        /// <summary>Queues OnBattleStart for every starting unit: the player's units first, each team front to back.</summary>
         private void QueueOpeningTriggers()
         {
             foreach (var unit in playerTeam.Order.Concat(enemyTeam.Order))
             {
-                QueueTrigger(unit, TriggerType.OnSpawn);
+                QueueTrigger(unit, TriggerType.OnBattleStart);
             }
         }
 
@@ -215,7 +215,7 @@ namespace DesertFighters.Simulation
             return alivePlayer > 0 ? BattleResult.PlayerWins : BattleResult.EnemyWins;
         }
 
-        /// <summary>Resolves every trigger caused by the earliest pending step. Order: trigger type (OnSpawn, OnAttack, OnHurt, OnDeath), then front-most slot, the player first on equal slots. Only for the attack exchange step does the same trigger type from the same slot of both teams act together; every other trigger resolves alone, one per step. Dying units die as soon as nothing of theirs is pending.</summary>
+        /// <summary>Resolves every trigger caused by the earliest pending step. Order: trigger type (OnBattleStart, OnAttack, OnHurt, OnDeath), then front-most slot, the player first on equal slots. Only for the attack exchange step does the same trigger type from the same slot of both teams act together; every other trigger resolves alone, one per step. Dying units die as soon as nothing of theirs is pending.</summary>
         private void ResolveMoment()
         {
             var step = pending[0].Step;
@@ -254,7 +254,7 @@ namespace DesertFighters.Simulation
         {
             switch (trigger)
             {
-                case TriggerType.OnSpawn:
+                case TriggerType.OnBattleStart:
                     return 0;
                 case TriggerType.OnAttack:
                     return 1;
