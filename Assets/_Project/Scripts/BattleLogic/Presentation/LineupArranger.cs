@@ -228,7 +228,7 @@ namespace DesertFighters.Presentation
         private void EndDrag()
         {
             dragView.Animation.SetLifted(false, 1f);
-            board.HideCopy(copyView);
+            board.HideCopy();
             dragView = null;
             copyView = null;
         }
