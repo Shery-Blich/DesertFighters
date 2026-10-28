@@ -1,12 +1,19 @@
 {
     "displayName": "Snake",
+    "class": "Buffer",
     "hp": 5,
     "atk": 1,
     "abilities": [
         {
             "trigger": "OnDeath",
-            "target": { "type": "RandomAlly", "count": 1 },
-            "effect": { "type": "Buff", "hp": 1, "atk": 1 }
+            "target": {
+                "type": "AllyBehind"
+            },
+            "effect": {
+                "type": "Buff",
+                "hp": 1,
+                "atk": 1
+            }
         }
     ]
 }

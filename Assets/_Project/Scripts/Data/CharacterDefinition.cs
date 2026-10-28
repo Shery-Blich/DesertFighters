@@ -3,33 +3,41 @@ using Newtonsoft.Json;
 
 namespace DesertFighters.Data
 {
+    /// <summary>One character. This class is also the JSON shape: field order, and which fields are left out, are declared on the members (see CharacterWriter).</summary>
     public sealed class CharacterDefinition
     {
         /// <summary>The JSON file's name without extension. It is never written in the file, so two characters can never share one. Compared ignoring case.</summary>
         [JsonIgnore]
-        public string Id { get; internal set; }
+        public string Id { get; set; }
 
-        /// <summary>An "id" left in an old file. Only read so the validator can ask for its removal.</summary>
-        [JsonProperty("id")]
-        internal string IdInFile { get; private set; }
+        [JsonProperty("displayName", Order = 1, Required = Required.Always)]
+        public string DisplayName { get; set; }
 
-        [JsonProperty("displayName", Required = Required.Always)]
-        public string DisplayName { get; private set; }
+        /// <summary>The character's role, or null when the file has none (then it is not written). Display only.</summary>
+        [JsonProperty("class", Order = 2, NullValueHandling = NullValueHandling.Ignore)]
+        [JsonConverter(typeof(NamedEnumConverter), "class")]
+        public CharacterClass? Class { get; set; }
 
-        [JsonProperty("hp", Required = Required.Always)]
-        public int Hp { get; private set; }
+        [JsonProperty("hp", Order = 3, Required = Required.Always)]
+        public int Hp { get; set; }
 
-        [JsonProperty("atk", Required = Required.Always)]
-        public int Atk { get; private set; }
+        [JsonProperty("atk", Order = 4, Required = Required.Always)]
+        public int Atk { get; set; }
 
         private List<AbilityDefinition> abilities = new List<AbilityDefinition>();
 
-        /// <summary>The character's abilities. A missing or null "abilities" in the JSON means none.</summary>
-        [JsonProperty("abilities")]
+        /// <summary>The character's abilities. A missing or null "abilities" in the JSON means none. Not written when empty.</summary>
+        [JsonProperty("abilities", Order = 5)]
         public List<AbilityDefinition> Abilities
         {
             get => abilities;
-            private set => abilities = value ?? new List<AbilityDefinition>();
+            set => abilities = value ?? new List<AbilityDefinition>();
+        }
+
+        /// <summary>Called by Newtonsoft: "abilities" is left out when empty.</summary>
+        public bool ShouldSerializeAbilities()
+        {
+            return abilities.Count > 0;
         }
     }
 }

@@ -1,15 +1,17 @@
 namespace DesertFighters.Data
 {
-    /// <summary>Who an ability affects.</summary>
+    /// <summary>Who an ability affects. Every type is a fixed position: nothing is picked at random.</summary>
     public enum TargetType
     {
         Self,
-        FrontEnemy,
-        RandomEnemy,
-        AllEnemies,
-        RandomAlly,
         AllyAhead,
         AllyBehind,
-        AllAllies
+        FirstAlly,
+        LastAlly,
+        FirstEnemy,
+        LastEnemy,
+        AllAllies,
+        AllEnemies,
+        AllCharacters
     }
 }

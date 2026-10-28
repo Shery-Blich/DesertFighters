@@ -17,7 +17,7 @@ namespace DesertFighters.Tests
             var repository = TestBattle.ShippedRepository();
 
             Assert.IsTrue(repository.IsValid, Errors(repository));
-            Assert.IsTrue(repository.Contains("scorpion"));
+            Assert.IsTrue(repository.Contains("Karakal"));
         }
 
         [Test]
@@ -25,14 +25,13 @@ namespace DesertFighters.Tests
         {
             var repository = TestBattle.Repository(TestBattle.Character(
                 "bee", 4, 2,
-                TestBattle.Ability("OnHurt", "RandomEnemy", TestBattle.DamageEffect(1), 2)));
+                TestBattle.Ability("OnHurt", "LastEnemy", TestBattle.DamageEffect(1))));
             var bee = repository.Get("bee");
 
             Assert.AreEqual(4, bee.Hp);
             Assert.AreEqual(2, bee.Atk);
             Assert.AreEqual(TriggerType.OnHurt, bee.Abilities[0].Trigger);
-            Assert.AreEqual(TargetType.RandomEnemy, bee.Abilities[0].Target.Type);
-            Assert.AreEqual(2, bee.Abilities[0].Target.Count);
+            Assert.AreEqual(TargetType.LastEnemy, bee.Abilities[0].Target.Type);
             Assert.AreEqual(EffectType.Damage, bee.Abilities[0].Effect.Type);
         }
 
@@ -45,7 +44,6 @@ namespace DesertFighters.Tests
         }
 
         [TestCase("{ \"displayName\": \"A\", \"hp\": 1, \"atak\": 2 }", "atak", TestName = "UnknownField")]
-        [TestCase("{ \"id\": \"a\", \"displayName\": \"A\", \"hp\": 1, \"atk\": 1 }", "'id'", TestName = "IdFieldIsNotAllowed")]
         [TestCase("{ \"displayName\": \"A\", \"hp\": 1 }", "atk", TestName = "MissingField")]
         [TestCase("{ not json", "file0.json", TestName = "BrokenJson")]
         [TestCase("{ \"displayName\": \"A\", \"hp\": 0, \"atk\": 1 }", "'hp' must be at least 1", TestName = "ZeroHp")]
@@ -67,18 +65,69 @@ namespace DesertFighters.Tests
         [TestCase("OnSpawn", "Self", "{ \"type\": 7, \"hp\": 1 }", "effect.type", TestName = "NumericEffect")]
         [TestCase("OnSpawn", "Self", "{ \"type\": \"Damage\", \"hp\": 0, \"atk\": 0 }", "do nothing", TestName = "NoOpDamage")]
         [TestCase("OnSpawn", "Self", "{ \"type\": \"Damage\", \"hp\": -1 }", "negative", TestName = "NegativeDamage")]
-        [TestCase("OnSpawn", "RandomEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "count", TestName = "RandomCountZero")]
-        [TestCase("OnDeath", "Self", "{ \"type\": \"Summon\", \"summonId\": \"ghost\", \"summonCount\": 1, \"hp\": 1, \"atk\": 1 }", "ghost", TestName = "UnknownSummonId")]
-        [TestCase("OnDeath", "AllEnemies", "{ \"type\": \"Summon\", \"summonId\": \"a\", \"summonCount\": 1, \"hp\": 1, \"atk\": 1 }", "Self", TestName = "SummonWithNonSelfTarget")]
-        [TestCase("OnDeath", "Self", "{ \"type\": \"Summon\", \"summonId\": \"a\", \"summonCount\": 0, \"hp\": 1, \"atk\": 1 }", "summonCount", TestName = "SummonCountZero")]
-        [TestCase("OnDeath", "Self", "{ \"type\": \"Summon\", \"summonId\": \"a\", \"summonCount\": 1, \"hp\": 1, \"atk\": 0 }", "atk", TestName = "SummonZeroAtk")]
+        [TestCase("OnSpawn", "RandomEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomEnemy' is not a valid target type.", TestName = "RemovedRandomEnemyTarget")]
+        [TestCase("OnSpawn", "RandomAlly", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'RandomAlly' is not a valid target type.", TestName = "RemovedRandomAllyTarget")]
+        [TestCase("OnSpawn", "FrontEnemy", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: 'FrontEnemy' is not a valid target type.", TestName = "RenamedFrontEnemyTarget")]
+        [TestCase("OnSpawn", "Self", "{ \"type\": \"Heal\", \"hp\": 0 }", "a.json: abilities[0].effect: 'hp' is the amount healed and must be at least 1 (found 0).", TestName = "HealZeroHp")]
+        [TestCase("OnSpawn", "Self", "{ \"type\": \"Heal\", \"hp\": 2, \"atk\": 1 }", "a.json: abilities[0].effect: 'atk' must be 0 for a Heal (found 1); a Heal only restores hp.", TestName = "HealWithAtk")]
         public void BadAbility_IsReported(string trigger, string target, string effect, string expected)
         {
-            var count = target == "RandomEnemy" ? 0 : 1;
-            var repository = TestBattle.Load(TestBattle.Character("a", 1, 1, TestBattle.Ability(trigger, target, effect, count)));
+            var repository = TestBattle.Load(TestBattle.Character("a", 1, 1, TestBattle.Ability(trigger, target, effect)));
 
             Assert.IsFalse(repository.IsValid);
             StringAssert.Contains(expected, Errors(repository));
+        }
+
+        [Test]
+        public void UnknownField_IsReportedInPlainWords_WithFileAndPath()
+        {
+            var top = TestBattle.Load(("a.json", "{ \"displayName\": \"A\", \"hp\": 1, \"atk\": 1, \"atack\": 1 }"));
+            var nested = TestBattle.Load(("b.json", "{ \"displayName\": \"B\", \"hp\": 1, \"atk\": 1, \"abilities\": [{ \"trigger\": \"OnSpawn\", \"target\": { \"type\": \"Self\", \"count\": 1 }, \"effect\": { \"type\": \"Buff\", \"hp\": 1 } }] }"));
+
+            Assert.AreEqual("a.json: 'atack' is not a known field.", top.Errors[0]);
+            Assert.AreEqual("b.json: abilities[0].target: 'count' is not a known field.", nested.Errors[0]);
+        }
+
+        [Test]
+        public void Class_IsReadWhenPresent_AndMissingMeansNone()
+        {
+            var repository = TestBattle.Repository(
+                ("healer.json", "{ \"displayName\": \"H\", \"class\": \"Healer\", \"hp\": 1, \"atk\": 1 }"),
+                ("plain.json", "{ \"displayName\": \"P\", \"hp\": 1, \"atk\": 1 }"));
+
+            Assert.AreEqual(CharacterClass.Healer, repository.Get("healer").Class);
+            Assert.IsNull(repository.Get("plain").Class);
+        }
+
+        [Test]
+        public void InvalidClass_IsReportedWithFileAndField()
+        {
+            var repository = TestBattle.Load(("a.json", "{ \"displayName\": \"A\", \"class\": 9, \"hp\": 1, \"atk\": 1 }"));
+
+            Assert.IsFalse(repository.IsValid);
+            Assert.AreEqual("a.json: class: '9' is not a valid class.", repository.Errors[0]);
+        }
+
+        [Test]
+        public void MisspelledEnumNames_AreReportedWithPathAndKind()
+        {
+            var cls = TestBattle.Load(("a.json", "{ \"displayName\": \"A\", \"class\": \"Wizard\", \"hp\": 1, \"atk\": 1 }"));
+            var trigger = TestBattle.Load(TestBattle.Character("b", 1, 1, TestBattle.Ability("OnDeth", "Self", TestBattle.BuffEffect(1))));
+            var effect = TestBattle.Load(TestBattle.Character("c", 1, 1, TestBattle.Ability("OnSpawn", "Self", "{ \"type\": \"Poison\", \"hp\": 1 }")));
+
+            Assert.AreEqual("a.json: class: 'Wizard' is not a valid class.", cls.Errors[0]);
+            Assert.AreEqual("b.json: abilities[0].trigger: 'OnDeth' is not a valid trigger.", trigger.Errors[0]);
+            Assert.AreEqual("c.json: abilities[0].effect.type: 'Poison' is not a valid effect type.", effect.Errors[0]);
+        }
+
+        [Test]
+        public void MisspelledClass_IsReportedWithFile()
+        {
+            var repository = TestBattle.Load(("a.json", "{ \"displayName\": \"A\", \"class\": \"Wizard\", \"hp\": 1, \"atk\": 1 }"));
+
+            Assert.IsFalse(repository.IsValid);
+            StringAssert.Contains("a.json", repository.Errors[0]);
+            StringAssert.Contains("Wizard", repository.Errors[0]);
         }
 
         [Test]

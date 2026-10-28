@@ -1,18 +1,17 @@
 using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 
 namespace DesertFighters.Data
 {
     public sealed class AbilityDefinition
     {
-        [JsonProperty("trigger", Required = Required.Always)]
-        [JsonConverter(typeof(StringEnumConverter))]
-        public TriggerType Trigger { get; private set; }
+        [JsonProperty("trigger", Order = 1, Required = Required.Always)]
+        [JsonConverter(typeof(NamedEnumConverter), "trigger")]
+        public TriggerType Trigger { get; set; }
 
-        [JsonProperty("target", Required = Required.Always)]
-        public TargetDefinition Target { get; private set; }
+        [JsonProperty("target", Order = 2, Required = Required.Always)]
+        public TargetDefinition Target { get; set; }
 
-        [JsonProperty("effect", Required = Required.Always)]
-        public EffectDefinition Effect { get; private set; }
+        [JsonProperty("effect", Order = 3, Required = Required.Always)]
+        public EffectDefinition Effect { get; set; }
     }
 }

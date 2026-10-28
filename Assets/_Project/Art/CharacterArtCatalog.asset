@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7d896776b34a1549903f906e1300821, type: 3}
+  m_Name: CharacterArtCatalog
+  m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.CharacterArtCatalog
+  unitHeight: 1.5
+  entries:
+  - character: {fileID: 4900000, guid: ee9edda3c367d2c47886f32abcedce66, type: 3}
+    sprite: {fileID: 21300000, guid: 0027dd905ee910e4ca3a9fc8083f9769, type: 3}
+    autoFit: 1
+    scale: 2
+    offset: {x: 0, y: 0}
+  - character: {fileID: 4900000, guid: 801d4ddf63ac5a8489a5076a4313a9aa, type: 3}
+    sprite: {fileID: 21300000, guid: abcc5e2b449536140a32eb9f7270136f, type: 3}
+    autoFit: 1
+    scale: 2
+    offset: {x: 0, y: 0}
+  - character: {fileID: 4900000, guid: 3299dd333b5b075499f51301e6822391, type: 3}
+    sprite: {fileID: 21300000, guid: abcc5e2b449536140a32eb9f7270136f, type: 3}
+    autoFit: 1
+    scale: 2
+    offset: {x: 0, y: 0}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 
 namespace DesertFighters.Data
@@ -12,6 +13,8 @@ namespace DesertFighters.Data
         {
             MissingMemberHandling = MissingMemberHandling.Error
         };
+
+        private static readonly Regex UNKNOWN_FIELD = new Regex("^Could not find member '([^']*)' on object of type");
 
         /// <summary>Loads every (file name, json) pair; each character's id is its file name without extension. Any error leaves the repository empty; the errors are on the repository.</summary>
         public static CharacterRepository Load(IEnumerable<(string Name, string Json)> sources)
@@ -27,7 +30,6 @@ namespace DesertFighters.Data
                     continue;
                 }
 
-                character.Id = Path.GetFileNameWithoutExtension(name);
                 CharacterValidator.Validate(name, character, errors);
 
                 if (fileById.TryGetValue(character.Id, out var firstFile))
@@ -40,9 +42,16 @@ namespace DesertFighters.Data
                 characters.Add(character);
             }
 
-            ValidateSummonReferences(characters, fileById, errors);
-
             return new CharacterRepository(errors.Count == 0 ? characters : new List<CharacterDefinition>(), errors);
+        }
+
+        /// <summary>Reads one file's JSON without running the game rules, so a file that is merely invalid can still be opened. The id is set from the file name. Returns false with the reason when the JSON cannot be read at all.</summary>
+        public static bool TryParse(string name, string json, out CharacterDefinition character, out string error)
+        {
+            var errors = new List<string>();
+            var parsed = TryParse(name, json, errors, out character);
+            error = string.Join("\n", errors);
+            return parsed;
         }
 
         private static bool TryParse(string name, string json, List<string> errors, out CharacterDefinition character)
@@ -54,7 +63,7 @@ namespace DesertFighters.Data
             catch (JsonException exception)
             {
                 character = null;
-                errors.Add($"{name}: {exception.Message}");
+                errors.Add($"{name}: {PlainMessage(exception)}");
                 return false;
             }
 
@@ -64,26 +73,25 @@ namespace DesertFighters.Data
                 return false;
             }
 
+            character.Id = Path.GetFileNameWithoutExtension(name);
             return true;
         }
 
-        private static void ValidateSummonReferences(
-            List<CharacterDefinition> characters,
-            Dictionary<string, string> fileById,
-            List<string> errors)
+        /// <summary>Newtonsoft's unknown-field error names the C# type; this names the field and where it is instead, e.g. "abilities[0]: 'atack' is not a known field.". Every other message passes through.</summary>
+        private static string PlainMessage(JsonException exception)
         {
-            foreach (var character in characters)
-            {
-                for (var i = 0; i < character.Abilities.Count; i++)
-                {
-                    var effect = character.Abilities[i]?.Effect;
+            var match = UNKNOWN_FIELD.Match(exception.Message);
 
-                    if (effect?.Type == EffectType.Summon && !string.IsNullOrWhiteSpace(effect.SummonId) && !fileById.ContainsKey(effect.SummonId))
-                    {
-                        errors.Add($"{fileById[character.Id]}: abilities[{i}].effect: summonId '{effect.SummonId}' does not match any character file name.");
-                    }
-                }
+            if (!match.Success || !(exception is JsonSerializationException serialization))
+            {
+                return exception.Message;
             }
+
+            var field = match.Groups[1].Value;
+            var path = serialization.Path ?? string.Empty;
+            var parent = path.EndsWith(field, StringComparison.Ordinal) ? path.Substring(0, path.Length - field.Length).TrimEnd('.') : path;
+
+            return parent.Length > 0 ? $"{parent}: '{field}' is not a known field." : $"'{field}' is not a known field.";
         }
     }
 }

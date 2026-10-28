@@ -1,0 +1,18 @@
+{
+    "displayName": "Karakal",
+    "class": "Attacker",
+    "hp": 2,
+    "atk": 3,
+    "abilities": [
+        {
+            "trigger": "OnDeath",
+            "target": {
+                "type": "FirstEnemy"
+            },
+            "effect": {
+                "type": "Damage",
+                "hp": 1
+            }
+        }
+    ]
+}

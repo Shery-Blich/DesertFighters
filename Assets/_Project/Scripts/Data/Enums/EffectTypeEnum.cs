@@ -5,6 +5,6 @@ namespace DesertFighters.Data
     {
         Damage,
         Buff,
-        Summon
+        Heal
     }
 }
