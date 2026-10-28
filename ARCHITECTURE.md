@@ -6,7 +6,7 @@ This describes what is built under `Assets/_Project/` and includes diagrams. The
 
 ## 1. Layers and assemblies
 
-Dependencies point one way: Presentation → Simulation → Data. Data and Simulation have **no Unity references**, so they run in plain C# (tests, servers, external tools).
+Dependencies point one way: Editor → Presentation → Simulation → Data. Data and Simulation have **no Unity references**, so they run in plain C# (tests, servers, external tools).
 
 ```mermaid
 flowchart LR
@@ -19,6 +19,7 @@ flowchart LR
         Validator[CharacterValidator]
         Repo["CharacterRepository<br/>(characters + errors)"]
         Defs["CharacterDefinition<br/>AbilityDefinition<br/>TargetDefinition<br/>EffectDefinition"]
+        Writer["CharacterWriter"]
     end
 
     subgraph Sim["DesertFighters.Simulation (pure C#)"]
@@ -27,9 +28,17 @@ flowchart LR
     end
 
     subgraph Pres["DesertFighters.Presentation (Unity)"]
-        Controller["BattleController<br/>(setup + UI)"]
+        Controller["BattleController<br/>(setup + start)"]
+        Hud["BattleHud<br/>(buttons, labels)"]
+        Lineups["Lineups<br/>(ids, random roll, order)"]
         Board["BattleBoard<br/>(playback + visuals)"]
+        Pool["UnitViewPool"]
         Views[UnitView]
+        Catalog[["CharacterArtCatalog<br/>(character file to sprite + fit)"]]
+    end
+
+    subgraph Ed["DesertFighters.Editor (Editor only)"]
+        Window["CharacterEditorWindow<br/>(Character Editor)"]
     end
 
     JSON -->|"Resources.LoadAll (text)"| Controller
@@ -40,7 +49,14 @@ flowchart LR
     Controller -->|"repository + lineups + capacity"| Simulator
     Simulator --> Script
     Script -->|"Play(script)"| Board
-    Board --> Views
+    Controller --> Hud
+    Controller --> Lineups
+    Board --> Pool
+    Pool --> Views
+    Catalog -->|"entry per character file"| Board
+    Window -->|"characters written as JSON"| Writer
+    Writer --> JSON
+    Window -->|"sprite + fit"| Catalog
 ```
 
 | Assembly | Unity engine | Depends on |
@@ -48,6 +64,7 @@ flowchart LR
 | `DesertFighters.Data` | none | Newtonsoft.Json |
 | `DesertFighters.Simulation` | none | Data |
 | `DesertFighters.Presentation` | yes | Data, Simulation, TextMeshPro, UGUI |
+| `DesertFighters.Editor` | Editor only | Data, Presentation |
 | `DesertFighters.Tests.EditMode` | Editor only | Data, Simulation |
 
 ---
@@ -70,11 +87,11 @@ sequenceDiagram
         Ctrl-->>User: error label shown, board cleared
     else data valid
         Ctrl->>Sim: Run(repository, playerLineup, enemyLineup, maxTeamSize)
-        Note over Sim: whole battle simulated up front,<br/>random unless a seeded Random is passed
+        Note over Sim: whole battle simulated up front,<br/>no randomness: same lineups, same battle
         Sim-->>Ctrl: BattleScript (or setup error)
         Ctrl->>Board: Play(script)
         loop every step at stepsPerSecond (unless paused)
-            Board->>View: spawn / move / animate / set stats
+            Board->>View: bind ids / move / animate / set stats
         end
         Board-->>Ctrl: BattleEnded(result) → result label
     end
@@ -91,6 +108,7 @@ classDiagram
     class CharacterDefinition {
         +string Id
         +string DisplayName
+        +CharacterClass? Class
         +int Hp
         +int Atk
         +List~AbilityDefinition~ Abilities
@@ -102,14 +120,11 @@ classDiagram
     }
     class TargetDefinition {
         +TargetType Type
-        +int Count
     }
     class EffectDefinition {
         +EffectType Type
         +int Hp
         +int Atk
-        +string SummonId
-        +int SummonCount
     }
     class CharacterLoader {
         +Load(sources)$ CharacterRepository
@@ -135,27 +150,29 @@ classDiagram
 
 The enums live in `Data/Enums/`, one per file:
 - `TriggerType` (OnHurt, OnAttack, OnSpawn, OnDeath) is in `TriggerTypesEnum.cs`.
-- `TargetType` (Self, FrontEnemy, RandomEnemy, AllEnemies, RandomAlly, AllyAhead, AllyBehind, AllAllies) is in `TargetTypesEnum.cs`.
-- `EffectType` (Damage, Buff, Summon) is in `EffectTypeEnum.cs`.
+- `TargetType` (Self, AllyAhead, AllyBehind, FirstAlly, LastAlly, FirstEnemy, LastEnemy, AllAllies, AllEnemies, AllCharacters) is in `TargetTypesEnum.cs`. Every type is a fixed position; nothing is random.
+- `CharacterClass` (Attacker, Buffer, Healer) is in `CharacterClassEnum.cs`. It is optional and only shown in battle.
+- `EffectType` (Damage, Buff, Heal) is in `EffectTypeEnum.cs`.
 
 **Who checks what:**
-- **Newtonsoft (`CharacterLoader`):** broken JSON, unknown fields, missing required fields, enum strings.
-- **`CharacterLoader`:** sets each id from the file name, cross-file rules (file names that differ only in case, unknown summon ids), and collecting every error per file.
+- **Newtonsoft (`CharacterLoader`):** broken JSON, unknown fields, missing required fields, enum strings. The loader rewrites the unknown-field and unknown-name errors into plain messages that name the file, the path and the field.
+- **`CharacterLoader`:** sets each id from the file name, cross-file rules (file names that differ only in case), and collecting every error per file.
 - **`CharacterValidator`:** single-character game rules.
 
 ### JSON shape (one file per character, e.g. `scorpion.json`)
 
-**A character's id is its file name** without `.json` (`scorpion`). It is never written in the file, so two characters can't share one. Ids are compared ignoring case: `Snake.json` is found as `snake` in a lineup or `summonId`.
+**A character's id is its file name** without `.json` (`scorpion`). It is never written in the file, so two characters can't share one. The definition classes are also the JSON shape: the field order, and which fields are left out when written (`class` when null, `abilities` when empty, an effect's `hp` and `atk` when 0), are declared on their members. `CharacterWriter.ToJson` is one serialize call. Ids are compared ignoring case: `Snake.json` is found as `snake` in a lineup.
 
 ```json
 {
     "displayName": "Scorpion",
+    "class": "Attacker",
     "hp": 3,
     "atk": 2,
     "abilities": [
         {
             "trigger": "OnDeath",
-            "target": { "type": "RandomEnemy", "count": 1 },
+            "target": { "type": "LastEnemy" },
             "effect": { "type": "Damage", "hp": 1, "atk": 0 }
         }
     ]
@@ -166,13 +183,13 @@ The enums live in `Data/Enums/`, one per file:
 
 **Validation rules:**
 - `displayName`, `hp` and `atk` are required, and the name must not be blank.
-- Unknown fields are errors. An old `id` field gets its own message asking to remove it.
+- `class` is optional (Attacker, Buffer or Healer). A missing `class` means no class.
+- Unknown fields are errors, reported in plain words with the file and the path, e.g. `a.json: abilities[0]: 'atack' is not a known field.`
 - `target` and `effect` cannot be null. `abilities: null` means the character has no abilities.
 - `hp` and `atk` must be at least 1.
-- Trigger, target and effect values must be real names. Numbers are errors.
+- Trigger, target, effect and class values must be real names (`NamedEnumConverter` reports `<path>: '<value>' is not a valid <kind>.`). Numbers are errors. A removed target such as `RandomEnemy` or `FrontEnemy` is reported with its file and field.
 - Damage and Buff need a non-zero `hp` or `atk`.
-- Summon needs a `summonId` naming an existing character file, `summonCount` >= 1, `hp` >= 1, `atk` >= 1, and the `Self` target.
-- Random targets need `count` >= 1.
+- Heal needs `hp` >= 1 and `atk` 0. It restores hp up to the unit's max hp and uses no other field.
 - File names must not differ only in upper/lower case.
 
 **Any error leaves the repository empty**, so no battle can run on partly invalid data.
@@ -186,14 +203,15 @@ The enums live in `Data/Enums/`, one per file:
 ```mermaid
 classDiagram
     class BattleSimulator {
-        +const int DEFAULT_TEAM_CAPACITY = 5
-        +Run(repository, playerLineup, enemyLineup, teamCapacity, random)$ BattleScript
+        +const int DEFAULT_TEAM_CAPACITY = 3
+        +const int MAX_TURNS = 50
+        +const int MAX_STEPS = 300
+        +Run(repository, playerLineup, enemyLineup, teamCapacity)$ BattleScript
         ~CharacterRepository Repository
-        ~Random Random
         ~int TeamCapacity
         ~GetTeam(id) / GetOpponent(id)
         ~ChangeStats(source, target, hp, atk)
-        ~SpawnUnit(def, team, hp, atk, index, summonerId)
+        ~PlaceUnit(def, team, index, startingUnits)
         ~RecordAbility(source, trigger)
         ~EmitReposition(team)
         -RunAttackExchange() bool
@@ -243,7 +261,7 @@ classDiagram
 
 A `BattleSimulator` instance is one running battle. Only the static `Run` is public. The simulator is the only thing that changes the battle, so unit state, queued triggers and recorded commands always agree.
 
-**Randomness** comes from a plain `System.Random`, used **only** by `RandomEnemy` and `RandomAlly` targets. Trigger order is never random. The Random is unseeded by default; pass a seeded one (the tests do) to replay a battle exactly. When two units act together, the player unit picks its targets first, so the picks stay repeatable.
+**No randomness.** The simulation never rolls dice, so the same lineups always play the same way. The only random roll in the game is the random lineup in `BattleController`, outside the simulation. When two units act together, the player unit goes first, so the order of effects is fixed.
 
 **Fixed design rules** (private methods of `BattleSimulator`):
 
@@ -260,8 +278,9 @@ Each one is a `switch` in its own class. To add a target type, add one enum valu
 
 **Targeting rules:**
 - Only living units are targeted.
-- Random picks never repeat a unit, and a count larger than the pool takes everyone.
-- `RandomAlly`, `AllAllies`, `AllyAhead` and `AllyBehind` never include the source.
+- `AllyAhead`, `AllyBehind`, `FirstAlly`, `LastAlly` and `AllAllies` never include the source. `FirstAlly` and `LastAlly` pick the front-most and back-most other living ally.
+- `FirstEnemy` and `LastEnemy` pick the front-most and back-most living enemy.
+- `AllCharacters` picks every living unit of both teams, the source's team front to back (the source in its own slot) and then the opposing team front to back. It includes the source, except on an `OnDeath` ability, where the dying source is left out. The order matters because effects apply, and hurt and death triggers queue, in target order.
 - If there's no valid target, the activation is skipped and records nothing.
 
 ### 4.3 The command script (`BattleCommands.cs`)
@@ -275,9 +294,12 @@ classDiagram
         +int Step
         +ToString()
     }
-    class UnitSpawnedCommand {
-        +UnitId, CharacterId, DisplayName
-        +Team, Slot, Hp, Atk, SummonerId
+    class BattleStartedCommand {
+        +Units: StartingUnit list
+    }
+    class StartingUnit {
+        +UnitId, CharacterId, DisplayName, Class
+        +Team, Slot, Hp, Atk
     }
     class AbilityTriggeredCommand {
         +SourceId, Trigger
@@ -299,7 +321,7 @@ classDiagram
     class BattleEndedCommand {
         +Result
     }
-    BattleCommand <|-- UnitSpawnedCommand
+    BattleCommand <|-- BattleStartedCommand
     BattleCommand <|-- AbilityTriggeredCommand
     BattleCommand <|-- AttackCommand
     BattleCommand <|-- StatChangedCommand
@@ -310,15 +332,15 @@ classDiagram
 
 Commands that share a `Step` happen at the same moment and play together.
 
-`StatChangedCommand` amounts are signed: negative is damage, positive is a buff. Presentation uses only the **result** values (`ResultHp`, `ResultAtk`) for state, and uses the amounts only for popup numbers and colors.
+`StatChangedCommand` amounts are signed: negative is damage, positive is a buff or a heal. Presentation uses only the **result** values (`ResultHp`, `ResultAtk`) for state, and uses the amounts only for popup numbers and colors.
 
-The spawn command carries the display name, so Presentation never looks at character data. Commands are not serialized. To replay a battle, re-run it with the same seed and lineups.
+The battle-start command lists the starting units of both teams (player first, each team in slot order). It carries the display name and the optional class, so Presentation never looks at character data. Commands are not serialized. To replay a battle, re-run it with the same lineups.
 
 | Event | Step |
 |---|---|
-| Initial spawn of both teams | One step |
+| Battle start (both lineups, one `BattleStartedCommand`) | One step |
 | Attack exchange (attacks and their damage) | One step |
-| Each ability activation (ability marker, effects, summons and their reposition). Equal-slot activations of both teams share a step. | One step |
+| Each ability activation (ability marker and effects). One activation per step, except the equal-slot activations caused by the attack exchange, which share a step. | One step |
 | Death of every dying unit with nothing of its own pending (UnitDied + leaving the team + the team closing up) | One step, right after its last ability (or right after the killing step if it has none) |
 | Battle end | One step |
 
@@ -330,7 +352,7 @@ The spawn command carries the display name, so Presentation never looks at chara
 flowchart TD
     Start([Run]) --> Validate{"Setup valid?<br/>known ids, 1..capacity per team"}
     Validate -- no --> Err([Script with Error, no commands])
-    Validate -- yes --> Spawn["Spawn phase<br/>create units, queue OnSpawn"]
+    Validate -- yes --> Spawn["Battle start<br/>create units, record lineups, queue OnSpawn"]
     Spawn --> Stable
 
     subgraph Stable["Resolve until stable"]
@@ -338,7 +360,7 @@ flowchart TD
         Dead0["Dying units with nothing pending die"]
         Pending{"Triggers pending?"}
         Moment["Take the moment of the earliest step,<br/>sort: type, then slot"]
-        Resolve["Resolve the next trigger<br/>(with its equal-slot partner from the other team):<br/>plan targets, then apply"]
+        Resolve["Resolve the next trigger<br/>(only for the attack exchange: with its equal-slot partner<br/>from the other team): plan targets, then apply"]
         Dead["Dying units with nothing pending die:<br/>UnitDied + team closes up, one step"]
         Dead0 --> Pending
         Pending -- yes --> Moment --> Resolve --> Dead
@@ -356,37 +378,54 @@ flowchart TD
 Rules that matter:
 
 - **Moments.** Every step that causes triggers starts a moment. Moments resolve in the order their steps happened, so a unit that fainted earlier dies earlier.
-- **Order inside a moment:** OnSpawn, OnAttack, OnHurt, OnDeath. Within a type, front-most slot first.
-- **The same trigger type from the same slot of both teams acts together** in one step. Both pick targets from the same board, then both effects apply. There is no coin flip and no randomness in ordering.
-- **A unit faints the moment its hp reaches 0.** From then on it can't be targeted and ignores new events. Its own pending abilities still run: OnAttack and OnHurt from the killing exchange, then its OnDeath.
+- **Order inside a moment:** OnSpawn, OnAttack, OnHurt, OnDeath. Within a type, front-most slot first, the player first on equal slots.
+- **Pairs only off the attack exchange.** The same trigger type from the same slot of both teams acts together in one step only when the attack exchange caused it. Both pick targets from the same board, then both effects apply.
+- **Everything else resolves one activation per step**, including the opening OnSpawn triggers and everything caused by an ability, in the order it was caused. There is no coin flip and no randomness in ordering.
+- **A unit faints the moment its hp reaches 0.** From then on it can't be targeted and ignores new events. Its pending OnHurt and OnAttack are dropped, wherever they are queued. Its OnDeath still runs.
 - **A fainted unit dies as soon as nothing of its own is pending.** That is the step right after its last ability, or right after the killing step if it has none. Units that finish in the same step die together. They leave the team, and the team closes up, in that same step.
 - **Hurt** fires only when hp actually drops and the damage came from a different unit.
 - **Triggers are only queued** for units that have an ability for them.
-- **Summons** follow Super Auto Pets:
-  - They take a dying source's slot, or go directly in front of a living source.
-  - A dying source stays listed until its OnDeath has resolved, so its summons are inserted at its index. It dies in the next step.
-  - Dying units count toward the capacity until they die. A dying source's own slot is reused. Overflow is skipped.
-- **Known open issue:** there is no loop cap yet. Two units that can never damage each other (for example, both at 0 atk after debuffs) loop forever.
+- **Heal** restores hp up to the target's **max hp** and never lowers hp. Max hp starts as the hp the unit spawned with; every Buff that adds hp raises it by the same amount; damage never lowers it. Example: base hp 3, buffed +7 (hp 10, max 10), hit down to 3, healed 5 ends at 8. A heal on a unit at max hp changes nothing: `ChangeStats` sees a 0 change, so there is no `StatChangedCommand` and no OnHurt.
+- **Battle length caps** make sure every battle ends:
+  - `MAX_TURNS = 50`: after 50 attack exchanges with no result, the battle ends in a Draw.
+  - `MAX_STEPS = 300`: once the script reaches 300 steps, anywhere (also inside a trigger loop that needs no attacks, for example OnHurt damage that is outhealed), resolving stops, the pending triggers and the current moment are cleared, and the battle ends in a Draw. The script can end a step or two past the cap (a step already open, then the end step). `BattleEnded` is recorded as usual.
 
 ---
 
 ## 6. Presentation layer classes
 
-The scene is built in the Unity Editor. Nothing is created by script at start-up. The board layout, unit views, popup labels, colors and UI are real objects that can be edited in Edit mode.
+The scene is built in the Unity Editor. Nothing is created by script at start-up. The board layout, the HUD and the colors are real objects that can be edited in Edit mode. The unit views are the exception: the board creates them from the unit prefab, once, on the first setup.
 
 ```mermaid
 classDiagram
     class BattleController {
-        -List~string~ playerTeam
-        -List~string~ enemyTeam
+        -List~TextAsset~ playerTeam
+        -List~TextAsset~ enemyTeam
         -bool playOnStart
         -int maxTeamSize
         -BattleBoard board
         -LineupArranger arranger
+        -BattleHud hud
+        -BattleState state
+        +StartBattle() bool
+        +MovePlayerUnit(from, to)
+    }
+    class BattleState {
+        <<enum>>
+        Setup
+        Running
+        Ended
+    }
+    class BattleHud {
         -Button startButton, pauseButton
         -Slider speedSlider
         -TMP_Text startLabel, pauseLabel, speedLabel, resultLabel, errorLabel
-        +StartBattle() bool
+        +event StartClicked, PauseClicked, SpeedChanged
+        +ShowState(state, paused)
+        +ShowResult / ShowError
+    }
+    class Lineups {
+        +Prepare(playerFiles, enemyFiles, repository, maxTeamSize) string
         +MovePlayerUnit(from, to)
     }
     class LineupArranger {
@@ -394,12 +433,14 @@ classDiagram
     }
     class BattleBoard {
         -float stepsPerSecond
-        -Transform playerFront, enemyFront
-        -float slotSpacing
-        -UnitView[] playerViews, enemyViews
+        -Transform[] playerAnchors, enemyAnchors
+        -UnitView unitViewPrefab
+        -Transform viewsParent
+        -CharacterArtCatalog artCatalog
         +bool IsPaused
         +float StepsPerSecond
         +event BattleEnded
+        +CreateViews(maxTeamSize)
         +ShowSetup(script)
         +ReorderPlayerSetup(from, to)
         +ShowCopy / HideCopy
@@ -408,14 +449,24 @@ classDiagram
         +SetPaused(paused)
         +Clear()
     }
+    class UnitViewPool {
+        +Acquire(team) UnitView
+        +Release(view)
+    }
     class UnitView {
         -PopupLabel[] popups
+        +UnitAnimation Animation
         +bool IsFinished
-        +Initialize(id, name, color, hp, atk)
+        +Initialize(id, name, class, team, color, art, unitHeight, hp, atk)
         +SetStats(hp, atk)
-        +MoveTo / PlayLunge / PlayFlash
-        +PlayPulse / PlaySpawn / PlayDeath
+        +SetPreview(alpha)
         +ShowPopup(text, color, duration)
+        +Tick(deltaTime)
+    }
+    class UnitAnimation {
+        +MoveTo / SetPosition / PlayLunge / PlayFlash
+        +PlayPulse / PlayDeath
+        +SetLifted / SetPreview
         +Tick(deltaTime)
     }
     class PopupLabel {
@@ -428,73 +479,125 @@ classDiagram
     class OrthographicWidthFitter
 
     BattleController --> BattleBoard
+    BattleController --> BattleHud
     BattleController --> LineupArranger
+    BattleController *-- Lineups
+    BattleController *-- BattleState
     LineupArranger --> BattleBoard
     LineupArranger --> BattleController
-    BattleBoard o-- UnitView : pre-placed, reused
+    BattleBoard *-- UnitViewPool
+    UnitViewPool o-- UnitView : created once from the prefab, reused
     UnitView o-- PopupLabel : pre-placed, reused
-    UnitView *-- AnimationTimer
+    UnitView --> UnitAnimation
+    UnitAnimation *-- AnimationTimer
     PopupLabel *-- AnimationTimer
 ```
 
 - **Loading:** `BattleController` reads every `.json` in `Resources/Data/Characters` on each start, sorted by name, and hands the text to the Data layer. Data and setup errors go to the error label and the console.
 - **Playback clock:** `BattleBoard` advances `stepsPerSecond` steps per second; the Inspector slider is limited to a valid range. Each step's commands go through a `switch` on the command type. Animation durations scale with the step length (capped at 0.6 s). Pausing stops both the clock and every in-flight animation.
 - **No create or destroy during a battle:**
-  - `BattleBoard` reuses the pre-placed views, with a separate pool per team (`playerViews`, `enemyViews`). A view returns to its team's pool once its death animation and popups finish.
+  - The scene holds no unit views. `BattleBoard` holds the `UnitView` prefab, and `BattleController` calls `CreateViews(maxTeamSize)` once before the first setup. `UnitViewPool` then creates `maxTeamSize` views per side plus one extra player view (the setup drag copy), all disabled, and never creates another, not on Start, Restart or Continue. The pool only hands out free views; units never appear mid-battle. Views a lineup does not use stay disabled.
+  - A view returns to its team's pool once its death animation and popups finish.
   - Each unit view has pre-placed popup labels that take turns, so a burst of hits overwrites the oldest.
-  - The board logs an error if it ever runs out of views. Keep at least 2 per unit of the largest team, plus spares.
-- **Slots:** each team has one front anchor and a spacing. Slot *n* sits *n* spacings behind the front (player to the left, enemy to the right), so any team size works. Gizmos preview the slots in the Scene view (`previewSlotsPerTeam`).
+- **Slots:** each team has an array of position anchors on `BattleBoard` (`playerAnchors`, `enemyAnchors`, under the `Layout` header). Slot *n* is at `anchors[n].position`, so the layout can be any shape. Gizmos draw a marker at each anchor. A lineup can have no more characters than its team has anchors, and no anchor may be empty; otherwise `BattleController` reports a plain error naming the team (for example `Player team has 3 characters but only 2 position anchors.`), stays in setup and logs an error. The board also refuses (and logs) a unit or copy for a slot with no anchor.
 - **Scene objects:**
   - `BattleSystem` holds `BattleController`.
-  - `Board` holds `BattleBoard`, the two front anchors (`PlayerFront`, `EnemyFront`) and the pre-placed views under `UnitViews/PlayerTeam` (`PlayerView0-6`) and `UnitViews/EnemyTeam` (`EnemyView0-6`).
+  - `Board` holds `BattleBoard`, the `PositionAnchors` object (`Player` and `Enemy`, each with `Slot0` to `Slot2`) and the empty `UnitViews` object where the board parents the views it creates.
   - The orthographic camera has the width fitter.
-  - `DebugUI` holds the Start, Pause and speed controls, all wired into `BattleController`.
-- **Lineups:** the Player Team and Enemy Team lists are used as typed. An empty list means a random team of `maxTeamSize` characters, rolled once at startup (with the controller's own `lineupRandom`, not the battle's `Random`). The controller keeps the current lineups, so the arranged order survives battles.
+  - `DebugUI` holds `BattleHud` (the Start, Pause and speed controls and the result and error labels), which `BattleController` listens to.
+- **Lineups:** the Player Team and Enemy Team lists hold references to character JSON files (`TextAsset`s from `Resources/Data/Characters`). At setup each reference becomes its id, the asset name, and the ids go to the simulation as before; an empty slot is reported as an error (`Player team slot 0 has no character file assigned.`) and a file outside the characters folder fails the usual unknown-id check. Because they are real references, a lineup follows a character when its file is renamed, and shows Missing when the file is deleted. An empty list means a random team of `maxTeamSize` characters, rolled once at startup (with the `Lineups` class's own random; the simulation has no randomness). The `Lineups` class (plain C#, no scene objects) turns the files into ids, rolls the random teams once and keeps the arranged order, so the order survives battles and a future map or camp screen can supply or receive a lineup.
 - **Setup phase:**
-  - On startup and after `BattleEnded` (after `setupReturnDelay` seconds) the controller reloads and validates the data and lineups, then runs a dry simulation to validate them and passes its script to `BattleBoard.ShowSetup`. The board shows both lineups at their slots (the lineup spawns of the first step) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
-  - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The Start button reads "Start" in setup and "Restart" while a battle runs.
+  - On startup and when Continue is pressed after a battle the controller reloads and validates the data and lineups, then runs a dry simulation to validate them and passes its script to `BattleBoard.ShowSetup`. Starting a battle takes the same load, lineups and simulate path, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units of the battle-start command) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
+  - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The battle-start command does not create or animate anything: each unit is matched by team and slot to the setup view already standing there, which takes the unit id and stats (a mismatch is logged as an error). Without setup views (`Play On Start`) the units are placed at their slots. The controller keeps one `BattleState` (Setup, Running, Ended) and tells `BattleHud` to show it. The Start button reads "Start" in setup and "Restart" while a battle runs. When the battle ends the board stays on the final state with the result showing, the pause button is not interactable and the button reads "Continue"; pressing it returns to setup. Nothing returns to setup automatically.
   - `Play On Start` skips setup and starts the battle immediately (off in the scene).
 - **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It receives EventSystem drag events (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time) and is enabled only during setup.
-  - The unit nearest the press (within half a slot spacing) is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
+  - The unit nearest the press, by 2D distance (within half the smallest distance between neighbouring player anchors), is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
   - A semi-transparent copy (`BattleBoard.ShowCopy`, a spare pooled player view) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
   - Dropping inside the area reorders (insert and shift) through `BattleController.MovePlayerUnit`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Dropping outside, or an interrupted drag, snaps everything back. Enemy units are not draggable.
   - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
-- **Editing:** the lineups, `maxTeamSize`, `Play On Start` and `setupReturnDelay` are Inspector fields on `BattleController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
+- **Editing:** the lineups, `maxTeamSize`, `Play On Start` are Inspector fields on `BattleController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
+
+### 6.1 Sprite as data and the unit prefab layout
+
+**Sprite as data.** `CharacterArtCatalog` (a ScriptableObject at `Art/CharacterArtCatalog.asset`) maps a character, by a reference to its JSON file, to a sprite plus fit settings. Lookup is by the referenced file name (the id), ignoring case, and the reference follows the file when it is renamed. auto fit on or off, a scale and an offset. It also holds the standard `unitHeight`. `BattleBoard` holds the catalog. When it fills a view it looks up the entry for the command's `CharacterId` and passes it to `UnitView.Initialize` with the team. No catalog, no entry, or no sprite means the tinted placeholder square, so the game stays playable with missing art.
+
+`UnitView` works like a form (labels, stats, sprite and fit, popups); `UnitAnimation` on `Visual` owns everything that moves or recolours the unit. Every fill resets everything of the previous unit (the views are reused):
+- **With a sprite:** it goes on `Body`, fitted to `unitHeight` (when auto fit is on), times the entry's scale. `Body` sits at the bottom centre of the unit frame plus the entry's offset, so sprites should have their pivot at the bottom centre. Body is not tinted (colour white) and is flipped for enemies, so sprites are drawn facing right.
+- **Without a sprite:** the placeholder sprite, position, scale and tint of the prefab, no flip.
+- Name and class labels use the team colour in both cases. Hit flash, death fade and the drag copy's transparency act on `Body` as before.
+
+**Unit prefab layout** (who owns what):
+
+| Object | Owner | Notes |
+|---|---|---|
+| `UnitView` (root) | code | `UnitView` and `SortingGroup` |
+| `Visual` | code | Holds `UnitAnimation`: the code animations (slide, lunge, pop-in, pulse, death shrink, drag lift, copy transparency). Artists never change its transform. |
+| `GFX` | **art** | Root of everything a unit looks like. Code never writes it, so artists may move, scale or add to it (shadow, background, frame, Animator). Currently only `Body`. |
+| `Body` | code for its sprite, colour, flip and transform | Artists may change its material and sorting order only. |
+| Name, class, HP, ATK labels and popups | code | Code-owned UI, outside `GFX`. Big art may overlap them. |
+
+`UnitView` points at `UnitAnimation` and `Body`; `UnitAnimation` points at the root `SortingGroup` and `Body`. Flip is on `Body` only, so asymmetric decoration in `GFX` does not mirror for enemies.
 
 ---
 
-## 7. Folder map
+## 7. The Character Editor
+
+`DesertFighters → Character Editor` (assembly `DesertFighters.Editor`, `Scripts/Editor/`) is for designers who work without touching JSON.
+
+- **List and form:** every file in `Resources/Data/Characters` with search, New and Delete. The form has the name (file name, checked as typed: not empty, legal in a file name, no duplicate ignoring case), display name, class, HP, ATK, abilities (add, remove, reorder) and art. Dropdowns come from the enums, so a new trigger, target or effect type appears by itself. The form repeats one validator rule: which fields apply (a Heal shows "HP heal" and no ATK field; its atk stays 0).
+- **Editing and writer:** the window edits a `CharacterDefinition` parsed from the file (`CharacterLoader.TryParse`, which also opens a file that is invalid but readable), and `CharacterWriter` turns it into JSON in the shape the loader reads (indented, fixed field order, default and unused fields left out). Saving an existing file reformats it. `CharacterForm` draws the form (fields, ability rows, art fields, preview) and never touches files.
+- **Dirty:** the character counts as changed when the name box differs from the file name, the JSON the form would write differs from the saved JSON, or the art differs from the saved art. A new character has no saved JSON, so it already counts as changed.
+- **Validation:** there are no extra rules. The window runs `CharacterLoader.Load` over all files with the edited character in place of its own file and shows the messages; Save is disabled while it has errors. A file with an unknown field fails to open in the form and shows its error.
+- **Art:** sprite, auto fit, scale and offset, with a preview on a standard-height frame facing right and left. Save writes the JSON and then links the catalog entry to the imported JSON asset; a character without a sprite has no entry. A catalog entry whose character file is missing is shown as a warning.
+- **Rename** goes through the AssetDatabase (keeps the `.meta` GUID; all checks run first and files are only touched at the end; a change of case only is done in two steps for Windows, and a failed second step is undone). No other file changes. The catalog entry and the lineups on `BattleController` refer to the file itself, so they follow the rename with no update, and the tool never touches or checks the scene.
+- **Delete** asks for confirmation, removes the catalog entry and then the file, and keeps the sprite. Lineups are not checked; a lineup that held the file shows Missing and setup reports an empty slot.
+- **Lineups:** the lineup lists take character JSON files by drag and drop or the object picker. `BattleControllerEditor` shows a hint under an empty list (a random team is rolled) and a warning for an entry that is not a file in `Resources/Data/Characters`.
+- **Play** opens `GameplayScene` if needed (asking to save first) and enters Play Mode.
+
+| File (`Scripts/Editor/`) | Purpose |
+|---|---|
+| `CharacterEditorWindow.cs` | The window: list, selection, dirty, save, rename, delete, play |
+| `CharacterForm.cs` | Draws the form and the art preview |
+| `CharacterStore.cs` | Files on disk, name checks, validating the edited character among all files |
+| `CharacterArtStore.cs` | Catalog entries through serialized properties |
+| `BattleControllerEditor.cs` | Empty-lineup hint and the warning for non-character entries |
+
+---
+
+## 8. Folder map
 
 ```text
 Assets/
 ├─ _Project/
-│  ├─ Art/Square.png                       placeholder sprite
+│  ├─ Art/                                 Square.png (placeholder), CharacterArtCatalog.asset, Characters/ (sprites)
 │  ├─ Prefabs/UnitView.prefab              gray-box unit
 │  ├─ Resources/Data/Characters/*.json     character data (edit these)
 │  ├─ Scripts/                             one folder per assembly; only an Enums/ subfolder allowed
-│  │  ├─ Data/                             definitions, loader, validator, repository, link.xml
-│  │  │  └─ Enums/                         TriggerType, TargetType, EffectType
+│  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, link.xml
+│  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass
+│  │  ├─ Editor/                           Character Editor window, store, references, drawers (Editor only)
 │  │  └─ BattleLogic/
 │  │     ├─ Simulation/                    simulator, team, unit, commands, ability resolver, target selector
 │  │     │  └─ Enums/                      TeamTypeEnum, BattleResult
-│  │     └─ Presentation/                  controller (+ UI), board (+ playback), unit view, popup, timer, camera fitter
+│  │     └─ Presentation/                  controller, HUD, lineups, board (+ playback), unit view, unit animation, view pool, art catalog, popup, timer, camera fitter
 │  └─ Tests/EditMode/                      data and simulation tests + TestBattle helpers
 └─ Scenes/GameplayScene.unity
 ```
 
 ---
 
-## 8. How to extend
+## 9. How to extend
 
 | I want to… | Do this |
 |---|---|
-| Add a character | Add a JSON file in `Resources/Data/Characters/` (its file name is its id). With an empty lineup list, it can appear in the next random roll. |
+| Add a character | Use `DesertFighters → Character Editor` (New), or add a JSON file in `Resources/Data/Characters/` (its file name is its id). With an empty lineup list, it can appear in the next random roll. |
+| Give a character art | Put the sprite (pivot bottom centre) in `Art/Characters/` and pick it in the Character Editor. It is stored in `CharacterArtCatalog.asset`. |
 | Change a stat or ability | Edit the character's JSON |
 | Add a new target type | Add the enum value and a `case` in `TargetSelector.Select` |
 | Add a new effect type | Add the enum value and a `case` in `AbilityResolver.Resolve` |
 | Change who attacks or the damage formula | Edit `RunAttackExchange` in `BattleSimulator` |
 | Change trigger ordering | Edit `TriggerRank` / `CompareTriggers` in `BattleSimulator` (death timing: `RemoveFinishedDying`) |
 | Add a new command | Add the class in `BattleCommands.cs`, record it from the simulator, and handle it in `BattleBoard`'s command `switch` |
-| Allow bigger teams | Raise `maxTeamSize` on `BattleController` and add unit views to the board (at least 2 per unit of the largest team, plus spares) |
-| Replay a battle exactly | Pass `new System.Random(seed)` to `BattleSimulator.Run` |
-| Change the layout | Move the front anchors or change `slotSpacing` on `Board` in the scene |
+| Allow bigger teams | Raise `maxTeamSize` on `BattleController`; the board creates that many unit views per side from the prefab |
+| Replay a battle exactly | Run it again with the same lineups; the simulation has no randomness |
+| Change the layout | Move the slot anchors under `PositionAnchors` in the scene (add anchors to allow bigger teams) |
