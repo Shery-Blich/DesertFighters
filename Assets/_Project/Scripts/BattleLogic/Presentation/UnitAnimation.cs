@@ -33,14 +33,8 @@ namespace DesertFighters.Presentation
         /// <summary>The unit root, which slides around the board.</summary>
         private Transform Unit => transform.parent;
 
-        /// <summary>True once the death animation has been started.</summary>
-        public bool IsDead => dead;
-
         /// <summary>True once the death animation has been started and has played to its end.</summary>
         public bool DeathFinished => dead && !deathTimer.Active;
-
-        /// <summary>How far the death animation is, 0 to 1. Only meaningful while IsDead.</summary>
-        public float DeathProgress => deathTimer.Progress;
 
         /// <summary>Stops every animation and puts the unit back to normal at its current position. bodyColor is the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
         public void ResetAnimations(Color bodyColor)

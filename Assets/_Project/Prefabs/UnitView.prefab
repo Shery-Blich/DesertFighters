@@ -404,7 +404,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96c1428f37b515042b5c14b7da155947, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.UnitView
-  unitAnimation: {fileID: 98006370875558151}
+  <Animation>k__BackingField: {fileID: 98006370875558151}
   body: {fileID: 8324044357450012727}
   hpLabel: {fileID: 6045464584201607742}
   atkLabel: {fileID: 1856250834633371111}
@@ -414,8 +414,6 @@ MonoBehaviour:
   - {fileID: 7533551728115239632}
   - {fileID: 7395097665353653569}
   - {fileID: 756423865724222285}
-  visual: {fileID: 3357977434733228594}
-  sortingGroup: {fileID: 7244758230904159654}
 --- !u!210 &7244758230904159654
 SortingGroup:
   m_ObjectHideFlags: 0

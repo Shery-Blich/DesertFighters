@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DesertFighters.Data;
 using UnityEngine;
 
@@ -8,40 +9,61 @@ namespace DesertFighters.Presentation
     public sealed class Lineups
     {
         private readonly System.Random random = new System.Random();
-        private List<string> player;
-        private List<string> enemy;
 
         /// <summary>The player's ids, front first. Null until Prepare has built it.</summary>
-        public IReadOnlyList<string> Player => player;
+        public IReadOnlyList<string> Player { get; private set; }
 
         /// <summary>The enemy's ids, front first. Null until Prepare has built it.</summary>
-        public IReadOnlyList<string> Enemy => enemy;
+        public IReadOnlyList<string> Enemy { get; private set; }
 
-        /// <summary>Builds each lineup once: from its character files, or a random team (maxTeamSize characters from the repository) when its list is empty. A lineup that is already built keeps its arranged order. Returns an error text when a slot has no file assigned, otherwise null.</summary>
-        public string Prepare(IReadOnlyList<TextAsset> playerFiles, IReadOnlyList<TextAsset> enemyFiles, CharacterRepository repository, int maxTeamSize)
+        /// <summary>Builds each lineup once: from its character files, or a random team (one character per anchor of the team, from the repository) when its list is empty. A lineup that is already built keeps its arranged order. Returns an error text when a slot has no file assigned, otherwise null.</summary>
+        public string Prepare(IReadOnlyList<TextAsset> playerFiles, IReadOnlyList<TextAsset> enemyFiles, CharacterRepository repository, int playerSize, int enemySize)
         {
-            return Read("Player team", playerFiles, repository, maxTeamSize, ref player) ?? Read("Enemy team", enemyFiles, repository, maxTeamSize, ref enemy);
+            if (Player == null)
+            {
+                var error = Read("Player team", playerFiles, repository, playerSize, out var ids);
+
+                if (error != null)
+                {
+                    return error;
+                }
+
+                Player = ids;
+            }
+
+            if (Enemy == null)
+            {
+                var error = Read("Enemy team", enemyFiles, repository, enemySize, out var ids);
+
+                if (error != null)
+                {
+                    return error;
+                }
+
+                Enemy = ids;
+            }
+
+            return null;
         }
 
         /// <summary>Moves the player's unit at slot from to slot to, shifting the units in between.</summary>
         public void MovePlayerUnit(int from, int to)
         {
-            var id = player[from];
-            player.RemoveAt(from);
-            player.Insert(to, id);
+            var ids = Player.ToList();
+            var id = ids[from];
+            ids.RemoveAt(from);
+            ids.Insert(to, id);
+            Player = ids;
         }
 
-        /// <summary>Turns the assigned character files into ids (the asset name, which is the file name). An empty list rolls a random team.</summary>
-        private string Read(string teamName, IReadOnlyList<TextAsset> files, CharacterRepository repository, int maxTeamSize, ref List<string> lineup)
+        /// <summary>Turns the assigned character files into ids (the asset name, which is the file name). An empty list rolls a random team. Returns an error text, otherwise null.</summary>
+        private string Read(string teamName, IReadOnlyList<TextAsset> files, CharacterRepository repository, int rollSize, out List<string> lineup)
         {
-            if (lineup != null)
-            {
-                return null;
-            }
+            lineup = null;
 
             if (files.Count == 0)
             {
-                lineup = Roll(repository, maxTeamSize);
+                lineup = Roll(repository, rollSize);
                 return null;
             }
 
@@ -62,16 +84,16 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>A full team of characters picked at random from every loaded character; the same character may appear more than once.</summary>
-        private List<string> Roll(CharacterRepository repository, int maxTeamSize)
+        private List<string> Roll(CharacterRepository repository, int size)
         {
-            var lineup = new List<string>(maxTeamSize);
+            var lineup = new List<string>(size);
 
             if (repository.Ids.Count == 0)
             {
                 return lineup;
             }
 
-            for (var i = 0; i < maxTeamSize; i++)
+            for (var i = 0; i < size; i++)
             {
                 lineup.Add(repository.Ids[random.Next(repository.Ids.Count)]);
             }

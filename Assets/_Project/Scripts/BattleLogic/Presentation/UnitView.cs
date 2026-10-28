@@ -1,15 +1,18 @@
 using DesertFighters.Simulation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace DesertFighters.Presentation
 {
     /// <summary>The form of one unit: labels, stats, the sprite and its fit, popups and the unit id. Shows what commands say; owns no game state. Movement and recolouring are in UnitAnimation. Views are reused, so Initialize resets everything.</summary>
     public sealed class UnitView : MonoBehaviour
     {
-        [Header("References")]
-        [Tooltip("Animation: everything that moves or recolours the unit. It sits on the Visual object.")]
-        [SerializeField] private UnitAnimation unitAnimation;
+        [field: Header("References")]
+        [field: Tooltip("Animation: everything that moves or recolours the unit (slide, lunge, flash, pulse, death, drag lift). It sits on the Visual object.")]
+        [field: SerializeField, FormerlySerializedAs("unitAnimation")]
+        public UnitAnimation Animation { get; private set; }
+
         [Tooltip("Body: sprite, colour, flip and transform are set by code. Artists may change its material and sorting order only.")]
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private TMP_Text hpLabel;
@@ -38,15 +41,12 @@ namespace DesertFighters.Presentation
 
         public int Atk { get; private set; }
 
-        /// <summary>The animations of this unit: slide, lunge, flash, pulse, death, drag lift.</summary>
-        public UnitAnimation Animation => unitAnimation;
-
-        /// <summary>True once the death animation has played and no popup is still showing, so the view can be reused.</summary>
+        /// <summary>True once the death animation has played and no popup is still showing, so the view can be hidden.</summary>
         public bool IsFinished
         {
             get
             {
-                if (!unitAnimation.DeathFinished)
+                if (!Animation.DeathFinished)
                 {
                     return false;
                 }
@@ -74,7 +74,7 @@ namespace DesertFighters.Presentation
             var bodyColor = ApplyArt(team, teamColor, art, unitHeight);
             SetStats(hp, atk);
 
-            unitAnimation.ResetAnimations(bodyColor);
+            Animation.ResetAnimations(bodyColor);
             nextPopup = 0;
             SetPreview(1f);
 
@@ -116,13 +116,6 @@ namespace DesertFighters.Presentation
             return Color.white;
         }
 
-        /// <summary>Gives the unit already shown its battle id and stats, without touching its look or animations.</summary>
-        public void Bind(int unitId, int hp, int atk)
-        {
-            UnitId = unitId;
-            SetStats(hp, atk);
-        }
-
         /// <summary>Shows the given hp and atk.</summary>
         public void SetStats(int hp, int atk)
         {
@@ -139,7 +132,7 @@ namespace DesertFighters.Presentation
             atkLabel.alpha = alpha;
             nameLabel.alpha = alpha;
             classLabel.alpha = alpha;
-            unitAnimation.SetPreview(alpha);
+            Animation.SetPreview(alpha);
         }
 
         /// <summary>Floats a short text above the unit. The pre-placed labels take turns, so a burst of hits overwrites the oldest.</summary>
@@ -152,7 +145,7 @@ namespace DesertFighters.Presentation
         /// <summary>Advances the animation and the popups of this unit.</summary>
         public void Tick(float deltaTime)
         {
-            unitAnimation.Tick(deltaTime);
+            Animation.Tick(deltaTime);
             TickPopups(deltaTime);
         }
 

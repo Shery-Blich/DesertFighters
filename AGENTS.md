@@ -1,6 +1,6 @@
 # AGENTS.md
 
-DesertFighters is a 2D auto-battler in the style of Super Auto Pets, built in Unity (URP, PC + mobile). Two teams of up to 3 units each (the default capacity) fight, and only the front units attack. Everything else happens through ability triggers defined in JSON.
+DesertFighters is a 2D auto-battler in the style of Super Auto Pets, built in Unity (URP, PC + mobile). Two teams fight (the size of each is its number of position anchors on the board, 3 in the scene), and only the front units attack. Everything else happens through ability triggers defined in JSON.
 
 This file tells you where things are so you don't need to read the whole repo. For the details (diagrams, algorithm, step rules), see `ARCHITECTURE.md`. Read only the section you need.
 
@@ -37,7 +37,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Command types, `BattleScript` | `BattleLogic/Simulation/BattleCommands.cs` |
 | Team order and slots | `BattleLogic/Simulation/BattleTeam.cs` |
 | Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
-| Creating, reusing and taking over unit views (made from the prefab once) | `BattleLogic/Presentation/UnitViewPool.cs` |
+| The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
 | Loading, setup phase, start, the Setup/Running/Ended state | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
 | Lineups (character files or random roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
@@ -74,7 +74,10 @@ This file tells you where things are so you don't need to read the whole repo. F
 - Match the surrounding code:
   - Braces on new lines and `var`.
   - `UPPER_SNAKE` constants.
-  - `[SerializeField] private` fields with `[Header]` groups.
+  - `[SerializeField] private` fields with `[Header]` groups (for values used only inside the class).
+- No field + pass-through getter pairs. Use an auto-property with `private set`.
+- Inspector values that are exposed publicly are `[field: SerializeField]` auto-properties (with `[field: Header(...)]` / `[field: Tooltip(...)]` where needed). Fields used only inside the class stay `[SerializeField] private` fields.
+- **Exception:** a collection the class edits in place (Add/Remove/Insert) keeps a `private readonly List<T>` plus a read-only `IReadOnlyList<T>` getter.
 
 ## Working with Unity
 

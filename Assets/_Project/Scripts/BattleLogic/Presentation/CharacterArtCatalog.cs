@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace DesertFighters.Presentation
 {
@@ -15,47 +16,44 @@ namespace DesertFighters.Presentation
         [Serializable]
         public sealed class Entry
         {
-            [Tooltip("The character's JSON file. Its name (the character id) is how the entry is found.")]
-            [SerializeField] private TextAsset character;
-            [SerializeField] private Sprite sprite;
-            [Tooltip("Scale the sprite so its height matches the catalog's unit height.")]
-            [SerializeField] private bool autoFit = true;
-            [Tooltip("Multiplies the fitted size (or the sprite's own size when auto fit is off).")]
-            [SerializeField, Min(0.01f)] private float scale = 1f;
-            [Tooltip("Nudges the sprite, in world units, from the bottom centre of the unit frame.")]
-            [SerializeField] private Vector2 offset;
+            [field: Tooltip("The character's JSON file. Its name (the character id) is how the entry is found.")]
+            [field: SerializeField, FormerlySerializedAs("character")]
+            public TextAsset Character { get; private set; }
 
-            public TextAsset Character => character;
+            [field: SerializeField, FormerlySerializedAs("sprite")]
+            public Sprite Sprite { get; private set; }
 
-            public Sprite Sprite => sprite;
+            [field: Tooltip("Scale the sprite so its height matches the catalog's unit height.")]
+            [field: SerializeField, FormerlySerializedAs("autoFit")]
+            public bool AutoFit { get; private set; } = true;
 
-            public bool AutoFit => autoFit;
+            [field: Tooltip("Multiplies the fitted size (or the sprite's own size when auto fit is off).")]
+            [field: SerializeField, Min(0.01f), FormerlySerializedAs("scale")]
+            public float Scale { get; private set; } = 1f;
 
-            public float Scale => scale;
-
-            public Vector2 Offset => offset;
+            [field: Tooltip("Nudges the sprite, in world units, from the bottom centre of the unit frame.")]
+            [field: SerializeField, FormerlySerializedAs("offset")]
+            public Vector2 Offset { get; private set; }
         }
 
-        [Header("Fit")]
-        [Tooltip("The height every auto-fitted sprite is scaled to. Sprites should have their pivot at the bottom centre.")]
-        [SerializeField, Min(0.1f)] private float unitHeight = DEFAULT_UNIT_HEIGHT;
-
-        [Header("Characters")]
-        [SerializeField] private List<Entry> entries = new List<Entry>();
-
         /// <summary>The standard height of a unit's art, in world units.</summary>
-        public float UnitHeight => unitHeight;
+        [field: Header("Fit")]
+        [field: Tooltip("The height every auto-fitted sprite is scaled to. Sprites should have their pivot at the bottom centre.")]
+        [field: SerializeField, Min(0.1f), FormerlySerializedAs("unitHeight")]
+        public float UnitHeight { get; private set; } = DEFAULT_UNIT_HEIGHT;
 
-        public IReadOnlyList<Entry> Entries => entries;
+        [field: Header("Characters")]
+        [field: SerializeField, FormerlySerializedAs("entries")]
+        public List<Entry> Entries { get; private set; } = new List<Entry>();
 
         /// <summary>Finds the entry for a character id, ignoring case, by the name of the referenced JSON file. Returns false when there is none.</summary>
         public bool TryGetEntry(string characterId, out Entry entry)
         {
-            for (var i = 0; i < entries.Count; i++)
+            for (var i = 0; i < Entries.Count; i++)
             {
-                if (entries[i].Character != null && string.Equals(entries[i].Character.name, characterId, StringComparison.OrdinalIgnoreCase))
+                if (Entries[i].Character != null && string.Equals(Entries[i].Character.name, characterId, StringComparison.OrdinalIgnoreCase))
                 {
-                    entry = entries[i];
+                    entry = Entries[i];
                     return true;
                 }
             }

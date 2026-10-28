@@ -31,8 +31,8 @@ namespace DesertFighters.EditorTools
     /// <summary>Reads and writes the character art catalog asset through its serialized fields, so undo, dirty flags and saving work like any inspector edit.</summary>
     internal static class CharacterArtStore
     {
-        private const string ENTRIES = "entries";
-        private const string CHARACTER = "character";
+        private const string ENTRIES = "<Entries>k__BackingField";
+        private const string CHARACTER = "<Character>k__BackingField";
 
         /// <summary>The catalog, or null when the asset does not exist.</summary>
         public static CharacterArtCatalog Load()
@@ -72,10 +72,10 @@ namespace DesertFighters.EditorTools
             var serialized = new SerializedObject(catalog);
             var entry = FindEntry(serialized, id) ?? AddEntry(serialized);
             entry.FindPropertyRelative(CHARACTER).objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(CharacterStore.GetPath(id));
-            entry.FindPropertyRelative("sprite").objectReferenceValue = art.Sprite;
-            entry.FindPropertyRelative("autoFit").boolValue = art.AutoFit;
-            entry.FindPropertyRelative("scale").floatValue = art.Scale;
-            entry.FindPropertyRelative("offset").vector2Value = art.Offset;
+            entry.FindPropertyRelative("<Sprite>k__BackingField").objectReferenceValue = art.Sprite;
+            entry.FindPropertyRelative("<AutoFit>k__BackingField").boolValue = art.AutoFit;
+            entry.FindPropertyRelative("<Scale>k__BackingField").floatValue = art.Scale;
+            entry.FindPropertyRelative("<Offset>k__BackingField").vector2Value = art.Offset;
             Apply(serialized, catalog);
         }
 
