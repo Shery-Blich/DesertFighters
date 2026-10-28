@@ -11,6 +11,9 @@ namespace DesertFighters.Simulation
 
         public TeamTypeEnum Team { get; }
 
+        /// <summary>The most hp healing can restore: the hp the unit spawned with, raised by every hp buff. Damage never lowers it.</summary>
+        public int MaxHp { get; internal set; }
+
         public int Hp { get; internal set; }
 
         public int Atk { get; internal set; }
@@ -23,6 +26,7 @@ namespace DesertFighters.Simulation
             Id = id;
             Definition = definition;
             Team = team;
+            MaxHp = hp;
             Hp = hp;
             Atk = atk;
         }

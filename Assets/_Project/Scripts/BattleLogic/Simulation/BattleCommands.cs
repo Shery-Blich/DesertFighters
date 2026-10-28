@@ -67,14 +67,28 @@ namespace DesertFighters.Simulation
         }
     }
 
-    /// <summary>A unit appeared, either in the starting lineup or as a summon.</summary>
-    public sealed class UnitSpawnedCommand : BattleCommand
+    /// <summary>The battle began with these lineups. Holds the starting units of both teams, player first, each team in slot order.</summary>
+    public sealed class BattleStartedCommand : BattleCommand
+    {
+        public IReadOnlyList<StartingUnit> Units { get; }
+
+        public BattleStartedCommand(IReadOnlyList<StartingUnit> units)
+        {
+            Units = units;
+        }
+    }
+
+    /// <summary>One unit of a starting lineup, as carried by BattleStartedCommand.</summary>
+    public sealed class StartingUnit
     {
         public int UnitId { get; }
 
         public string CharacterId { get; }
 
         public string DisplayName { get; }
+
+        /// <summary>The character's class, or null when it has none. Only shown, never used by the simulation.</summary>
+        public CharacterClass? Class { get; }
 
         public TeamTypeEnum Team { get; }
 
@@ -84,19 +98,21 @@ namespace DesertFighters.Simulation
 
         public int Atk { get; }
 
-        /// <summary>Instance id of the summoner, or -1 for units that are part of the starting lineup.</summary>
-        public int SummonerId { get; }
-
-        public UnitSpawnedCommand(int unitId, string characterId, string displayName, TeamTypeEnum team, int slot, int hp, int atk, int summonerId)
+        public StartingUnit(int unitId, string characterId, string displayName, CharacterClass? characterClass, TeamTypeEnum team, int slot, int hp, int atk)
         {
             UnitId = unitId;
             CharacterId = characterId;
             DisplayName = displayName;
+            Class = characterClass;
             Team = team;
             Slot = slot;
             Hp = hp;
             Atk = atk;
-            SummonerId = summonerId;
+        }
+
+        public override string ToString()
+        {
+            return $"{Team}{Slot}:{UnitId}:{CharacterId}:{DisplayName}:{Class}:{Hp}/{Atk}";
         }
     }
 
