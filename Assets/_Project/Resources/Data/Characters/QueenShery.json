@@ -13,17 +13,6 @@
                 "type": "Buff",
                 "hp": 1
             }
-        },
-        {
-            "trigger": "OnHurt",
-            "target": {
-                "type": "LastEnemy"
-            },
-            "effect": {
-                "type": "Damage",
-                "hp": 5,
-                "atk": 1
-            }
         }
     ]
 }
