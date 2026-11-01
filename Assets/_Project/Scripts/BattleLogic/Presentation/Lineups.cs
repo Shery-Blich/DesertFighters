@@ -5,56 +5,85 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
+    /// <summary>The working lineups of one battle. The player side is a copy of the expedition's lineup (every setup edit is written back); the enemy side is fixed or rolled.</summary>
     public sealed class Lineups
     {
         private readonly System.Random random = new System.Random();
+        private readonly List<OwnedCharacter> player = new List<OwnedCharacter>();
 
-        /// <summary>Null until Prepare has built it.</summary>
-        public IReadOnlyList<string> Player { get; private set; }
+        public bool IsLoaded { get; private set; }
 
-        /// <summary>Null until Prepare has built it.</summary>
+        public IReadOnlyList<OwnedCharacter> PlayerEntries => player;
+
+        /// <summary>Character ids of the player lineup, for the simulation. Empty until loaded.</summary>
+        public IReadOnlyList<string> Player => player.Select(entry => entry.CharacterId).ToList();
+
+        /// <summary>Null until loaded.</summary>
         public IReadOnlyList<string> Enemy { get; private set; }
 
-        /// <summary>A lineup that is already built keeps its arranged order.</summary>
-        public string Prepare(IReadOnlyList<TextAsset> playerFiles, IReadOnlyList<TextAsset> enemyFiles, CharacterRepository repository, int playerSize, int enemySize)
+        /// <summary>The next Prepare loads both lineups again (and rolls a new enemy).</summary>
+        public void Reset()
         {
-            if (Player == null)
+            IsLoaded = false;
+        }
+
+        /// <summary>A lineup that is already loaded keeps its arranged order.</summary>
+        public string Prepare(Expedition expedition, IReadOnlyList<TextAsset> enemyFiles, CharacterRepository repository, int enemySize)
+        {
+            if (IsLoaded)
             {
-                var error = Read("Player team", playerFiles, repository, playerSize, out var ids);
-
-                if (error != null)
-                {
-                    return error;
-                }
-
-                Player = ids;
+                return null;
             }
 
-            if (Enemy == null)
+            var error = ReadEnemy(enemyFiles, repository, enemySize, out var ids);
+
+            if (error != null)
             {
-                var error = Read("Enemy team", enemyFiles, repository, enemySize, out var ids);
-
-                if (error != null)
-                {
-                    return error;
-                }
-
-                Enemy = ids;
+                return error;
             }
 
+            Enemy = ids;
+            player.Clear();
+            player.AddRange(expedition.Lineup);
+            IsLoaded = true;
             return null;
         }
 
         public void MovePlayerUnit(int from, int to)
         {
-            var ids = Player.ToList();
-            var id = ids[from];
-            ids.RemoveAt(from);
-            ids.Insert(to, id);
-            Player = ids;
+            var entry = player[from];
+            player.RemoveAt(from);
+            player.Insert(to, entry);
         }
 
-        private string Read(string teamName, IReadOnlyList<TextAsset> files, CharacterRepository repository, int rollSize, out List<string> lineup)
+        /// <summary>Returns the entry that was in the slot.</summary>
+        public OwnedCharacter ReplacePlayerUnit(int slot, OwnedCharacter entry)
+        {
+            var displaced = player[slot];
+            player[slot] = entry;
+            return displaced;
+        }
+
+        /// <summary>The units behind it move forward.</summary>
+        public OwnedCharacter RemovePlayerUnit(int slot)
+        {
+            var entry = player[slot];
+            player.RemoveAt(slot);
+            return entry;
+        }
+
+        public bool AppendPlayerUnit(OwnedCharacter entry, int capacity)
+        {
+            if (player.Count >= capacity)
+            {
+                return false;
+            }
+
+            player.Add(entry);
+            return true;
+        }
+
+        private string ReadEnemy(IReadOnlyList<TextAsset> files, CharacterRepository repository, int rollSize, out List<string> lineup)
         {
             lineup = null;
 
@@ -70,7 +99,7 @@ namespace DesertFighters.Presentation
             {
                 if (files[i] == null)
                 {
-                    return $"{teamName} slot {i} has no character file assigned.";
+                    return $"Enemy team slot {i} has no character file assigned.";
                 }
 
                 ids.Add(files[i].name);

@@ -1,8 +1,10 @@
+using DesertFighters.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace DesertFighters.Presentation
 {
+    /// <summary>The single owner of every setup drag: a unit to another slot (reorder) or to the sidebar (bench), a sidebar card to a slot (replace) or past the last unit (append).</summary>
     [RequireComponent(typeof(Collider2D))]
     public sealed class LineupArranger : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
@@ -13,7 +15,8 @@ namespace DesertFighters.Presentation
 
         [Header("References")]
         [SerializeField] private BattleBoard board;
-        [SerializeField] private BattleController controller;
+        [SerializeField] private SetupChanges changes;
+        [SerializeField] private InventorySidebar sidebar;
         [SerializeField] private Camera worldCamera;
 
         [Header("Lift")]
@@ -31,10 +34,19 @@ namespace DesertFighters.Presentation
         private Collider2D dropArea;
         private UnitView dragView;
         private UnitView copyView;
+        private OwnedCharacter dragEntry;
+        private bool dragging;
+        private bool isCardDrag;
         private bool dragThresholdScaled;
         private int dragPointerId;
         private int originSlot;
         private int targetSlot;
+        private bool overSidebar;
+        private bool overBoard;
+        private bool copyShown;
+        private int appliedTarget;
+        private bool appliedOverSidebar;
+        private bool appliedOverBoard;
 
         private void Awake()
         {
@@ -48,7 +60,7 @@ namespace DesertFighters.Presentation
 
         private void OnDisable()
         {
-            if (board != null)
+            if (board != null && sidebar != null)
             {
                 CancelDrag();
             }
@@ -56,13 +68,13 @@ namespace DesertFighters.Presentation
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (dragView != null || board.PlayerSetupViews.Count == 0)
+            if (dragging || board.PlayerSetupViews.Count == 0)
             {
                 return;
             }
 
             var press = ToWorld(eventData.pressPosition);
-            var slot = NearestSlot(press);
+            var slot = NearestSlot(press, board.PlayerSetupViews.Count);
             var touchRadius = GetTouchRadius();
 
             if (Vector2.Distance(press, board.GetPlayerSlotPosition(slot)) > touchRadius)
@@ -70,25 +82,24 @@ namespace DesertFighters.Presentation
                 return;
             }
 
+            dragging = true;
+            isCardDrag = false;
             dragPointerId = eventData.pointerId;
             originSlot = slot;
             targetSlot = slot;
+            dragEntry = changes.Lineup[slot];
             dragView = board.PlayerSetupViews[slot];
-            copyView = board.ShowCopy(dragView, slot, copyAlpha);
             dragView.Animation.SetLifted(true, liftScale);
-            FollowPointer(ToWorld(eventData.position));
+            StartPreview();
+            UpdatePointer(eventData.position);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (!IsDragPointer(eventData))
+            if (IsDragPointer(eventData))
             {
-                return;
+                UpdatePointer(eventData.position);
             }
-
-            var point = ToWorld(eventData.position);
-            FollowPointer(point);
-            UpdateTarget(point);
         }
 
         public void OnEndDrag(PointerEventData eventData)
@@ -98,28 +109,91 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            if (dropArea.OverlapPoint(ToWorld(eventData.position)))
+            UpdatePointer(eventData.position);
+
+            if (overSidebar)
             {
-                Commit();
+                changes.Bench(originSlot);
+            }
+            else if (dropArea.OverlapPoint(ToWorld(eventData.position)))
+            {
+                CommitMove();
             }
             else
             {
                 CancelDrag();
+                return;
             }
+
+            EndDrag();
         }
 
-        private void CancelDrag()
+        /// <summary>Called by a card in the sidebar. Replaces the unit in the target slot, or appends past the last unit.</summary>
+        public void BeginCardDrag(CharacterCard card, PointerEventData eventData)
         {
-            if (dragView == null)
+            if (!enabled || dragging)
             {
                 return;
             }
 
-            var views = board.PlayerSetupViews;
+            dragging = true;
+            isCardDrag = true;
+            dragPointerId = eventData.pointerId;
+            dragEntry = card.Entry;
+            targetSlot = -1;
+            sidebar.SetDragged(dragEntry.InstanceId);
+            sidebar.BeginProxy(dragEntry, eventData.position);
+            StartPreview();
+            UpdatePointer(eventData.position);
+        }
 
-            for (var slot = 0; slot < views.Count; slot++)
+        public void DragCard(PointerEventData eventData)
+        {
+            if (IsDragPointer(eventData))
             {
-                views[slot].Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
+                UpdatePointer(eventData.position);
+            }
+        }
+
+        public void EndCardDrag(PointerEventData eventData)
+        {
+            if (!IsDragPointer(eventData))
+            {
+                return;
+            }
+
+            UpdatePointer(eventData.position);
+
+            if (!overBoard || targetSlot < 0)
+            {
+                CancelDrag();
+                return;
+            }
+
+            if (targetSlot < changes.Lineup.Count)
+            {
+                changes.Replace(dragEntry.InstanceId, targetSlot);
+            }
+            else
+            {
+                changes.Append(dragEntry.InstanceId);
+            }
+
+            EndDrag();
+        }
+
+        /// <summary>Puts every unit back in its slot and removes every preview.</summary>
+        private void CancelDrag()
+        {
+            if (!dragging)
+            {
+                return;
+            }
+
+            for (var slot = 0; slot < board.PlayerSetupViews.Count; slot++)
+            {
+                board.PreviewHidden(slot, false);
+                board.PlayerSetupViews[slot].Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
             }
 
             EndDrag();
@@ -140,7 +214,7 @@ namespace DesertFighters.Presentation
 
         private bool IsDragPointer(PointerEventData eventData)
         {
-            return dragView != null && eventData.pointerId == dragPointerId;
+            return dragging && eventData.pointerId == dragPointerId;
         }
 
         /// <summary>Half the smallest distance between neighbouring occupied slots, so uneven spacing never makes two touch areas overlap. A single unit uses a fixed radius.</summary>
@@ -163,12 +237,12 @@ namespace DesertFighters.Presentation
             return smallest * TOUCH_RADIUS_FRACTION;
         }
 
-        private int NearestSlot(Vector2 point)
+        private int NearestSlot(Vector2 point, int slotCount)
         {
             var nearest = 0;
             var nearestDistance = float.MaxValue;
 
-            for (var slot = 0; slot < board.PlayerSetupViews.Count; slot++)
+            for (var slot = 0; slot < slotCount; slot++)
             {
                 var distance = SlotDistance(slot, point);
 
@@ -192,10 +266,52 @@ namespace DesertFighters.Presentation
             dragView.Animation.SetPosition(point + Vector3.up * liftOffset);
         }
 
-        /// <summary>Switches only once the other slot is clearly closer than the current target.</summary>
-        private void UpdateTarget(Vector2 pointer)
+        private void UpdatePointer(Vector2 screenPosition)
         {
-            var nearest = NearestSlot(pointer);
+            var point = ToWorld(screenPosition);
+            overSidebar = sidebar.IsOver(screenPosition);
+
+            if (isCardDrag)
+            {
+                sidebar.MoveProxy(screenPosition);
+                overBoard = !overSidebar && dropArea.OverlapPoint(point);
+
+                if (overBoard)
+                {
+                    UpdateTarget(point, GetCardSlotCount());
+                }
+                else
+                {
+                    targetSlot = -1;
+                }
+            }
+            else
+            {
+                FollowPointer(point);
+                UpdateTarget(point, board.PlayerSetupViews.Count);
+            }
+
+            ApplyPreview();
+        }
+
+        /// <summary>A card can also go to the next free slot, while the lineup is under capacity.</summary>
+        private int GetCardSlotCount()
+        {
+            var count = changes.Lineup.Count;
+
+            return count < changes.Capacity ? count + 1 : count;
+        }
+
+        /// <summary>Switches only once another slot is clearly closer than the current target.</summary>
+        private void UpdateTarget(Vector2 pointer, int slotCount)
+        {
+            var nearest = NearestSlot(pointer, slotCount);
+
+            if (targetSlot < 0)
+            {
+                targetSlot = nearest;
+                return;
+            }
 
             if (nearest == targetSlot || SlotDistance(targetSlot, pointer) - SlotDistance(nearest, pointer) < hysteresisMargin)
             {
@@ -203,13 +319,108 @@ namespace DesertFighters.Presentation
             }
 
             targetSlot = nearest;
+        }
 
-            if (copyView != null)
+        private void StartPreview()
+        {
+            appliedTarget = -2;
+            appliedOverSidebar = false;
+            appliedOverBoard = false;
+            overSidebar = false;
+            overBoard = false;
+        }
+
+        /// <summary>Runs only when the target or the area under the pointer changed, so slides are not restarted on every drag event.</summary>
+        private void ApplyPreview()
+        {
+            if (appliedTarget == targetSlot && appliedOverSidebar == overSidebar && appliedOverBoard == overBoard)
             {
-                copyView.Animation.MoveTo(board.GetPlayerSlotPosition(targetSlot), SETUP_SLIDE_SECONDS);
+                return;
             }
 
+            appliedTarget = targetSlot;
+            appliedOverSidebar = overSidebar;
+            appliedOverBoard = overBoard;
+
+            if (isCardDrag)
+            {
+                PreviewCard();
+            }
+            else
+            {
+                PreviewUnit();
+            }
+        }
+
+        private void PreviewUnit()
+        {
+            if (overSidebar)
+            {
+                HideCopy();
+
+                // The units behind the origin slot slide forward, as if the unit had left.
+                for (var i = 0; i < board.PlayerSetupViews.Count; i++)
+                {
+                    if (i != originSlot)
+                    {
+                        board.PlayerSetupViews[i].Animation.MoveTo(board.GetPlayerSlotPosition(i > originSlot ? i - 1 : i), SETUP_SLIDE_SECONDS);
+                    }
+                }
+
+                sidebar.ShowGhost(dragEntry);
+                return;
+            }
+
+            sidebar.HideGhost();
+            ShowCopyAt(targetSlot);
             ShiftOthers();
+        }
+
+        private void PreviewCard()
+        {
+            var count = board.PlayerSetupViews.Count;
+            var displaced = targetSlot >= 0 && targetSlot < count ? changes.Lineup[targetSlot] : null;
+
+            for (var slot = 0; slot < count; slot++)
+            {
+                board.PreviewHidden(slot, slot == targetSlot);
+            }
+
+            if (targetSlot < 0)
+            {
+                HideCopy();
+            }
+            else
+            {
+                ShowCopyAt(targetSlot);
+            }
+
+            if (displaced != null)
+            {
+                sidebar.ShowGhost(displaced);
+            }
+            else
+            {
+                sidebar.HideGhost();
+            }
+        }
+
+        private void ShowCopyAt(int slot)
+        {
+            if (copyShown)
+            {
+                copyView.Animation.MoveTo(board.GetPlayerSlotPosition(slot), SETUP_SLIDE_SECONDS);
+                return;
+            }
+
+            copyView = board.ShowCopy(changes.Describe(dragEntry), slot, copyAlpha);
+            copyShown = true;
+        }
+
+        private void HideCopy()
+        {
+            board.HideCopy();
+            copyShown = false;
         }
 
         private void ShiftOthers()
@@ -223,7 +434,7 @@ namespace DesertFighters.Presentation
                     continue;
                 }
 
-                // Views between the origin and the target slide one slot toward the origin; the rest stay.
+                // Views between the origin and the target slot slide one slot toward the origin; the rest stay.
                 var slot = i;
 
                 if (originSlot < targetSlot && i > originSlot && i <= targetSlot)
@@ -239,23 +450,30 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void Commit()
+        private void CommitMove()
         {
             if (originSlot != targetSlot)
             {
-                controller.MovePlayerUnit(originSlot, targetSlot);
+                changes.Reorder(originSlot, targetSlot);
             }
 
             dragView.Animation.MoveTo(board.GetPlayerSlotPosition(targetSlot), SETUP_SLIDE_SECONDS);
-            EndDrag();
         }
 
         private void EndDrag()
         {
-            dragView.Animation.SetLifted(false, 1f);
-            board.HideCopy();
+            if (dragView != null)
+            {
+                dragView.Animation.SetLifted(false, 1f);
+            }
+
+            HideCopy();
+            sidebar.HideGhost();
+            sidebar.ClearDragged();
+            sidebar.EndProxy();
+            dragging = false;
             dragView = null;
-            copyView = null;
+            dragEntry = null;
         }
 
         private Vector3 ToWorld(Vector2 screenPosition)

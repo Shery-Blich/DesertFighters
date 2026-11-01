@@ -5,7 +5,7 @@ using UnityEditor;
 namespace DesertFighters.EditorTools
 {
     [CustomEditor(typeof(BattleController))]
-    internal sealed class BattleControllerEditor : UnityEditor.Editor
+    internal class BattleControllerEditor : UnityEditor.Editor
     {
         public override void OnInspectorGUI()
         {
@@ -19,20 +19,22 @@ namespace DesertFighters.EditorTools
                     EditorGUILayout.PropertyField(property, true);
                 }
 
-                if (property.propertyPath == "playerTeam" || property.propertyPath == "enemyTeam")
+                if (property.propertyPath == "startingCharacters" || property.propertyPath == "enemyTeam")
                 {
-                    DrawLineupHints(property);
+                    DrawLineupHints(property, property.propertyPath == "enemyTeam");
                 }
             }
 
             serializedObject.ApplyModifiedProperties();
         }
 
-        private static void DrawLineupHints(SerializedProperty lineup)
+        private static void DrawLineupHints(SerializedProperty lineup, bool isEnemy)
         {
             if (lineup.arraySize == 0)
             {
-                EditorGUILayout.HelpBox("Empty: a random team from all characters is rolled at startup.", MessageType.Info);
+                EditorGUILayout.HelpBox(
+                    isEnemy ? "Empty: a random team from all characters is rolled at every setup." : "Empty: the expedition starts with no characters.",
+                    isEnemy ? MessageType.Info : MessageType.Warning);
                 return;
             }
 

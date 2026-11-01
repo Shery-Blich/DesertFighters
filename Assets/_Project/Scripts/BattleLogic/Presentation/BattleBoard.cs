@@ -11,6 +11,7 @@ namespace DesertFighters.Presentation
     {
         private const float MAX_ANIMATION_SECONDS = 0.6f;
         private const float POPUP_SECONDS = 0.9f;
+        private const float SETUP_SLIDE_SECONDS = 0.15f;
 
         public const float MIN_STEPS_PER_SECOND = 0.25f;
         public const float MAX_STEPS_PER_SECOND = 10f;
@@ -162,11 +163,53 @@ namespace DesertFighters.Presentation
             playerSetupOrder.Insert(to, view);
         }
 
-        public UnitView ShowCopy(UnitView source, int slot, float alpha)
+        /// <summary>The ghost of a character at a slot, from its data (the unit may not be on the board).</summary>
+        public UnitView ShowCopy(StartingUnit unit, int slot, float alpha)
         {
-            Fill(views.CopyView, TeamTypeEnum.Player, slot, -1, source.DisplayName, source.ClassName, source.Art, source.Hp, source.Atk);
+            Fill(views.CopyView, TeamTypeEnum.Player, slot, -1, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
             views.CopyView.SetPreview(alpha);
             return views.CopyView;
+        }
+
+        /// <summary>Puts a new unit in a slot that is already taken, replacing its view's content.</summary>
+        public void RefillPlayerSlot(int slot, StartingUnit unit)
+        {
+            Fill(playerSetupOrder[slot], TeamTypeEnum.Player, slot, unit.UnitId, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+        }
+
+        /// <summary>Hides the slot's view and slides the units behind it forward.</summary>
+        public void RemovePlayerSlot(int slot)
+        {
+            var view = playerSetupOrder[slot];
+            playerSetupOrder.RemoveAt(slot);
+            view.gameObject.SetActive(false);
+
+            for (var i = slot; i < playerSetupOrder.Count; i++)
+            {
+                playerSetupOrder[i].Animation.MoveTo(GetPlayerSlotPosition(i), SETUP_SLIDE_SECONDS);
+            }
+        }
+
+        /// <summary>Shows the unit in the next free slot, in a view that is hidden. The views are never created here.</summary>
+        public void AppendPlayerSetup(StartingUnit unit)
+        {
+            var slot = playerSetupOrder.Count;
+
+            foreach (var view in views.PlayerViews)
+            {
+                if (!view.gameObject.activeSelf)
+                {
+                    Fill(view, TeamTypeEnum.Player, slot, unit.UnitId, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+                    playerSetupOrder.Add(view);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Hides a setup unit while a dragged card hovers its slot, or shows it again.</summary>
+        public void PreviewHidden(int slot, bool hidden)
+        {
+            playerSetupOrder[slot].gameObject.SetActive(!hidden);
         }
 
         public void HideCopy()

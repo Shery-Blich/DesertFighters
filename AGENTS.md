@@ -39,9 +39,13 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
 | The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
 | Loading, setup phase, start, the Setup/Running/Ended state | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
-| Lineups (character files or random roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
+| Lineups (player lineup from the expedition, enemy files or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
+| Owned characters, bench, saved lineup, Win/Lose/Draw, is-over | `Data/OwnedCharacter.cs`, `Data/Roster.cs`, `Data/Expedition.cs` |
+| The expedition holder, starting list and draw, result mapping, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
+| Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
+| Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/InventorySidebar.cs`, `CharacterCard.cs` |
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
-| Drag-and-drop reordering of the player lineup in setup | `BattleLogic/Presentation/LineupArranger.cs` |
+| All setup drags (reorder, bench, replace from a card, append) | `BattleLogic/Presentation/LineupArranger.cs` |
 | Stat labels, sprite and fit on the body, popups | `BattleLogic/Presentation/UnitView.cs` |
 | Unit animations (move, lunge, flash, pulse, death, drag lift, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
 | Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/CharacterArtCatalog.cs` |
@@ -49,7 +53,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
 | Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
-| Hint under empty lineups, warning for lineup entries that are not character files | `Editor/BattleControllerEditor.cs` |
+| Hint under empty lists, warning for entries that are not character files (enemy list, starting list) | `Editor/BattleControllerEditor.cs`, `ExpeditionControllerEditor.cs` |
 
 ## Rules
 
@@ -62,7 +66,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 - **Presentation has no game logic.** It only displays the values the commands carry. Damage, targets and winners are decided in Simulation.
 - **Unit prefab layout:** `UnitView` (root) > `Visual` (holds `UnitAnimation`, the code animations) > `GFX` (art-owned) > `Body` (sprite renderer written by code). Never add art or change transforms outside `GFX` by hand; code never writes `GFX`. See `ARCHITECTURE.md` "Unit prefab layout".
 - **One unit type, behavior from data.** No per-character classes. A new target or effect is one enum value plus one `case` (in `TargetSelector` or `AbilityResolver`).
-- **Determinism:** the simulation has no randomness; the only random roll is the lineup roll in `BattleController`. Never iterate a dictionary or hash set in a way that affects gameplay order.
+- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController` and the enemy roll in `Lineups`. Never iterate a dictionary or hash set in a way that affects gameplay order.
 - **Commands are typed classes in `BattleCommands.cs`.** Don't turn them into a generic or flat event shape.
 
 **Folders**
