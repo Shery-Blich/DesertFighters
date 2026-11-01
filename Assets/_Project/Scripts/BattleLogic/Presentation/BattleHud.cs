@@ -2,6 +2,7 @@ using System;
 using DesertFighters.Simulation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
@@ -17,12 +18,18 @@ namespace DesertFighters.Presentation
         [SerializeField] private TMP_Text pauseLabel;
 
         [Header("Speed")]
-        [SerializeField] private Slider speedSlider;
-        [SerializeField] private TMP_Text speedLabel;
+        [Tooltip("x1, x2, x3 in order. The button's position + 1 is its speed multiplier.")]
+        [SerializeField] private Button[] speedButtons;
+        [SerializeField] private Color inactiveSpeedColor = new Color(0.5f, 0.5f, 0.5f, 1f);
+        [field: SerializeField, Tooltip("Steps per second at x1. x2 and x3 are multiples of it.")]
+        public float BaseStepsPerSecond { get; private set; } = 2f;
 
         [Header("Messages")]
         [SerializeField] private TMP_Text resultLabel;
         [SerializeField] private TMP_Text errorLabel;
+
+        private UnityAction[] speedListeners;
+        private int speedMultiplier = 1;
 
         public event Action StartClicked;
 
@@ -30,32 +37,49 @@ namespace DesertFighters.Presentation
 
         public event Action<float> SpeedChanged;
 
+        public float StepsPerSecond => BaseStepsPerSecond * speedMultiplier;
+
         private void OnEnable()
         {
             startButton.onClick.AddListener(OnStartClicked);
             pauseButton.onClick.AddListener(OnPauseClicked);
-            speedSlider.onValueChanged.AddListener(OnSpeedChanged);
+
+            for (var i = 0; i < speedButtons.Length; i++)
+            {
+                speedButtons[i].onClick.AddListener(speedListeners[i]);
+            }
         }
 
         private void OnDisable()
         {
             startButton.onClick.RemoveListener(OnStartClicked);
             pauseButton.onClick.RemoveListener(OnPauseClicked);
-            speedSlider.onValueChanged.RemoveListener(OnSpeedChanged);
+
+            for (var i = 0; i < speedButtons.Length; i++)
+            {
+                speedButtons[i].onClick.RemoveListener(speedListeners[i]);
+            }
         }
 
-        /// <summary>Does not raise SpeedChanged.</summary>
-        public void SetSpeedRange(float min, float max, float value)
+        private void Awake()
         {
-            speedSlider.minValue = min;
-            speedSlider.maxValue = max;
-            speedSlider.SetValueWithoutNotify(value);
-            ShowSpeed(value);
+            speedListeners = new UnityAction[speedButtons.Length];
+
+            for (var i = 0; i < speedButtons.Length; i++)
+            {
+                var multiplier = i + 1;
+                speedListeners[i] = () => OnSpeedClicked(multiplier);
+            }
+
+            ShowSpeed();
         }
 
-        public void ShowSpeed(float stepsPerSecond)
+        private void ShowSpeed()
         {
-            speedLabel.text = $"Speed: {stepsPerSecond:0.0} steps/s";
+            for (var i = 0; i < speedButtons.Length; i++)
+            {
+                speedButtons[i].targetGraphic.color = i + 1 == speedMultiplier ? Color.white : inactiveSpeedColor;
+            }
         }
 
         public void ShowState(BattleState state, bool paused)
@@ -106,10 +130,11 @@ namespace DesertFighters.Presentation
             PauseClicked?.Invoke();
         }
 
-        private void OnSpeedChanged(float value)
+        private void OnSpeedClicked(int multiplier)
         {
-            ShowSpeed(value);
-            SpeedChanged?.Invoke(value);
+            speedMultiplier = multiplier;
+            ShowSpeed();
+            SpeedChanged?.Invoke(StepsPerSecond);
         }
     }
 }

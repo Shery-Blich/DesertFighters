@@ -30,7 +30,7 @@ namespace DesertFighters.Presentation
 
         private void Awake()
         {
-            hud.SetSpeedRange(BattleBoard.MIN_STEPS_PER_SECOND, BattleBoard.MAX_STEPS_PER_SECOND, board.StepsPerSecond);
+            board.StepsPerSecond = hud.StepsPerSecond;
             hud.ClearResult();
             hud.ClearError();
             arranger.enabled = false;
@@ -209,7 +209,6 @@ namespace DesertFighters.Presentation
         private void OnSpeedChanged(float value)
         {
             board.StepsPerSecond = value;
-            hud.ShowSpeed(board.StepsPerSecond);
         }
 
         private void OnBattleEnded(BattleResult result)

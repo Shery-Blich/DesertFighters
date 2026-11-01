@@ -15,9 +15,6 @@ namespace DesertFighters.Presentation
         public const float MIN_STEPS_PER_SECOND = 0.25f;
         public const float MAX_STEPS_PER_SECOND = 10f;
 
-        [Header("Playback")]
-        [SerializeField, Range(MIN_STEPS_PER_SECOND, MAX_STEPS_PER_SECOND)] private float stepsPerSecond = 1.5f;
-
         [Header("Layout")]
         [Tooltip("Where each player slot is, front slot first. The team can have no more characters than it has anchors.")]
         [SerializeField] private Transform[] playerAnchors;
@@ -42,6 +39,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private Color abilityColor = new Color(1f, 0.9f, 0.4f);
 
         private readonly List<UnitView> allViews = new List<UnitView>();
+        private float stepsPerSecond = 2f;
 
         /// <summary>A drag reorders this list, not the views' places in the controller.</summary>
         private readonly List<UnitView> playerSetupOrder = new List<UnitView>();
