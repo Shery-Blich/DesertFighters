@@ -9,6 +9,7 @@ namespace DesertFighters.Presentation
     public sealed class BattleFeedback : MonoBehaviour
     {
         private const float DEFAULT_STEPS_PER_SECOND = 1.5f;
+        private const float MIN_SPEED_SCALE = 0.1f;
 
         [Header("References")]
         [Tooltip("Parent of the camera. The shake rotates this, never the camera.")]
@@ -21,16 +22,19 @@ namespace DesertFighters.Presentation
         [SerializeField] private ParticleSystem clashEffect;
         [SerializeField, Min(1)] private int clashPoolSize = 3;
 
-        [Header("Clash timing (shares of the step's animation time)")]
-        [SerializeField, Min(0.01f)] private float windupShare = 0.3f;
-        [SerializeField, Min(0.01f)] private float lungeShare = 0.2f;
-        [SerializeField, Min(0.01f)] private float impactShare = 0.12f;
-        [SerializeField, Min(0.01f)] private float returnShare = 0.38f;
-        [Tooltip("Wait between the enemy popup and the player popup. Capped at 0.2 so both land before the next step.")]
-        [SerializeField, Range(0f, 0.2f)] private float popupGapShare = 0.2f;
+        [Header("Clash timing (seconds at the default speed; they scale with the speed slider)")]
+        [SerializeField, Min(0.01f)] private float windupSeconds = 0.32f;
+        [SerializeField, Min(0.01f)] private float lungeSeconds = 0.093f;
+        [Tooltip("Units hold at the clash point and the camera shakes.")]
+        [SerializeField, Min(0.01f)] private float shakeSeconds = 0.128f;
+        [SerializeField, Min(0.01f)] private float returnSeconds = 0.2f;
+        [Tooltip("Wait between the enemy popup and the player popup.")]
+        [SerializeField, Min(0f)] private float popupGapSeconds = 0.107f;
+        [Tooltip("How long every popup stays. The zoom back ends when the last clash popup ends, and the next step waits for it.")]
+        [SerializeField, Min(0.01f)] private float popupSeconds = 0.9f;
 
         [Header("Clash motion")]
-        [SerializeField] private float windupDistance = 0.6f;
+        [SerializeField] private float windupDistance = 1.2f;
         [Tooltip("Degrees. Player units tilt to +z, enemies to -z.")]
         [SerializeField] private float windupTilt = 12f;
         [Tooltip("How far from the clash point each unit stops.")]
@@ -43,7 +47,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private float zoomIn = 0.94f;
         [Tooltip("Degrees around z.")]
         [SerializeField] private float shakeDegrees = 1.5f;
-        [Tooltip("Full swings during the impact, so the shake keeps its shape at any speed.")]
+        [Tooltip("Full swings during the shake, so it keeps its shape at any speed.")]
         [SerializeField] private float shakeCycles = 3f;
 
         private struct DelayedHit
@@ -56,17 +60,22 @@ namespace DesertFighters.Presentation
         private readonly List<ParticleSystem> clashSystems = new List<ParticleSystem>();
         private readonly List<DelayedHit> delayedHits = new List<DelayedHit>();
 
-        private AnimationTimer clashTimer;
+        private AnimationTimer sequenceTimer;
         private UnitView attacker;
         private UnitView target;
         private Vector3 clashPoint;
+        private float speedScale = 1f;
         private float windupEnd;
         private float lungeEnd;
-        private float impactEnd;
-        private float clashSeconds;
+        private float shakeEnd;
+        private float returnEnd;
+        private float sequenceEnd;
         private bool trailsStarted;
         private bool impactPlayed;
         private int nextClashEffect;
+
+        /// <summary>True from the wind-up until the last popup and the zoom back end. The board holds its next step until then.</summary>
+        public bool IsBusy => sequenceTimer.Active;
 
         private void Awake()
         {
@@ -83,31 +92,38 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Both front units wind up, meet, and return. Everything happens inside duration, whatever the speed.</summary>
-        public void PlayClash(UnitView attackingView, UnitView targetView, float duration, float stepsPerSecond)
+        /// <summary>Above the default speed the time shortens with the slider; below it, it stays the same.</summary>
+        public float GetPopupSeconds(float stepsPerSecond)
+        {
+            return popupSeconds * GetSpeedScale(stepsPerSecond);
+        }
+
+        /// <summary>Both front units wind up, meet, and return; their hits follow.</summary>
+        public void PlayClash(UnitView attackingView, UnitView targetView, float stepsPerSecond)
         {
             attacker = attackingView;
             target = targetView;
             clashPoint = (attacker.transform.position + target.transform.position) * 0.5f;
-            clashSeconds = duration;
+            speedScale = GetSpeedScale(stepsPerSecond);
             trailsStarted = false;
             impactPlayed = false;
 
-            var total = windupShare + lungeShare + impactShare + returnShare;
-            windupEnd = windupShare / total;
-            lungeEnd = (windupShare + lungeShare) / total;
-            impactEnd = (windupShare + lungeShare + impactShare) / total;
-            clashTimer.Start(duration);
+            windupEnd = windupSeconds * speedScale;
+            lungeEnd = windupEnd + lungeSeconds * speedScale;
+            shakeEnd = lungeEnd + shakeSeconds * speedScale;
+            returnEnd = shakeEnd + returnSeconds * speedScale;
+            sequenceEnd = returnEnd + (popupGapSeconds + popupSeconds) * speedScale;
+            sequenceTimer.Start(sequenceEnd);
 
             StartClashMove(attacker);
             StartClashMove(target);
-            SetSimulationSpeed(stepsPerSecond / DEFAULT_STEPS_PER_SECOND);
+            SetSimulationSpeed(1f / speedScale);
         }
 
         /// <summary>Shows a hit from the clash once the units are home: the enemy's first, then the player's.</summary>
         public void PlayAfterClash(UnitView view, Action show)
         {
-            var seconds = clashSeconds * (view.Team == TeamTypeEnum.Enemy ? 1f : 1f + popupGapShare);
+            var seconds = view.Team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * speedScale;
             delayedHits.Add(new DelayedHit { SecondsLeft = seconds, Show = show });
         }
 
@@ -131,7 +147,7 @@ namespace DesertFighters.Presentation
         /// <summary>Drops anything in progress and puts the camera back.</summary>
         public void Stop()
         {
-            clashTimer = default;
+            sequenceTimer = default;
             delayedHits.Clear();
             SetTrailEmitting(false);
             attacker = null;
@@ -142,7 +158,13 @@ namespace DesertFighters.Presentation
                 effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
 
-            ApplyCamera(1f);
+            cameraFitter.SetZoom(1f);
+            cameraRig.localRotation = Quaternion.identity;
+        }
+
+        private static float GetSpeedScale(float stepsPerSecond)
+        {
+            return Mathf.Clamp(DEFAULT_STEPS_PER_SECOND / stepsPerSecond, MIN_SPEED_SCALE, 1f);
         }
 
         private void StartClashMove(UnitView view)
@@ -150,33 +172,33 @@ namespace DesertFighters.Presentation
             var position = view.transform.position;
             var contact = clashPoint - (clashPoint - position).normalized * contactStandOff;
             var tilt = view.Team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
-            view.Animation.PlayClash(contact, windupDistance, tilt, windupEnd, lungeEnd, impactEnd, clashSeconds);
+            view.Animation.PlayClash(contact, windupDistance, tilt, windupEnd / returnEnd, lungeEnd / returnEnd, shakeEnd / returnEnd, returnEnd);
         }
 
         private void TickClash(float deltaTime)
         {
-            if (!clashTimer.Active)
+            if (!sequenceTimer.Active)
             {
                 return;
             }
 
-            clashTimer.Advance(deltaTime);
-            var progress = clashTimer.Progress;
+            sequenceTimer.Advance(deltaTime);
+            var seconds = sequenceTimer.Elapsed;
 
-            if (!trailsStarted && progress >= windupEnd)
+            if (!trailsStarted && seconds >= windupEnd)
             {
                 trailsStarted = true;
                 SetTrailEmitting(true);
             }
 
-            if (!impactPlayed && progress >= lungeEnd)
+            if (!impactPlayed && seconds >= lungeEnd)
             {
                 impactPlayed = true;
                 SetTrailEmitting(false);
                 PlayClashEffect();
             }
 
-            ApplyCamera(progress);
+            ApplyCamera(seconds);
         }
 
         private void TickDelayedHits(float deltaTime)
@@ -206,28 +228,28 @@ namespace DesertFighters.Presentation
             effect.Play(true);
         }
 
-        private void ApplyCamera(float progress)
+        private void ApplyCamera(float seconds)
         {
             var shake = 0f;
             float zoom;
 
-            if (progress < windupEnd)
+            if (seconds < windupEnd)
             {
-                zoom = Mathf.Lerp(1f, zoomOut, Easing.InCubic(progress / windupEnd));
+                zoom = Mathf.Lerp(1f, zoomOut, Easing.InCubic(seconds / windupEnd));
             }
-            else if (progress < lungeEnd)
+            else if (seconds < lungeEnd)
             {
                 zoom = zoomOut;
             }
-            else if (progress < impactEnd)
+            else if (seconds < shakeEnd)
             {
-                var impact = (progress - lungeEnd) / (impactEnd - lungeEnd);
+                var impact = (seconds - lungeEnd) / (shakeEnd - lungeEnd);
                 zoom = Mathf.Lerp(zoomOut, zoomIn, Easing.OutCubic(impact));
                 shake = Mathf.Sin(2f * Mathf.PI * shakeCycles * impact) * shakeDegrees * (1f - impact);
             }
             else
             {
-                zoom = Mathf.Lerp(zoomIn, 1f, Easing.InOutCubic((progress - impactEnd) / (1f - impactEnd)));
+                zoom = Mathf.Lerp(zoomIn, 1f, Easing.InOutCubic(Mathf.Clamp01((seconds - shakeEnd) / (sequenceEnd - shakeEnd))));
             }
 
             cameraFitter.SetZoom(zoom);

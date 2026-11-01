@@ -10,7 +10,6 @@ namespace DesertFighters.Presentation
     public sealed class BattleBoard : MonoBehaviour
     {
         private const float MAX_ANIMATION_SECONDS = 0.6f;
-        private const float POPUP_SECONDS = 0.9f;
 
         public const float MIN_STEPS_PER_SECOND = 0.25f;
         public const float MAX_STEPS_PER_SECOND = 10f;
@@ -228,7 +227,7 @@ namespace DesertFighters.Presentation
 
             stepProgress = Mathf.Min(stepProgress + deltaTime * stepsPerSecond, 1f);
 
-            if (stepProgress >= 1f)
+            if (stepProgress >= 1f && !feedback.IsBusy)
             {
                 stepProgress = 0f;
                 PlayStep(nextStep);
@@ -321,7 +320,7 @@ namespace DesertFighters.Presentation
             if (command.Step != clashStep && TryFindView(command.AttackerId, out var attacker) && TryFindView(command.TargetId, out var target))
             {
                 clashStep = command.Step;
-                feedback.PlayClash(attacker, target, duration, stepsPerSecond);
+                feedback.PlayClash(attacker, target, stepsPerSecond);
             }
         }
 
@@ -347,11 +346,11 @@ namespace DesertFighters.Presentation
             var isDamage = command.HpAmount < 0 || command.AtkAmount < 0;
             var color = isDamage ? damageColor : buffColor;
             view.SetStats(command.ResultHp, command.ResultAtk);
-            view.ShowPopup(FormatAmount(command.HpAmount, command.AtkAmount), color, POPUP_SECONDS);
+            view.ShowPopup(FormatAmount(command.HpAmount, command.AtkAmount), color, feedback.GetPopupSeconds(stepsPerSecond));
 
             if (isDamage)
             {
-                view.Animation.PlayFlash(color, duration);
+                view.Animation.PlayHitFlash(color, duration);
             }
             else
             {

@@ -1143,12 +1143,13 @@ MonoBehaviour:
   vfxRoot: {fileID: 1065552700}
   clashEffect: {fileID: 1043102458}
   clashPoolSize: 3
-  windupShare: 0.3
-  lungeShare: 0.2
-  impactShare: 0.12
-  returnShare: 0.38
-  popupGapShare: 0.2
-  windupDistance: 0.6
+  windupSeconds: 0.32
+  lungeSeconds: 0.093
+  shakeSeconds: 0.128
+  returnSeconds: 0.2
+  popupGapSeconds: 0.107
+  popupSeconds: 0.9
+  windupDistance: 1.2
   windupTilt: 12
   contactStandOff: 0.45
   zoomOut: 1.08

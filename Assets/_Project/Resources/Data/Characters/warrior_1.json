@@ -1,0 +1,18 @@
+{
+    "displayName": "warrior_1",
+    "class": "Attacker",
+    "hp": 4,
+    "atk": 3,
+    "abilities": [
+        {
+            "trigger": "OnBattleStart",
+            "target": {
+                "type": "LastEnemy"
+            },
+            "effect": {
+                "type": "Damage",
+                "hp": 3
+            }
+        }
+    ]
+}

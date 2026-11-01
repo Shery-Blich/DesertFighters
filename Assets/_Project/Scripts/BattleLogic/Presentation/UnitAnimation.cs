@@ -8,6 +8,9 @@ namespace DesertFighters.Presentation
         private const float PULSE_SCALE = 0.25f;
         private const int LIFTED_SORTING_ORDER = 10;
 
+        private static readonly int FLASH_COLOR = Shader.PropertyToID("_FlashColor");
+        private static readonly int FLASH_AMOUNT = Shader.PropertyToID("_FlashAmount");
+
         [Header("References")]
         [Tooltip("Sorting group on the unit root: raised while the unit is dragged.")]
         [SerializeField] private SortingGroup sortingGroup;
@@ -27,11 +30,14 @@ namespace DesertFighters.Presentation
         private AnimationTimer moveTimer;
         private AnimationTimer clashTimer;
         private AnimationTimer flashTimer;
+        private AnimationTimer hitFlashTimer;
         private AnimationTimer pulseTimer;
         private AnimationTimer deathTimer;
         private float previewAlpha = 1f;
         private float liftScale = 1f;
         private bool dead;
+        private MaterialPropertyBlock flashBlock;
+        private float appliedFlashAmount = -1f;
 
         private Transform Unit => transform.parent;
 
@@ -45,6 +51,7 @@ namespace DesertFighters.Presentation
             moveTimer = default;
             clashTimer = default;
             flashTimer = default;
+            hitFlashTimer = default;
             pulseTimer = default;
             deathTimer = default;
             previewAlpha = 1f;
@@ -104,6 +111,16 @@ namespace DesertFighters.Presentation
             flashTimer.Start(duration);
         }
 
+        /// <summary>Fills the whole sprite with the colour, then fades back. PlayFlash only tints it.</summary>
+        public void PlayHitFlash(Color color, float duration)
+        {
+            flashBlock ??= new MaterialPropertyBlock();
+            body.GetPropertyBlock(flashBlock);
+            flashBlock.SetColor(FLASH_COLOR, color);
+            body.SetPropertyBlock(flashBlock);
+            hitFlashTimer.Start(duration);
+        }
+
         public void PlayPulse(float duration)
         {
             pulseTimer.Start(duration);
@@ -122,6 +139,7 @@ namespace DesertFighters.Presentation
             moveTimer.Advance(deltaTime);
             clashTimer.Advance(deltaTime);
             flashTimer.Advance(deltaTime);
+            hitFlashTimer.Advance(deltaTime);
             pulseTimer.Advance(deltaTime);
             deathTimer.Advance(deltaTime);
 
@@ -144,6 +162,23 @@ namespace DesertFighters.Presentation
             transform.localRotation = Quaternion.Euler(0f, 0f, tilt);
             transform.localScale = Vector3.one * (CalculatePulseScale() * CalculateDeathScale() * liftScale);
             body.color = CalculateColor();
+            ApplyHitFlash();
+        }
+
+        private void ApplyHitFlash()
+        {
+            var amount = hitFlashTimer.Active ? 1f - Easing.InCubic(hitFlashTimer.Progress) : 0f;
+
+            if (Mathf.Approximately(amount, appliedFlashAmount))
+            {
+                return;
+            }
+
+            appliedFlashAmount = amount;
+            flashBlock ??= new MaterialPropertyBlock();
+            body.GetPropertyBlock(flashBlock);
+            flashBlock.SetFloat(FLASH_AMOUNT, amount);
+            body.SetPropertyBlock(flashBlock);
         }
 
         private void CalculateClash(out Vector3 offset, out float tilt)
