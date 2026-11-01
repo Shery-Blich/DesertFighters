@@ -11,9 +11,8 @@ namespace DesertFighters.Presentation
     {
         private const string RESOURCES_PATH = "Data/Characters";
 
-        [Header("Lineups (front of the queue first)")]
-        [Tooltip("Character JSON files from Resources/Data/Characters. An empty list means a random team, rolled once at startup (as many characters as the team has anchors on the board).")]
-        [SerializeField] private List<TextAsset> playerTeam = new List<TextAsset>();
+        [Header("Enemy lineup (front of the queue first)")]
+        [Tooltip("Character JSON files from Resources/Data/Characters. An empty list means a random team (as many characters as the team has anchors on the board), rolled again at every setup.")]
         [SerializeField] private List<TextAsset> enemyTeam = new List<TextAsset>();
 
         [Header("Start")]
@@ -24,8 +23,13 @@ namespace DesertFighters.Presentation
         [SerializeField] private BattleBoard board;
         [SerializeField] private LineupArranger arranger;
         [SerializeField] private BattleHud hud;
+        [SerializeField] private ExpeditionController expeditionController;
+        [SerializeField] private SetupChanges changes;
+        [SerializeField] private InventorySidebar sidebar;
 
         private readonly Lineups lineups = new Lineups();
+        private List<string> enemySnapshot = new List<string>();
+        private bool expeditionOver;
         private BattleState state = BattleState.Setup;
 
         private void Awake()
@@ -33,12 +37,13 @@ namespace DesertFighters.Presentation
             board.StepsPerSecond = hud.StepsPerSecond;
             hud.ClearResult();
             hud.ClearError();
-            arranger.enabled = false;
+            SetSetupInteractive(false);
             RefreshHud();
         }
 
         private void OnEnable()
         {
+            changes.Changed += OnSetupChanged;
             hud.StartClicked += OnStartClicked;
             hud.PauseClicked += OnPauseClicked;
             hud.SpeedChanged += OnSpeedChanged;
@@ -47,6 +52,7 @@ namespace DesertFighters.Presentation
 
         private void OnDisable()
         {
+            changes.Changed -= OnSetupChanged;
             hud.StartClicked -= OnStartClicked;
             hud.PauseClicked -= OnPauseClicked;
             hud.SpeedChanged -= OnSpeedChanged;
@@ -80,21 +86,17 @@ namespace DesertFighters.Presentation
 
             Debug.Log($"Player: {string.Join(", ", lineups.Player)} vs Enemy: {string.Join(", ", lineups.Enemy)}");
             hud.ClearError();
-            arranger.enabled = false;
+            SetSetupInteractive(false);
+            enemySnapshot = lineups.Enemy.ToList();
             state = BattleState.Running;
             board.Play(script);
             RefreshHud();
             return true;
         }
 
-        public void MovePlayerUnit(int from, int to)
-        {
-            lineups.MovePlayerUnit(from, to);
-            board.ReorderPlayerSetup(from, to);
-        }
-
         private bool EnterSetup()
         {
+            lineups.Reset();
             var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
             if (repository == null)
@@ -102,7 +104,8 @@ namespace DesertFighters.Presentation
                 return false;
             }
 
-            var error = BattleSimulator.ValidateLineup(TeamTypeEnum.Player, lineups.Player, repository, playerCapacity)
+            // An empty player lineup is fine in setup: Start reports it when clicked.
+            var error = (lineups.PlayerEntries.Count == 0 ? null : BattleSimulator.ValidateLineup(TeamTypeEnum.Player, lineups.Player, repository, playerCapacity))
                 ?? BattleSimulator.ValidateLineup(TeamTypeEnum.Enemy, lineups.Enemy, repository, enemyCapacity);
 
             if (error != null)
@@ -117,7 +120,8 @@ namespace DesertFighters.Presentation
             hud.ClearError();
             state = BattleState.Setup;
             board.ShowSetup(startingUnits);
-            arranger.enabled = true;
+            changes.Begin(lineups, expeditionController.Expedition, repository);
+            SetSetupInteractive(true);
             RefreshHud();
             return true;
         }
@@ -128,6 +132,12 @@ namespace DesertFighters.Presentation
 
             if (repository == null)
             {
+                return null;
+            }
+
+            if (lineups.PlayerEntries.Count == 0)
+            {
+                hud.ShowError(BattleSimulator.ValidateLineup(TeamTypeEnum.Player, lineups.Player, repository, playerCapacity));
                 return null;
             }
 
@@ -154,7 +164,8 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var lineupError = lineups.Prepare(playerTeam, enemyTeam, repository, playerCapacity, enemyCapacity)
+            var lineupError = expeditionController.StartExpedition(playerCapacity)
+                ?? lineups.Prepare(expeditionController.Expedition, enemyTeam, repository, enemyCapacity)
                 ?? board.ValidateLayout();
 
             if (lineupError != null)
@@ -181,7 +192,7 @@ namespace DesertFighters.Presentation
         {
             hud.ShowError(error);
             Debug.LogError(error);
-            arranger.enabled = false;
+            SetSetupInteractive(false);
             state = BattleState.Setup;
             board.Stop();
             RefreshHud();
@@ -211,16 +222,30 @@ namespace DesertFighters.Presentation
             board.StepsPerSecond = value;
         }
 
+        /// <summary>The only place a battle changes the expedition: playback has reached the result.</summary>
         private void OnBattleEnded(BattleResult result)
         {
+            expeditionOver = expeditionController.ApplyResult(result, enemySnapshot);
             hud.ShowResult(result);
+            hud.ShowExpeditionOver(expeditionOver);
             state = BattleState.Ended;
             RefreshHud();
         }
 
+        private void OnSetupChanged()
+        {
+            hud.ClearError();
+        }
+
+        private void SetSetupInteractive(bool interactive)
+        {
+            arranger.enabled = interactive;
+            sidebar.SetAvailable(interactive);
+        }
+
         private void RefreshHud()
         {
-            hud.ShowState(state, board.IsPaused);
+            hud.ShowState(state, board.IsPaused, !expeditionOver);
         }
     }
 }

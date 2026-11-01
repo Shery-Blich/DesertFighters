@@ -20,6 +20,7 @@ flowchart LR
         Repo["CharacterRepository<br/>(characters + errors)"]
         Defs["CharacterDefinition<br/>AbilityDefinition<br/>TargetDefinition<br/>EffectDefinition"]
         Writer["CharacterWriter"]
+        Exp["Expedition, Roster, OwnedCharacter<br/>(lineup + bench, Win/Lose/Draw)"]
     end
 
     subgraph Sim["DesertFighters.Simulation (pure C#)"]
@@ -30,7 +31,9 @@ flowchart LR
     subgraph Pres["DesertFighters.Presentation (Unity)"]
         Controller["BattleController<br/>(setup + start)"]
         Hud["BattleHud<br/>(buttons, labels)"]
-        Lineups["Lineups<br/>(ids, random roll, order)"]
+        Lineups["Lineups<br/>(player lineup from the expedition, enemy roll)"]
+        ExpCtrl["ExpeditionController<br/>(starting list, draw, results)"]
+        Setup["SetupChanges + InventorySidebar<br/>(setup edits, bench cards)"]
         Board["BattleBoard<br/>(playback + visuals)"]
         ViewSet["UnitViewsController"]
         Views[UnitView]
@@ -51,6 +54,10 @@ flowchart LR
     Script -->|"Play(script)"| Board
     Controller --> Hud
     Controller --> Lineups
+    Controller --> ExpCtrl
+    Controller --> Setup
+    ExpCtrl --> Exp
+    Setup --> Exp
     Board --> ViewSet
     ViewSet --> Views
     Catalog -->|"entry per character file"| Board
@@ -259,7 +266,7 @@ classDiagram
 
 A `BattleSimulator` instance is one running battle. Only the static `Run` is public. The simulator is the only thing that changes the battle, so unit state, queued triggers and recorded commands always agree.
 
-**No randomness.** The simulation never rolls dice, so the same lineups always play the same way. The only random roll in the game is the random lineup in `BattleController`, outside the simulation. When two units act together, the player unit goes first, so the order of effects is fixed.
+**No randomness.** The simulation never rolls dice, so the same lineups always play the same way. The only random rolls in the game are outside the simulation: the starting lineup draw in `ExpeditionController` and the enemy roll in `Lineups`. When two units act together, the player unit goes first, so the order of effects is fixed.
 
 **Fixed design rules** (private methods of `BattleSimulator`):
 
@@ -397,15 +404,39 @@ The scene is built in the Unity Editor. Nothing is created by script at start-up
 ```mermaid
 classDiagram
     class BattleController {
-        -List~TextAsset~ playerTeam
         -List~TextAsset~ enemyTeam
         -bool playOnStart
         -BattleBoard board
         -LineupArranger arranger
         -BattleHud hud
+        -ExpeditionController expeditionController
+        -SetupChanges changes
+        -InventorySidebar sidebar
         -BattleState state
         +StartBattle() bool
-        +MovePlayerUnit(from, to)
+    }
+    class ExpeditionController {
+        -List~TextAsset~ startingCharacters
+        +Expedition Expedition
+        +StartExpedition(lineupCapacity) string
+        +ApplyResult(result, enemyIds) bool
+        +Restart()
+    }
+    class SetupChanges {
+        +event Changed
+        +Begin(lineups, expedition, repository)
+        +Reorder / Replace / Bench / Append
+        +Describe(entry) StartingUnit
+    }
+    class InventorySidebar {
+        +Refresh(roster, repository)
+        +ShowGhost / HideGhost / SetDragged
+        +BeginProxy / MoveProxy / EndProxy
+        +IsOver(screenPosition) bool
+    }
+    class CharacterCard {
+        +Bind(entry, name, hp, atk)
+        +BindPreview(name, hp, atk)
     }
     class BattleState {
         <<enum>>
@@ -422,8 +453,10 @@ classDiagram
         +ShowResult / ShowError
     }
     class Lineups {
-        +Prepare(playerFiles, enemyFiles, repository, playerSize, enemySize) string
-        +MovePlayerUnit(from, to)
+        +Prepare(expedition, enemyFiles, repository, enemySize) string
+        +Reset()
+        +MovePlayerUnit / ReplacePlayerUnit
+        +RemovePlayerUnit / AppendPlayerUnit
     }
     class LineupArranger {
         -float liftOffset, liftScale, hysteresisMargin, copyAlpha
@@ -441,6 +474,8 @@ classDiagram
         +ShowSetup(startingUnits)
         +ReorderPlayerSetup(from, to)
         +ShowCopy / HideCopy
+        +RefillPlayerSlot / RemovePlayerSlot / AppendPlayerSetup
+        +PreviewHidden(slot, hidden)
         +Play(script)
         +Stop()
         +SetPaused(paused)
@@ -473,7 +508,10 @@ classDiagram
     class AnimationTimer {
         <<internal struct>>
     }
-    class OrthographicWidthFitter
+    class OrthographicWidthFitter {
+        +float LeftInset
+        +SetLeftInset(fraction)
+    }
 
     BattleController --> BattleBoard
     BattleController --> BattleHud
@@ -481,7 +519,14 @@ classDiagram
     BattleController *-- Lineups
     BattleController *-- BattleState
     LineupArranger --> BattleBoard
-    LineupArranger --> BattleController
+    LineupArranger --> SetupChanges
+    LineupArranger --> InventorySidebar
+    BattleController --> ExpeditionController
+    BattleController --> SetupChanges
+    SetupChanges --> BattleBoard
+    SetupChanges --> InventorySidebar
+    InventorySidebar *-- CharacterCard
+    InventorySidebar --> OrthographicWidthFitter
     BattleBoard *-- UnitViewsController
     UnitViewsController o-- UnitView : created once from the prefab, fixed
     UnitView o-- PopupLabel : pre-placed, reused
@@ -498,21 +543,28 @@ classDiagram
   - Each unit view has pre-placed popup labels that take turns, so a burst of hits overwrites the oldest.
 - **Slots:** each team has an array of position anchors on `BattleBoard` (`playerAnchors`, `enemyAnchors`, under the `Layout` header). Slot *n* is at `anchors[n].position`, so the layout can be any shape. Gizmos draw a marker at each anchor. The anchor count is the team size: it is the limit passed to `BattleSimulator.Run` for that team, the size of a rolled random team and the number of unit views created. A lineup with more characters than its team has anchors is reported by the simulation (for example `Player team has 4 characters but the limit is 3.`), and an empty anchor by `BattleBoard.ValidateLayout`; either way `BattleController` stays in setup and logs an error. The board also refuses (and logs) a unit or copy for a slot with no anchor.
 - **Scene objects:**
-  - `BattleSystem` holds `BattleController`.
+  - `BattleSystem` holds `BattleController`, `ExpeditionController` (with the starting list) and `SetupChanges`.
+  - On the HUD canvas: `InventorySidebar` (panel with a scroll view of cards, plus the hide/show button) and the inactive `ExpeditionOverPanel` (label and Restart button). `CharacterCard.prefab` is the card.
   - `Board` holds `BattleBoard`, the `PositionAnchors` object (`Player` and `Enemy`, each with `Slot0` to `Slot2`) and the empty `UnitViews` object where the board parents the views it creates.
   - The orthographic camera has the width fitter.
   - `DebugUI` holds `BattleHud` (the Start, Pause and speed controls and the result and error labels), which `BattleController` listens to.
-- **Lineups:** the Player Team and Enemy Team lists hold references to character JSON files (`TextAsset`s from `Resources/Data/Characters`). At setup each reference becomes its id, the asset name, and the ids go to the simulation as before; an empty slot is reported as an error (`Player team slot 0 has no character file assigned.`) and a file outside the characters folder fails the usual unknown-id check. Because they are real references, a lineup follows a character when its file is renamed, and shows Missing when the file is deleted. An empty list means a random team with one character per anchor of the team, rolled once at startup (with the `Lineups` class's own random; the simulation has no randomness). The `Lineups` class (plain C#, no scene objects) turns the files into ids, rolls the random teams once and keeps the arranged order, so the order survives battles and a future map or camp screen can supply or receive a lineup.
+- **Lineups:** the player lineup is the `Expedition`'s saved lineup, loaded into `Lineups` as owned entries at every setup (`Lineups` is a working copy; every setup edit is written back). The Enemy Team list on `BattleController` holds references to character JSON files (`TextAsset`s from `Resources/Data/Characters`); each becomes its id, the asset name. An empty slot is reported as an error (`Enemy team slot 0 has no character file assigned.`) and a file outside the characters folder fails the usual unknown-id check. An empty enemy list means a random team with one character per enemy anchor, **rolled again at every new setup** (with the `Lineups` class's own random; the simulation has no randomness). A lineup that is already loaded keeps its arranged order until the next setup (`Lineups.Reset`). An empty player lineup is allowed in setup; Start stays clickable, and clicking it with an empty lineup shows `Player team has no characters.` without starting. The message clears on the next setup edit or when a battle starts.
+- **Expedition and bench:**
+  - `Expedition` (Data, no Unity) is the saved player state: a saved lineup of `OwnedCharacter` entries (instance id + character id) and a `Roster` (the bench, sorted by character id then instance id, plus the instance id counter). Duplicates are allowed, so edits always identify entries by instance id. `Win(ids)` adds new instances to the bench, `Lose()` empties the lineup, `Draw()` changes nothing, and `IsOver` means the lineup and the bench are both empty.
+  - `ExpeditionController` holds the instance. At the first setup it creates it from its starting list (all owned; as many as the player has anchors are drawn at random into the lineup, the rest go on the bench). This is the seam a save or a scene-persistent holder will replace. It also maps a battle result to Win/Lose/Draw and reloads the scene on Restart.
+  - A battle changes the expedition only when playback reaches the result (`BattleEnded`), using the enemy lineup snapshot taken at the battle start. Restarting mid-battle changes nothing. After a loss that leaves the lineup and bench empty, the placeholder "Expedition over" panel (on `BattleHud`) shows with a Restart button.
+  - `SetupChanges` applies one setup edit (reorder, replace, bench, append) to `Lineups`, the roster, the board and the sidebar, then writes the lineup back to the expedition and raises `Changed` (the controller clears the error label).
+  - `InventorySidebar` (uGUI, left edge) shows the bench as `CharacterCard`s in a scroll view, with a hide/show button. In setup it tells `OrthographicWidthFitter` to leave room on the left (the camera viewport animates into the area right of it and the board is refitted); hidden or during a battle the camera uses the full width. A vertical drag on a card scrolls the list; a sideways drag starts a card drag.
 - **Setup phase:**
   - On startup and when Continue is pressed after a battle the controller reloads and validates the data and lineups, then checks each lineup with `BattleSimulator.ValidateLineup` (no battle is simulated), builds the starting units with `BattleSimulator.BuildStartingUnits` (the same call `Run` uses, with the same unit ids) and passes them to `BattleBoard.ShowSetup`. Starting a battle takes the same load and lineups, then simulates, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
   - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The battle-start command does not create or animate anything: each unit is matched by team and slot to the setup view already standing there, which takes the unit id and stats (a mismatch is logged as an error). Without setup views (`Play On Start`) the units are placed at their slots. The controller keeps one `BattleState` (Setup, Running, Ended) and tells `BattleHud` to show it. The Start button reads "Start" in setup and "Restart" while a battle runs. When the battle ends the board stays on the final state with the result showing, the pause button is not interactable and the button reads "Continue"; pressing it returns to setup. Nothing returns to setup automatically.
   - `Play On Start` skips setup and starts the battle immediately (off in the scene).
-- **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It receives EventSystem drag events (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time) and is enabled only during setup.
+- **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It is the single owner of every setup drag. It receives EventSystem drag events for units (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time), and sidebar cards forward theirs to it. It is enabled only during setup.
   - The unit nearest the press, by 2D distance (within half the smallest distance between neighbouring player anchors), is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
   - A semi-transparent copy (`BattleBoard.ShowCopy`, the `CopyView`) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
-  - Dropping inside the area reorders (insert and shift) through `BattleController.MovePlayerUnit`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Dropping outside, or an interrupted drag, snaps everything back. Enemy units are not draggable.
+  - Unit to another slot: reorders (insert and shift) through `SetupChanges.Reorder`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Unit to the sidebar: benches it (`SetupChanges.Bench`); the preview shows a transparent card at its sorted place in the list and the units behind it slide forward. Card to a slot: replaces (`SetupChanges.Replace`); the preview shows the incoming character as the copy, the displaced unit is hidden (`BattleBoard.PreviewHidden`) while the card hovers its slot and reappears if the target changes or the drag is cancelled, and a transparent card marks where it lands on the bench. Card past the last unit (while under capacity): appends. Dropping elsewhere, or an interrupted drag, snaps everything back and removes the previews. Enemy units are not draggable.
   - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
-- **Editing:** the lineups and `Play On Start` are Inspector fields on `BattleController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
+- **Editing:** the enemy lineup and `Play On Start` are Inspector fields on `BattleController`; the starting characters are on `ExpeditionController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
 
 ### 6.1 Sprite as data and the unit prefab layout
 
@@ -549,7 +601,7 @@ classDiagram
 - **Art:** sprite, auto fit, scale and offset, with a preview on a standard-height frame facing right and left. Save writes the JSON and then links the catalog entry to the imported JSON asset; a character without a sprite has no entry. A catalog entry whose character file is missing is shown as a warning.
 - **Rename** goes through the AssetDatabase (keeps the `.meta` GUID; all checks run first and files are only touched at the end; a change of case only is done in two steps for Windows, and a failed second step is undone). No other file changes. The catalog entry and the lineups on `BattleController` refer to the file itself, so they follow the rename with no update, and the tool never touches or checks the scene.
 - **Delete** asks for confirmation, removes the catalog entry and then the file, and keeps the sprite. Lineups are not checked; a lineup that held the file shows Missing and setup reports an empty slot.
-- **Lineups:** the lineup lists take character JSON files by drag and drop or the object picker. `BattleControllerEditor` shows a hint under an empty list (a random team is rolled) and a warning for an entry that is not a file in `Resources/Data/Characters`.
+- **Lineups:** the enemy lineup list and the expedition's starting list take character JSON files by drag and drop or the object picker. `BattleControllerEditor` (also used for `ExpeditionController` through `ExpeditionControllerEditor`) shows a hint under an empty list and a warning for an entry that is not a file in `Resources/Data/Characters`.
 - **Play** opens `GameplayScene` if needed (asking to save first) and enters Play Mode.
 
 | File (`Scripts/Editor/`) | Purpose |
@@ -568,16 +620,16 @@ classDiagram
 Assets/
 ├─ _Project/
 │  ├─ Art/                                 Square.png (placeholder), CharacterArtCatalog.asset, Characters/ (sprites)
-│  ├─ Prefabs/UnitView.prefab              gray-box unit
+│  ├─ Prefabs/                             UnitView.prefab (gray-box unit), CharacterCard.prefab (sidebar card)
 │  ├─ Resources/Data/Characters/*.json     character data (edit these)
 │  ├─ Scripts/                             one folder per assembly; only an Enums/ subfolder allowed
-│  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, link.xml
+│  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, expedition, roster, owned character, link.xml
 │  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass
 │  │  ├─ Editor/                           Character Editor window, store, references, drawers (Editor only)
 │  │  └─ BattleLogic/
 │  │     ├─ Simulation/                    simulator, team, unit, commands, ability resolver, target selector
 │  │     │  └─ Enums/                      TeamTypeEnum, BattleResult
-│  │     └─ Presentation/                  controller, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
+│  │     └─ Presentation/                  controller, expedition controller, setup changes, sidebar, card, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
 │  └─ Tests/EditMode/                      data and simulation tests + TestBattle helpers
 └─ Scenes/GameplayScene.unity
 ```
@@ -588,7 +640,7 @@ Assets/
 
 | I want to… | Do this |
 |---|---|
-| Add a character | Use `DesertFighters → Character Editor` (New), or add a JSON file in `Resources/Data/Characters/` (its file name is its id). With an empty lineup list, it can appear in the next random roll. |
+| Add a character | Use `DesertFighters → Character Editor` (New), or add a JSON file in `Resources/Data/Characters/` (its file name is its id). It can appear in the next enemy roll; to own it, add it to the starting list on `ExpeditionController`. |
 | Give a character art | Put the sprite (pivot bottom centre) in `Art/Characters/` and pick it in the Character Editor. It is stored in `CharacterArtCatalog.asset`. |
 | Change a stat or ability | Edit the character's JSON |
 | Add a new target type | Add the enum value and a `case` in `TargetSelector.Select` |

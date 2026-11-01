@@ -24,9 +24,19 @@ namespace DesertFighters.Presentation
         [field: SerializeField, Tooltip("Steps per second at x1. x2 and x3 are multiples of it.")]
         public float BaseStepsPerSecond { get; private set; } = 2f;
 
+        [Header("Expedition over")]
+        [Tooltip("Plain panel in the middle of the screen, inactive by default.")]
+        [SerializeField] private GameObject expeditionOverPanel;
+        [SerializeField] private Button restartButton;
+
         [Header("Messages")]
         [SerializeField] private TMP_Text resultLabel;
         [SerializeField] private TMP_Text errorLabel;
+        [Tooltip("Dark panel behind the error text. Active only while there is an error.")]
+        [SerializeField] private GameObject errorPanel;
+        [Tooltip("On the error label: its preferred width is set to the text width, capped at Max Error Width, so long errors wrap.")]
+        [SerializeField] private LayoutElement errorLayout;
+        [SerializeField, Min(100f)] private float maxErrorWidth = 1100f;
 
         private UnityAction[] speedListeners;
         private int speedMultiplier = 1;
@@ -37,12 +47,15 @@ namespace DesertFighters.Presentation
 
         public event Action<float> SpeedChanged;
 
+        public event Action RestartClicked;
+
         public float StepsPerSecond => BaseStepsPerSecond * speedMultiplier;
 
         private void OnEnable()
         {
             startButton.onClick.AddListener(OnStartClicked);
             pauseButton.onClick.AddListener(OnPauseClicked);
+            restartButton.onClick.AddListener(OnRestartClicked);
 
             for (var i = 0; i < speedButtons.Length; i++)
             {
@@ -54,6 +67,7 @@ namespace DesertFighters.Presentation
         {
             startButton.onClick.RemoveListener(OnStartClicked);
             pauseButton.onClick.RemoveListener(OnPauseClicked);
+            restartButton.onClick.RemoveListener(OnRestartClicked);
 
             for (var i = 0; i < speedButtons.Length; i++)
             {
@@ -82,7 +96,8 @@ namespace DesertFighters.Presentation
             }
         }
 
-        public void ShowState(BattleState state, bool paused)
+        /// <summary>canStart is false once the expedition is over.</summary>
+        public void ShowState(BattleState state, bool paused, bool canStart)
         {
             startLabel.text = state switch
             {
@@ -91,8 +106,14 @@ namespace DesertFighters.Presentation
                 _ => "Start"
             };
 
+            startButton.interactable = canStart;
             pauseButton.interactable = state == BattleState.Running;
             pauseLabel.text = paused ? "Resume" : "Pause";
+        }
+
+        public void ShowExpeditionOver(bool visible)
+        {
+            expeditionOverPanel.SetActive(visible);
         }
 
         public void ShowResult(BattleResult result)
@@ -113,16 +134,24 @@ namespace DesertFighters.Presentation
         public void ShowError(string error)
         {
             errorLabel.text = error;
+            errorLayout.preferredWidth = Mathf.Min(errorLabel.GetPreferredValues(error).x, maxErrorWidth);
+            errorPanel.SetActive(true);
         }
 
         public void ClearError()
         {
             errorLabel.text = string.Empty;
+            errorPanel.SetActive(false);
         }
 
         private void OnStartClicked()
         {
             StartClicked?.Invoke();
+        }
+
+        private void OnRestartClicked()
+        {
+            RestartClicked?.Invoke();
         }
 
         private void OnPauseClicked()
