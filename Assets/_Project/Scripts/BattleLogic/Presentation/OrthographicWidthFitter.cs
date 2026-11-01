@@ -11,8 +11,17 @@ namespace DesertFighters.Presentation
         [SerializeField] private float minOrthographicSize = 5f;
         [SerializeField] private float requiredHalfWidth = 9f;
 
+        private float zoom = 1f;
+
         private void Start()
         {
+            Fit();
+        }
+
+        /// <summary>Multiplies the fitted size. Pass 1 for the normal view.</summary>
+        public void SetZoom(float value)
+        {
+            zoom = value;
             Fit();
         }
 
@@ -25,7 +34,7 @@ namespace DesertFighters.Presentation
 
         private void Fit()
         {
-            fittedCamera.orthographicSize = Mathf.Max(minOrthographicSize, requiredHalfWidth / fittedCamera.aspect);
+            fittedCamera.orthographicSize = Mathf.Max(minOrthographicSize, requiredHalfWidth / fittedCamera.aspect) * zoom;
         }
     }
 }

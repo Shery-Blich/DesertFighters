@@ -12,6 +12,10 @@ namespace DesertFighters.Presentation
         [field: SerializeField, FormerlySerializedAs("unitAnimation")]
         public UnitAnimation Animation { get; private set; }
 
+        [field: Tooltip("Trail left during the clash lunge. It sits under GFX and emits over distance.")]
+        [field: SerializeField]
+        public ParticleSystem ClashTrail { get; private set; }
+
         [Tooltip("Body: sprite, colour, flip and transform are set by code. Artists may change its material and sorting order only.")]
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private TMP_Text hpLabel;
@@ -27,6 +31,8 @@ namespace DesertFighters.Presentation
         private int nextPopup;
 
         public int UnitId { get; private set; }
+
+        public TeamTypeEnum Team { get; private set; }
 
         public CharacterArtCatalog.Entry Art { get; private set; }
 
@@ -64,6 +70,8 @@ namespace DesertFighters.Presentation
         public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk)
         {
             UnitId = unitId;
+            Team = team;
+            ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             nameLabel.text = displayName;
             classLabel.text = className;
             nameLabel.color = teamColor;

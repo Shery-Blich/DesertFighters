@@ -41,6 +41,9 @@ namespace DesertFighters.Presentation
         [SerializeField] private Color buffColor = new Color(0.4f, 1f, 0.5f);
         [SerializeField] private Color abilityColor = new Color(1f, 0.9f, 0.4f);
 
+        [Header("Feedback")]
+        [SerializeField] private BattleFeedback feedback;
+
         private readonly List<UnitView> allViews = new List<UnitView>();
 
         /// <summary>A drag reorders this list, not the views' places in the controller.</summary>
@@ -51,6 +54,7 @@ namespace DesertFighters.Presentation
         private int nextCommand;
         private int nextStep;
         private float stepProgress;
+        private int clashStep = -1;
 
         public event Action<BattleResult> BattleEnded;
 
@@ -134,11 +138,13 @@ namespace DesertFighters.Presentation
             nextCommand = 0;
             nextStep = 0;
             stepProgress = 1f;
+            clashStep = -1;
             IsPaused = false;
         }
 
         public void Stop()
         {
+            feedback.Stop();
             HideAll();
             script = null;
         }
@@ -180,6 +186,7 @@ namespace DesertFighters.Presentation
         public void SetPaused(bool paused)
         {
             IsPaused = paused && script != null;
+            feedback.SetPaused(IsPaused);
         }
 
         private void HideAll()
@@ -194,6 +201,8 @@ namespace DesertFighters.Presentation
 
         private void Tick(float deltaTime)
         {
+            feedback.Tick(deltaTime);
+
             foreach (var view in allViews)
             {
                 if (!view.gameObject.activeSelf)
@@ -281,6 +290,7 @@ namespace DesertFighters.Presentation
         /// <summary>View i is slot i at the battle start; during the battle units are found by unit id, since deaths move units between slots.</summary>
         private void ShowLineups(IReadOnlyList<StartingUnit> startingUnits)
         {
+            feedback.Stop();
             HideAll();
 
             foreach (var unit in startingUnits)
@@ -305,11 +315,13 @@ namespace DesertFighters.Presentation
             }
         }
 
+        /// <summary>The two attacks of an exchange share a step and one clash, so the second is skipped.</summary>
         private void ShowAttack(AttackCommand command, float duration)
         {
-            if (TryFindView(command.AttackerId, out var attacker) && TryFindView(command.TargetId, out var target))
+            if (command.Step != clashStep && TryFindView(command.AttackerId, out var attacker) && TryFindView(command.TargetId, out var target))
             {
-                attacker.Animation.PlayLunge(target.transform.position, duration);
+                clashStep = command.Step;
+                feedback.PlayClash(attacker, target, duration, stepsPerSecond);
             }
         }
 
@@ -320,6 +332,18 @@ namespace DesertFighters.Presentation
                 return;
             }
 
+            if (command.Step == clashStep)
+            {
+                feedback.PlayAfterClash(view, () => ShowStats(view, command, duration));
+            }
+            else
+            {
+                ShowStats(view, command, duration);
+            }
+        }
+
+        private void ShowStats(UnitView view, StatChangedCommand command, float duration)
+        {
             var isDamage = command.HpAmount < 0 || command.AtkAmount < 0;
             var color = isDamage ? damageColor : buffColor;
             view.SetStats(command.ResultHp, command.ResultAtk);
