@@ -3,7 +3,7 @@
   <Project Path="DesertFighters.Data.csproj" />
   <Project Path="DesertFighters.Simulation.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
-  <Project Path="DesertFighters.Editor.csproj" />
   <Project Path="DesertFighters.Tests.EditMode.csproj" />
+  <Project Path="DesertFighters.Editor.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
 </Solution>
