@@ -1,0 +1,17 @@
+{
+    "displayName": "warlock_1",
+    "hp": 6,
+    "atk": 1,
+    "abilities": [
+        {
+            "trigger": "OnBattleStart",
+            "target": {
+                "type": "AllEnemies"
+            },
+            "effect": {
+                "type": "Damage",
+                "atk": 1
+            }
+        }
+    ]
+}

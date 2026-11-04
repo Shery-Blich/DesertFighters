@@ -1,0 +1,18 @@
+{
+    "displayName": "support_1",
+    "class": "Buffer",
+    "hp": 7,
+    "atk": 1,
+    "abilities": [
+        {
+            "trigger": "OnAttack",
+            "target": {
+                "type": "AllyBehind"
+            },
+            "effect": {
+                "type": "Buff",
+                "atk": 1
+            }
+        }
+    ]
+}

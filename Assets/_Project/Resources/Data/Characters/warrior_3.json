@@ -1,0 +1,18 @@
+{
+    "displayName": "warrior_3",
+    "class": "Attacker",
+    "hp": 6,
+    "atk": 2,
+    "abilities": [
+        {
+            "trigger": "OnDeath",
+            "target": {
+                "type": "AllEnemies"
+            },
+            "effect": {
+                "type": "Damage",
+                "hp": 2
+            }
+        }
+    ]
+}

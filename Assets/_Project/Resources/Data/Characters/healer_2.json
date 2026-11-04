@@ -1,0 +1,18 @@
+{
+    "displayName": "healer_2",
+    "class": "Healer",
+    "hp": 8,
+    "atk": 1,
+    "abilities": [
+        {
+            "trigger": "OnHurt",
+            "target": {
+                "type": "AllyBehind"
+            },
+            "effect": {
+                "type": "Buff",
+                "hp": 2
+            }
+        }
+    ]
+}
