@@ -20,7 +20,7 @@ namespace DesertFighters.Presentation
         [Header("Drag sway")]
         [Tooltip("Height of the point the dragged unit hangs from, above the unit's centre, in world units.")]
         [SerializeField] private float swayPivotHeight = 1.5f;
-        [Tooltip("Degrees of lean per world unit per second of sideways drag speed.")]
+        [Tooltip("Degrees of lean per world unit per second of sideways drag speed, at slow speeds; faster drags ease toward the limit.")]
         [SerializeField] private float swayDegreesPerSpeed = 4f;
         [SerializeField, Min(0f)] private float swayMaxDegrees = 25f;
         [Tooltip("How hard the lean pulls toward its target. Higher is snappier.")]
@@ -201,7 +201,8 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            var target = isLifted ? Mathf.Clamp(-speed * swayDegreesPerSpeed, -swayMaxDegrees, swayMaxDegrees) : 0f;
+            // Eases into the limit instead of pinning at it on fast drags.
+            var target = isLifted && swayMaxDegrees > 0f ? swayMaxDegrees * (float)System.Math.Tanh(-speed * swayDegreesPerSpeed / swayMaxDegrees) : 0f;
             swayVelocity += ((target - swayAngle) * swayStiffness - swayVelocity * swayDamping) * deltaTime;
             swayAngle = Mathf.Clamp(swayAngle + swayVelocity * deltaTime, -swayMaxDegrees, swayMaxDegrees);
 
