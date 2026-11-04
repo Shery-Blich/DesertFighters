@@ -17,6 +17,17 @@ namespace DesertFighters.Presentation
         [Tooltip("Body: its colour is written by code (team colour, flash, fade).")]
         [SerializeField] private SpriteRenderer body;
 
+        [Header("Drag sway")]
+        [Tooltip("Height of the point the dragged unit hangs from, above the unit's centre, in world units.")]
+        [SerializeField] private float swayPivotHeight = 1.5f;
+        [Tooltip("Degrees of lean per world unit per second of sideways drag speed.")]
+        [SerializeField] private float swayDegreesPerSpeed = 4f;
+        [SerializeField, Min(0f)] private float swayMaxDegrees = 25f;
+        [Tooltip("How hard the lean pulls toward its target. Higher is snappier.")]
+        [SerializeField, Min(0f)] private float swayStiffness = 120f;
+        [Tooltip("How fast the swinging dies down. Lower wobbles longer.")]
+        [SerializeField, Min(0f)] private float swayDamping = 9f;
+
         private Color baseColor = Color.white;
         private Color flashColor = Color.white;
         private Vector3 moveFrom;
@@ -39,6 +50,11 @@ namespace DesertFighters.Presentation
         private bool dead;
         private MaterialPropertyBlock flashBlock;
         private float appliedFlashAmount = -1f;
+        private bool isLifted;
+        private bool swayBaselinePending;
+        private Vector3 swayLastPosition;
+        private float swayAngle;
+        private float swayVelocity;
 
         private Transform Unit => transform.parent;
 
@@ -57,6 +73,9 @@ namespace DesertFighters.Presentation
             deathTimer = default;
             previewAlpha = 1f;
             liftScale = 1f;
+            isLifted = false;
+            swayAngle = 0f;
+            swayVelocity = 0f;
             sortingGroup.sortingOrder = 0;
             moveTo = Unit.position;
             moveFrom = moveTo;
@@ -70,9 +89,11 @@ namespace DesertFighters.Presentation
             Apply();
         }
 
-        /// <summary>Pass false to put it back.</summary>
+        /// <summary>Pass false to put it back. A lifted unit sways with its sideways movement, as if held from its top; when put back it swings to rest.</summary>
         public void SetLifted(bool lifted, float scale)
         {
+            isLifted = lifted;
+            swayBaselinePending = lifted;
             liftScale = lifted ? scale : 1f;
             sortingGroup.sortingOrder = lifted ? LIFTED_SORTING_ORDER : 0;
             Apply();
@@ -147,6 +168,7 @@ namespace DesertFighters.Presentation
             deathTimer.Advance(deltaTime);
 
             ApplyMovement(wasMoving);
+            UpdateSway(deltaTime);
             Apply();
         }
 
@@ -158,11 +180,45 @@ namespace DesertFighters.Presentation
             }
         }
 
+        /// <summary>A damped spring toward a lean set by the sideways speed: moving right, the bottom trails left.</summary>
+        private void UpdateSway(float deltaTime)
+        {
+            var position = Unit.position;
+
+            // The first drag frame jumps from the slot to the pointer; that jump is not a swing.
+            if (swayBaselinePending || deltaTime <= 0f)
+            {
+                swayBaselinePending = false;
+                swayLastPosition = position;
+                return;
+            }
+
+            var speed = (position.x - swayLastPosition.x) / deltaTime;
+            swayLastPosition = position;
+
+            if (!isLifted && swayAngle == 0f && swayVelocity == 0f)
+            {
+                return;
+            }
+
+            var target = isLifted ? Mathf.Clamp(-speed * swayDegreesPerSpeed, -swayMaxDegrees, swayMaxDegrees) : 0f;
+            swayVelocity += ((target - swayAngle) * swayStiffness - swayVelocity * swayDamping) * deltaTime;
+            swayAngle = Mathf.Clamp(swayAngle + swayVelocity * deltaTime, -swayMaxDegrees, swayMaxDegrees);
+
+            if (!isLifted && Mathf.Abs(swayAngle) < 0.05f && Mathf.Abs(swayVelocity) < 0.5f)
+            {
+                swayAngle = 0f;
+                swayVelocity = 0f;
+            }
+        }
+
         private void Apply()
         {
             CalculateClash(out var offset, out var tilt);
-            transform.localPosition = offset;
-            transform.localRotation = Quaternion.Euler(0f, 0f, tilt);
+            var sway = Quaternion.Euler(0f, 0f, swayAngle);
+            var pivot = Vector3.up * swayPivotHeight;
+            transform.localPosition = offset + pivot - sway * pivot;
+            transform.localRotation = Quaternion.Euler(0f, 0f, tilt + swayAngle);
             transform.localScale = Vector3.one * (CalculatePulseScale() * CalculateDeathScale() * liftScale);
             body.color = CalculateColor();
             ApplyHitFlash();
