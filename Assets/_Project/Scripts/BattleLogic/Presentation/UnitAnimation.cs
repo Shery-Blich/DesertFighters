@@ -5,9 +5,11 @@ namespace DesertFighters.Presentation
 {
     public sealed class UnitAnimation : MonoBehaviour
     {
-        private const float LUNGE_DISTANCE = 0.7f;
         private const float PULSE_SCALE = 0.25f;
         private const int LIFTED_SORTING_ORDER = 10;
+
+        private static readonly int FLASH_COLOR = Shader.PropertyToID("_FlashColor");
+        private static readonly int FLASH_AMOUNT = Shader.PropertyToID("_FlashAmount");
 
         [Header("References")]
         [Tooltip("Sorting group on the unit root: raised while the unit is dragged.")]
@@ -19,15 +21,24 @@ namespace DesertFighters.Presentation
         private Color flashColor = Color.white;
         private Vector3 moveFrom;
         private Vector3 moveTo;
-        private Vector3 lungeDirection;
+        private Vector3 clashWindup;
+        private Vector3 clashContact;
+        private float clashTilt;
+        private Vector3 clashArc;
+        private float clashWindupEnd;
+        private float clashLungeEnd;
+        private float clashImpactEnd;
         private AnimationTimer moveTimer;
-        private AnimationTimer lungeTimer;
+        private AnimationTimer clashTimer;
         private AnimationTimer flashTimer;
+        private AnimationTimer hitFlashTimer;
         private AnimationTimer pulseTimer;
         private AnimationTimer deathTimer;
         private float previewAlpha = 1f;
         private float liftScale = 1f;
         private bool dead;
+        private MaterialPropertyBlock flashBlock;
+        private float appliedFlashAmount = -1f;
 
         private Transform Unit => transform.parent;
 
@@ -39,8 +50,9 @@ namespace DesertFighters.Presentation
             baseColor = bodyColor;
             dead = false;
             moveTimer = default;
-            lungeTimer = default;
+            clashTimer = default;
             flashTimer = default;
+            hitFlashTimer = default;
             pulseTimer = default;
             deathTimer = default;
             previewAlpha = 1f;
@@ -82,16 +94,34 @@ namespace DesertFighters.Presentation
             moveTimer.Start(duration);
         }
 
-        public void PlayLunge(Vector3 towards, float duration)
+        /// <summary>Winds up away from the contact point, lunges to it along a sideways arc, holds, and returns. arc is how far the lunge bows (its sign picks the side). The three ends are 0 to 1 shares of duration.</summary>
+        public void PlayClash(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupEnd, float lungeEnd, float impactEnd, float duration)
         {
-            lungeDirection = (towards - Unit.position).normalized;
-            lungeTimer.Start(duration);
+            clashContact = contactPoint - Unit.position;
+            clashWindup = -clashContact.normalized * windupDistance;
+            clashTilt = tilt;
+            var lungeDirection = (clashContact - clashWindup).normalized;
+            clashArc = new Vector3(-lungeDirection.y, lungeDirection.x, 0f) * arc;
+            clashWindupEnd = windupEnd;
+            clashLungeEnd = lungeEnd;
+            clashImpactEnd = impactEnd;
+            clashTimer.Start(duration);
         }
 
         public void PlayFlash(Color color, float duration)
         {
             flashColor = color;
             flashTimer.Start(duration);
+        }
+
+        /// <summary>Fills the whole sprite with the colour, then fades back. PlayFlash only tints it.</summary>
+        public void PlayHitFlash(Color color, float duration)
+        {
+            flashBlock ??= new MaterialPropertyBlock();
+            body.GetPropertyBlock(flashBlock);
+            flashBlock.SetColor(FLASH_COLOR, color);
+            body.SetPropertyBlock(flashBlock);
+            hitFlashTimer.Start(duration);
         }
 
         public void PlayPulse(float duration)
@@ -110,8 +140,9 @@ namespace DesertFighters.Presentation
             var wasMoving = moveTimer.Active;
 
             moveTimer.Advance(deltaTime);
-            lungeTimer.Advance(deltaTime);
+            clashTimer.Advance(deltaTime);
             flashTimer.Advance(deltaTime);
+            hitFlashTimer.Advance(deltaTime);
             pulseTimer.Advance(deltaTime);
             deathTimer.Advance(deltaTime);
 
@@ -129,10 +160,63 @@ namespace DesertFighters.Presentation
 
         private void Apply()
         {
-            var offset = lungeTimer.Active ? lungeDirection * (Mathf.Sin(Mathf.PI * lungeTimer.Progress) * LUNGE_DISTANCE) : Vector3.zero;
+            CalculateClash(out var offset, out var tilt);
             transform.localPosition = offset;
+            transform.localRotation = Quaternion.Euler(0f, 0f, tilt);
             transform.localScale = Vector3.one * (CalculatePulseScale() * CalculateDeathScale() * liftScale);
             body.color = CalculateColor();
+            ApplyHitFlash();
+        }
+
+        private void ApplyHitFlash()
+        {
+            var amount = hitFlashTimer.Active ? 1f - Easing.InCubic(hitFlashTimer.Progress) : 0f;
+
+            if (Mathf.Approximately(amount, appliedFlashAmount))
+            {
+                return;
+            }
+
+            appliedFlashAmount = amount;
+            flashBlock ??= new MaterialPropertyBlock();
+            body.GetPropertyBlock(flashBlock);
+            flashBlock.SetFloat(FLASH_AMOUNT, amount);
+            body.SetPropertyBlock(flashBlock);
+        }
+
+        private void CalculateClash(out Vector3 offset, out float tilt)
+        {
+            offset = Vector3.zero;
+            tilt = 0f;
+
+            if (!clashTimer.Active)
+            {
+                return;
+            }
+
+            var progress = clashTimer.Progress;
+
+            if (progress < clashWindupEnd)
+            {
+                var windup = Easing.OutCubic(progress / clashWindupEnd);
+                offset = clashWindup * windup;
+                tilt = clashTilt * windup;
+            }
+            else if (progress < clashLungeEnd)
+            {
+                var lunge = (progress - clashWindupEnd) / (clashLungeEnd - clashWindupEnd);
+                var eased = Easing.InOutElastic(lunge);
+                offset = Vector3.LerpUnclamped(clashWindup, clashContact, eased) + clashArc * Mathf.Sin(Mathf.PI * Mathf.Clamp01(eased));
+                tilt = clashTilt * (1f - Easing.OutCubic(lunge));
+            }
+            else if (progress < clashImpactEnd)
+            {
+                offset = clashContact;
+            }
+            else
+            {
+                offset = clashContact * (1f - Easing.OutExpo((progress - clashImpactEnd) / (1f - clashImpactEnd)));
+            }
         }
 
         private float CalculatePulseScale()

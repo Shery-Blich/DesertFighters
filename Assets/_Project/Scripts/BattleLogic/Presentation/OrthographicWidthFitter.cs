@@ -14,6 +14,7 @@ namespace DesertFighters.Presentation
         [SerializeField, Min(0.01f)] private float insetSpeed = 2f;
 
         private float targetInset;
+        private float zoom = 1f;
 
         /// <summary>The fraction of the screen width, from the left, that the camera does not draw in right now.</summary>
         public float LeftInset { get; private set; }
@@ -22,6 +23,13 @@ namespace DesertFighters.Presentation
         public void SetLeftInset(float fraction)
         {
             targetInset = Mathf.Clamp01(fraction);
+        }
+
+        /// <summary>Multiplies the fitted size. Pass 1 for the normal view.</summary>
+        public void SetZoom(float value)
+        {
+            zoom = value;
+            Fit();
         }
 
         private void Start()
@@ -44,7 +52,7 @@ namespace DesertFighters.Presentation
 
         private void Fit()
         {
-            fittedCamera.orthographicSize = Mathf.Max(minOrthographicSize, requiredHalfWidth / fittedCamera.aspect);
+            fittedCamera.orthographicSize = Mathf.Max(minOrthographicSize, requiredHalfWidth / fittedCamera.aspect) * zoom;
         }
     }
 }

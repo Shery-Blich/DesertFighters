@@ -1,0 +1,451 @@
+using System;
+using System.Collections.Generic;
+using DesertFighters.Simulation;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace DesertFighters.Presentation
+{
+    /// <summary>VFX and camera juice. Runs on the board's tick, so it stops with the battle. Its random choices are looks only; they never touch the simulation.</summary>
+    public sealed class BattleFeedback : MonoBehaviour
+    {
+        private const float MIN_SPEED_SCALE = 0.1f;
+        private const string SPARK_JET_PREFIX = "SparkJet";
+
+        /// <summary>How strongly the camera reacts to one clash.</summary>
+        [Serializable]
+        public sealed class ClashProfile
+        {
+            [field: Tooltip("Multiplies the camera size at the end of the wind-up. Above 1 is zoomed out.")]
+            [field: SerializeField]
+            public float ZoomOut { get; private set; } = 1.08f;
+
+            [field: Tooltip("Multiplies the camera size at the impact. Below 1 is zoomed in.")]
+            [field: SerializeField]
+            public float ZoomIn { get; private set; } = 0.94f;
+
+            [field: Tooltip("Degrees around z.")]
+            [field: SerializeField]
+            public float ShakeDegrees { get; private set; } = 1.5f;
+
+            [field: Tooltip("Full swings during the shake, so it keeps its shape at any speed.")]
+            [field: SerializeField]
+            public float ShakeCycles { get; private set; } = 3f;
+
+            [field: Tooltip("Hit-stop at the impact, in real seconds. 0 for none.")]
+            [field: SerializeField, Min(0f)]
+            public float FreezeSeconds { get; private set; }
+
+            [field: Tooltip("Extra wait after the clash before the next step, picked at random between x and y each time.")]
+            [field: SerializeField]
+            public Vector2 PauseAfterSeconds { get; private set; }
+
+            public ClashProfile()
+            {
+            }
+
+            public ClashProfile(float zoomOut, float zoomIn, float shakeDegrees, float freezeSeconds, Vector2 pauseAfterSeconds)
+            {
+                ZoomOut = zoomOut;
+                ZoomIn = zoomIn;
+                ShakeDegrees = shakeDegrees;
+                FreezeSeconds = freezeSeconds;
+                PauseAfterSeconds = pauseAfterSeconds;
+            }
+        }
+
+        [Header("References")]
+        [Tooltip("Parent of the camera. The shake rotates this, never the camera.")]
+        [SerializeField] private Transform cameraRig;
+        [Tooltip("Zoom goes through the fitter, which owns the camera's size.")]
+        [SerializeField] private OrthographicWidthFitter cameraFitter;
+        [Tooltip("World-space parent of one-shot effects.")]
+        [SerializeField] private Transform vfxRoot;
+        [Tooltip("The sword clash instance under VfxRoot. The pool copies it on start. Children named SparkJet... are turned to a random direction on every clash.")]
+        [SerializeField] private ParticleSystem clashEffect;
+        [SerializeField, Min(1)] private int clashPoolSize = 3;
+
+        [Header("Clash timing (seconds at x1 speed; they shorten at higher speeds)")]
+        [Tooltip("The speed at which the seconds below play as written: the HUD's x1.")]
+        [SerializeField, Min(0.1f)] private float referenceStepsPerSecond = 2f;
+        [SerializeField, Min(0.01f)] private float windupSeconds = 0.32f;
+        [SerializeField, Min(0.01f)] private float lungeSeconds = 0.093f;
+        [Tooltip("Units hold at the clash point and the camera shakes.")]
+        [SerializeField, Min(0.01f)] private float shakeSeconds = 0.128f;
+        [SerializeField, Min(0.01f)] private float returnSeconds = 0.2f;
+        [Tooltip("Wait between the enemy popup and the player popup.")]
+        [SerializeField, Min(0f)] private float popupGapSeconds = 0.107f;
+        [Tooltip("How long every popup stays. The zoom back ends when the last clash popup ends, and the next step waits for it.")]
+        [SerializeField, Min(0.01f)] private float popupSeconds = 0.9f;
+
+        [Header("Clash motion")]
+        [SerializeField] private float windupDistance = 1.2f;
+        [Tooltip("Degrees. Player units tilt to +z, enemies to -z.")]
+        [SerializeField] private float windupTilt = 12f;
+        [Tooltip("How far from the clash point each unit stops.")]
+        [SerializeField] private float contactStandOff = 0.45f;
+        [Tooltip("How far the lunge bows sideways, picked at random between x and y for each unit on every clash, to either side.")]
+        [SerializeField] private Vector2 arcHeight = new Vector2(0.3f, 1f);
+
+        [Header("Clash camera")]
+        [Tooltip("For a clash after which at least one unit dies.")]
+        [SerializeField] private ClashProfile killingBlow = new ClashProfile(1.08f, 0.94f, 1.5f, 0.08f, Vector2.zero);
+        [Tooltip("For every other clash.")]
+        [SerializeField] private ClashProfile regular = new ClashProfile(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.05f, 0.35f));
+
+        private struct DelayedHit
+        {
+            public float SecondsLeft;
+            public Action Show;
+        }
+
+        private readonly List<ParticleSystem> clashPool = new List<ParticleSystem>();
+        private readonly List<ParticleSystem> clashSystems = new List<ParticleSystem>();
+        private readonly List<DelayedHit> delayedHits = new List<DelayedHit>();
+
+        private AnimationTimer sequenceTimer;
+        private ClashProfile profile;
+        private UnitView attacker;
+        private UnitView target;
+        private Vector3 clashPoint;
+        private float speedScale = 1f;
+        private float windupEnd;
+        private float lungeEnd;
+        private float shakeEnd;
+        private float returnEnd;
+        private float zoomEnd;
+        private float freezeLeft;
+        private float timeScaleBeforeFreeze = 1f;
+        private bool frozen;
+        private bool trailsStarted;
+        private bool impactPlayed;
+        private int nextClashEffect;
+
+        /// <summary>True from the wind-up until the last popup, the zoom back and the pause after end. The board holds its next step until then.</summary>
+        public bool IsBusy => sequenceTimer.Active;
+
+        private void Awake()
+        {
+            clashPool.Add(clashEffect);
+
+            for (var i = 1; i < clashPoolSize; i++)
+            {
+                clashPool.Add(Instantiate(clashEffect, vfxRoot));
+            }
+
+            foreach (var effect in clashPool)
+            {
+                clashSystems.AddRange(effect.GetComponentsInChildren<ParticleSystem>(true));
+            }
+
+            // The impact plays through the freeze frame.
+            foreach (var system in clashSystems)
+            {
+                var main = system.main;
+                main.useUnscaledTime = true;
+            }
+        }
+
+        private void Update()
+        {
+            if (!frozen)
+            {
+                return;
+            }
+
+            freezeLeft -= Time.unscaledDeltaTime;
+
+            if (freezeLeft <= 0f)
+            {
+                EndFreeze();
+            }
+        }
+
+        private void OnDisable()
+        {
+            EndFreeze();
+        }
+
+        /// <summary>Above x1 the time shortens with the speed; below it, it stays the same.</summary>
+        public float GetPopupSeconds(float stepsPerSecond)
+        {
+            return popupSeconds * GetSpeedScale(stepsPerSecond);
+        }
+
+        /// <summary>Both front units wind up, meet, and return; their hits follow. killing picks the strong profile.</summary>
+        public void PlayClash(UnitView attackingView, UnitView targetView, float stepsPerSecond, bool killing)
+        {
+            attacker = attackingView;
+            target = targetView;
+            profile = killing ? killingBlow : regular;
+            clashPoint = (attacker.transform.position + target.transform.position) * 0.5f;
+            speedScale = GetSpeedScale(stepsPerSecond);
+            trailsStarted = false;
+            impactPlayed = false;
+
+            windupEnd = windupSeconds * speedScale;
+            lungeEnd = windupEnd + lungeSeconds * speedScale;
+            shakeEnd = lungeEnd + shakeSeconds * speedScale;
+            returnEnd = shakeEnd + returnSeconds * speedScale;
+            zoomEnd = returnEnd + (popupGapSeconds + popupSeconds) * speedScale;
+            var pauseAfter = Random.Range(profile.PauseAfterSeconds.x, profile.PauseAfterSeconds.y) * speedScale;
+            sequenceTimer.Start(zoomEnd + Mathf.Max(0f, pauseAfter));
+
+            StartClashMove(attacker);
+            StartClashMove(target);
+            SetSimulationSpeed(1f / speedScale);
+        }
+
+        /// <summary>Shows a hit from the clash once the units are home: the enemy's first, then the player's.</summary>
+        public void PlayAfterClash(UnitView view, Action show)
+        {
+            var seconds = view.Team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * speedScale;
+            delayedHits.Add(new DelayedHit { SecondsLeft = seconds, Show = show });
+        }
+
+        public void Tick(float deltaTime)
+        {
+            TickClash(deltaTime);
+            TickDelayedHits(deltaTime);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            foreach (var system in clashSystems)
+            {
+                SetSystemPaused(system, paused);
+            }
+
+            SetTrailPaused(attacker, paused);
+            SetTrailPaused(target, paused);
+        }
+
+        /// <summary>Drops anything in progress and puts the camera and time back.</summary>
+        public void Stop()
+        {
+            sequenceTimer = default;
+            delayedHits.Clear();
+            SetTrailEmitting(false);
+            attacker = null;
+            target = null;
+            EndFreeze();
+
+            foreach (var effect in clashPool)
+            {
+                effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+
+            cameraFitter.SetZoom(1f);
+            cameraRig.localRotation = Quaternion.identity;
+        }
+
+        private float GetSpeedScale(float stepsPerSecond)
+        {
+            return Mathf.Clamp(referenceStepsPerSecond / stepsPerSecond, MIN_SPEED_SCALE, 1f);
+        }
+
+        private void StartClashMove(UnitView view)
+        {
+            var position = view.transform.position;
+            var contact = clashPoint - (clashPoint - position).normalized * contactStandOff;
+            var tilt = view.Team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
+            var arc = Random.Range(arcHeight.x, arcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
+            view.Animation.PlayClash(contact, windupDistance, tilt, arc, windupEnd / returnEnd, lungeEnd / returnEnd, shakeEnd / returnEnd, returnEnd);
+        }
+
+        private void TickClash(float deltaTime)
+        {
+            if (!sequenceTimer.Active)
+            {
+                return;
+            }
+
+            sequenceTimer.Advance(deltaTime);
+            var seconds = sequenceTimer.Elapsed;
+
+            if (!trailsStarted && seconds >= windupEnd)
+            {
+                trailsStarted = true;
+                SetTrailEmitting(true);
+            }
+
+            if (!impactPlayed && seconds >= lungeEnd)
+            {
+                impactPlayed = true;
+                SetTrailEmitting(false);
+                PlayClashEffect();
+                StartFreeze(profile.FreezeSeconds * speedScale);
+            }
+
+            ApplyCamera(seconds);
+        }
+
+        private void TickDelayedHits(float deltaTime)
+        {
+            for (var i = 0; i < delayedHits.Count; i++)
+            {
+                var hit = delayedHits[i];
+                hit.SecondsLeft -= deltaTime;
+
+                if (hit.SecondsLeft > 0f)
+                {
+                    delayedHits[i] = hit;
+                    continue;
+                }
+
+                delayedHits.RemoveAt(i);
+                i--;
+                hit.Show();
+            }
+        }
+
+        private void PlayClashEffect()
+        {
+            var effect = clashPool[nextClashEffect];
+            nextClashEffect = (nextClashEffect + 1) % clashPool.Count;
+            effect.transform.position = clashPoint;
+            AimSparkJets(effect.transform);
+            effect.Play(true);
+        }
+
+        private void AimSparkJets(Transform effect)
+        {
+            for (var i = 0; i < effect.childCount; i++)
+            {
+                var child = effect.GetChild(i);
+
+                if (child.name.StartsWith(SPARK_JET_PREFIX, StringComparison.Ordinal))
+                {
+                    child.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+                }
+            }
+        }
+
+        /// <summary>Real time, so it ends even though the board's clock stops with Time.timeScale.</summary>
+        private void StartFreeze(float seconds)
+        {
+            if (seconds <= 0f)
+            {
+                return;
+            }
+
+            if (!frozen)
+            {
+                timeScaleBeforeFreeze = Time.timeScale;
+            }
+
+            frozen = true;
+            freezeLeft = seconds;
+            Time.timeScale = 0f;
+        }
+
+        private void EndFreeze()
+        {
+            if (!frozen)
+            {
+                return;
+            }
+
+            frozen = false;
+            freezeLeft = 0f;
+            Time.timeScale = timeScaleBeforeFreeze;
+        }
+
+        private void ApplyCamera(float seconds)
+        {
+            var shake = 0f;
+            float zoom;
+
+            if (seconds < windupEnd)
+            {
+                zoom = Mathf.Lerp(1f, profile.ZoomOut, Easing.InCubic(seconds / windupEnd));
+            }
+            else if (seconds < lungeEnd)
+            {
+                zoom = profile.ZoomOut;
+            }
+            else if (seconds < shakeEnd)
+            {
+                var impact = (seconds - lungeEnd) / (shakeEnd - lungeEnd);
+                zoom = Mathf.Lerp(profile.ZoomOut, profile.ZoomIn, Easing.OutCubic(impact));
+                shake = Mathf.Sin(2f * Mathf.PI * profile.ShakeCycles * impact) * profile.ShakeDegrees * (1f - impact);
+            }
+            else
+            {
+                zoom = Mathf.Lerp(profile.ZoomIn, 1f, Easing.InOutCubic(Mathf.Clamp01((seconds - shakeEnd) / (zoomEnd - shakeEnd))));
+            }
+
+            cameraFitter.SetZoom(zoom);
+            cameraRig.localRotation = Quaternion.Euler(0f, 0f, shake);
+        }
+
+        private void SetTrailEmitting(bool emitting)
+        {
+            SetTrailEmitting(attacker, emitting);
+            SetTrailEmitting(target, emitting);
+        }
+
+        private static void SetTrailEmitting(UnitView view, bool emitting)
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            if (emitting)
+            {
+                view.ClashTrail.Play(true);
+            }
+            else
+            {
+                view.ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+
+        private void SetTrailPaused(UnitView view, bool paused)
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            SetSystemPaused(view.ClashTrail, paused);
+
+            // Resuming restarts emission, which a trail past the impact must not do.
+            if (!paused && impactPlayed)
+            {
+                SetTrailEmitting(view, false);
+            }
+        }
+
+        private static void SetSystemPaused(ParticleSystem system, bool paused)
+        {
+            if (paused && system.isPlaying)
+            {
+                system.Pause(false);
+            }
+            else if (!paused && system.isPaused)
+            {
+                system.Play(false);
+            }
+        }
+
+        private void SetSimulationSpeed(float speed)
+        {
+            foreach (var system in clashSystems)
+            {
+                var main = system.main;
+                main.simulationSpeed = speed;
+            }
+
+            SetTrailSpeed(attacker, speed);
+            SetTrailSpeed(target, speed);
+        }
+
+        private static void SetTrailSpeed(UnitView view, float speed)
+        {
+            var main = view.ClashTrail.main;
+            main.simulationSpeed = speed;
+        }
+    }
+}
