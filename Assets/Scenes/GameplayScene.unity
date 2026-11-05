@@ -477,6 +477,7 @@ MonoBehaviour:
   - {fileID: 997329006}
   - {fileID: 684754623}
   - {fileID: 1802933409}
+  stepLength: 0.5
   unitViewPrefab: {fileID: 389911757560910396, guid: 9987dcee6318ca6478e284c6f3a20ee9, type: 3}
   viewsParent: {fileID: 862448792}
   artCatalog: {fileID: 11400000, guid: 8292a1abd65e5d7498e324b819d36eab, type: 2}
@@ -722,7 +723,7 @@ Transform:
   m_GameObject: {fileID: 242169820}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3.42, z: 0}
+  m_LocalPosition: {x: 0, y: 1.85, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -814,10 +815,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
   m_Padding:
-    m_Left: 22
-    m_Right: 22
-    m_Top: 12
-    m_Bottom: 12
+    m_Left: 30
+    m_Right: 30
+    m_Top: 16
+    m_Bottom: 16
   m_ChildAlignment: 4
   m_Spacing: 0
   m_ChildForceExpandWidth: 0
@@ -902,7 +903,7 @@ Transform:
   m_GameObject: {fileID: 327964520}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3.2199998, z: 0}
+  m_LocalPosition: {x: 0, y: 1.85, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2257,7 +2258,7 @@ Transform:
   m_GameObject: {fileID: 788278112}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3.54, z: 0}
+  m_LocalPosition: {x: 0, y: 1.85, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2288,7 +2289,7 @@ Transform:
   m_GameObject: {fileID: 799142489}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3.4700003, z: 0}
+  m_LocalPosition: {x: 0, y: 1.85, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2843,10 +2844,10 @@ MonoBehaviour:
     <ShakeDegrees>k__BackingField: 0.75
     <ShakeCycles>k__BackingField: 3
     <FreezeSeconds>k__BackingField: 0
-    <PauseAfterSeconds>k__BackingField: {x: 0.05, y: 0.35}
-  repeatSpeedUp: 0.85
+    <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.175}
+  repeatSpeedUp: 0.931
   minRepeatScale: 0.4
-  deathSeconds: 0.45
+  deathSeconds: 0.21
   deathArcHeight: {x: 1.5, y: 3}
   deathTurns: {x: 1, y: 2}
   deathRestTilt: -90
@@ -3507,7 +3508,7 @@ Transform:
   m_GameObject: {fileID: 1594492764}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.1, y: 2.1999998, z: 0}
+  m_LocalPosition: {x: 0, y: 1.85, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3666,8 +3667,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26
-  m_fontSizeBase: 26
+  m_fontSize: 40
+  m_fontSizeBase: 40
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -4623,7 +4624,8 @@ MonoBehaviour:
   - {fileID: 1594492765}
   - {fileID: 327964521}
   - {fileID: 799142490}
-  secondsPerWord: 0.5
+  secondsPerWord: 0.25
+  repeatReadShare: 0.33333334
   edgeMargin: 16
 --- !u!1 &2009961037
 GameObject:
@@ -5022,7 +5024,7 @@ Transform:
   m_GameObject: {fileID: 2141787758}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -1.5, y: 3.6, z: 0}
+  m_LocalPosition: {x: 0, y: 1.85, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

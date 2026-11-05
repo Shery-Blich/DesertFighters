@@ -91,7 +91,7 @@ namespace DesertFighters.Presentation
         [Tooltip("For a clash after which at least one unit dies.")]
         [SerializeField] private ClashProfile killingBlow = new ClashProfile(1.08f, 0.94f, 1.5f, 0.08f, Vector2.zero);
         [Tooltip("For every other clash.")]
-        [SerializeField] private ClashProfile regular = new ClashProfile(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.05f, 0.35f));
+        [SerializeField] private ClashProfile regular = new ClashProfile(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.025f, 0.175f));
 
         [Header("Dynamic timing")]
         [Tooltip("Each clash in a row with nothing else happening plays this share of the last one's length: 0.85 is 15% quicker every time. An ability or a death sets it back to normal.")]

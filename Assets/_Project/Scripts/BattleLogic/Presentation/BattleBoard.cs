@@ -21,6 +21,10 @@ namespace DesertFighters.Presentation
         [Tooltip("Where each enemy slot is, front slot first. The team can have no more characters than it has anchors.")]
         [SerializeField] private Transform[] enemyAnchors;
 
+        [Header("Pace")]
+        [Tooltip("The wait between steps, and the length of their simple animations, as a share of one step at the HUD speed. 0.5 halves the pause between actions; clashes, deaths and ability windows still hold the next step until they end.")]
+        [SerializeField, Range(0.1f, 1f)] private float stepLength = 0.5f;
+
         [Header("Unit views")]
         [Tooltip("The unit prefab. The board creates all its views from it once, on the first setup.")]
         [SerializeField] private UnitView unitViewPrefab;
@@ -294,7 +298,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            stepProgress = Mathf.Min(stepProgress + deltaTime * stepsPerSecond, 1f);
+            stepProgress = Mathf.Min(stepProgress + deltaTime * stepsPerSecond / stepLength, 1f);
 
             if (stepProgress >= 1f && !feedback.IsBusy)
             {
@@ -306,7 +310,7 @@ namespace DesertFighters.Presentation
 
         private void PlayStep(int step)
         {
-            var stepSeconds = 1f / stepsPerSecond;
+            var stepSeconds = stepLength / stepsPerSecond;
 
             while (nextCommand < script.Commands.Count && script.Commands[nextCommand].Step == step)
             {
@@ -387,9 +391,11 @@ namespace DesertFighters.Presentation
 
             feedback.ResetRepeats();
 
+            var repeat = lastAbilities.ContainsKey(command.SourceId);
+
             if (TryDescribeAbility(command, out var text) && TryGetSlot(command.SourceId, out var team, out var slot))
             {
-                var seconds = feedback.HoldFor(callouts.GetReadSeconds(text), stepsPerSecond);
+                var seconds = feedback.HoldFor(callouts.GetReadSeconds(text, repeat), stepsPerSecond);
                 callouts.Show(team, slot, text, seconds);
             }
         }

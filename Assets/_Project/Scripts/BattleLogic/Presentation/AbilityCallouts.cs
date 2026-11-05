@@ -22,8 +22,10 @@ namespace DesertFighters.Presentation
         [SerializeField] private Transform[] enemyPoints;
 
         [Header("Config")]
-        [Tooltip("How long the fight waits per word while a callout shows, at x1 speed. 0.5 is one second for every two words.")]
-        [SerializeField, Min(0f)] private float secondsPerWord = 0.5f;
+        [Tooltip("How long the fight waits per word while a callout shows, at x1 speed. 0.25 is half a second for every two words.")]
+        [SerializeField, Min(0f)] private float secondsPerWord = 0.25f;
+        [Tooltip("Share of the reading time for an ability its unit has already shown this battle.")]
+        [SerializeField, Range(0f, 1f)] private float repeatReadShare = 1f / 3f;
         [Tooltip("Space kept between a callout and the edge of the board view, in canvas units.")]
         [SerializeField, Min(0f)] private float edgeMargin = 16f;
 
@@ -45,10 +47,10 @@ namespace DesertFighters.Presentation
             Place(enemyCallouts, enemyPoints);
         }
 
-        /// <summary>The reading time at x1 speed.</summary>
-        public float GetReadSeconds(string text)
+        /// <summary>The reading time at x1 speed. repeat: the unit has shown an ability before in this battle, so it is shorter.</summary>
+        public float GetReadSeconds(string text, bool repeat)
         {
-            return AbilityText.CountWords(text) * secondsPerWord;
+            return AbilityText.CountWords(text) * secondsPerWord * (repeat ? repeatReadShare : 1f);
         }
 
         public void Show(TeamTypeEnum team, int slot, string text, float seconds)
