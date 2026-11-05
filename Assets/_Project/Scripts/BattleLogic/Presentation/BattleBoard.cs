@@ -73,6 +73,9 @@ namespace DesertFighters.Presentation
         /// <summary>Per unit, its last ability: a unit with several abilities on one trigger fires them in back-to-back steps.</summary>
         private readonly Dictionary<int, (TriggerType Trigger, int Step, int Index)> lastAbilities = new Dictionary<int, (TriggerType Trigger, int Step, int Index)>();
 
+        /// <summary>This step's ability hits on other units, keyed by (source id, target id): the order of the source's lunge at that target. Looked up only.</summary>
+        private readonly Dictionary<(int Source, int Target), int> abilityLunges = new Dictionary<(int Source, int Target), int>();
+
         private UnitViewsController views;
         private CharacterRepository repository;
         private BattleScript script;
@@ -311,6 +314,7 @@ namespace DesertFighters.Presentation
         private void PlayStep(int step)
         {
             var stepSeconds = stepLength / stepsPerSecond;
+            abilityLunges.Clear();
 
             while (nextCommand < script.Commands.Count && script.Commands[nextCommand].Step == step)
             {
@@ -397,6 +401,29 @@ namespace DesertFighters.Presentation
             {
                 var seconds = feedback.HoldFor(callouts.GetReadSeconds(text, repeat), stepsPerSecond);
                 callouts.Show(team, slot, text, seconds);
+            }
+
+            QueueAbilityLunges(command);
+        }
+
+        /// <summary>Reads ahead to this ability's stat changes (they follow it in the step, up to the next ability): every other unit it reaches gets a lunge, in the order they are hit.</summary>
+        private void QueueAbilityLunges(AbilityTriggeredCommand command)
+        {
+            var order = 0;
+
+            for (var i = nextCommand + 1; i < script.Commands.Count && script.Commands[i].Step == command.Step; i++)
+            {
+                if (script.Commands[i] is AbilityTriggeredCommand)
+                {
+                    return;
+                }
+
+                if (script.Commands[i] is StatChangedCommand changed && changed.SourceId == command.SourceId && changed.TargetId != command.SourceId
+                    && !abilityLunges.ContainsKey((changed.SourceId, changed.TargetId)))
+                {
+                    abilityLunges[(changed.SourceId, changed.TargetId)] = order;
+                    order++;
+                }
             }
         }
 
@@ -488,6 +515,12 @@ namespace DesertFighters.Presentation
             if (command.Step == clashStep)
             {
                 feedback.PlayAfterClash(view, () => ShowStats(view, command, duration));
+            }
+            else if (abilityLunges.TryGetValue((command.SourceId, command.TargetId), out var order) && TryFindView(command.SourceId, out var source))
+            {
+                abilityLunges.Remove((command.SourceId, command.TargetId));
+                var isDamage = command.HpAmount < 0 || command.AtkAmount < 0;
+                feedback.PlayAbilityLunge(source, view, order, isDamage, stepsPerSecond, () => ShowStats(view, command, duration));
             }
             else
             {

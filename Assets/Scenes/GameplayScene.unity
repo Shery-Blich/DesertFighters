@@ -2830,21 +2830,21 @@ MonoBehaviour:
   windupDistance: 1.2
   windupTilt: 12
   contactStandOff: 0.45
-  arcHeight: {x: 0.3, y: 1}
+  arcHeight: {x: 0.3, y: 3}
   killingBlow:
-    <ZoomOut>k__BackingField: 1.08
-    <ZoomIn>k__BackingField: 0.94
-    <ShakeDegrees>k__BackingField: 1.5
+    <ZoomOut>k__BackingField: 1.04
+    <ZoomIn>k__BackingField: 0.98
+    <ShakeDegrees>k__BackingField: 0.75
     <ShakeCycles>k__BackingField: 3
     <FreezeSeconds>k__BackingField: 0.08
     <PauseAfterSeconds>k__BackingField: {x: 0, y: 0}
   regular:
-    <ZoomOut>k__BackingField: 1.04
-    <ZoomIn>k__BackingField: 0.97
-    <ShakeDegrees>k__BackingField: 0.75
+    <ZoomOut>k__BackingField: 1.02
+    <ZoomIn>k__BackingField: 0.99
+    <ShakeDegrees>k__BackingField: 0.375
     <ShakeCycles>k__BackingField: 3
     <FreezeSeconds>k__BackingField: 0
-    <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.175}
+    <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.1}
   repeatSpeedUp: 0.931
   minRepeatScale: 0.4
   deathSeconds: 0.21
@@ -2853,6 +2853,14 @@ MonoBehaviour:
   deathRestTilt: -90
   deathFlip: 1
   deathRestOffset: {x: 0, y: 0.4, z: 0}
+  abilityWindupSeconds: 0.12
+  abilityLungeSeconds: 0.1
+  abilityHoldSeconds: 0.05
+  abilityReturnSeconds: 0.15
+  abilityWindupDistance: 0.5
+  abilityWindupTilt: 8
+  abilityStandOff: 1.2
+  abilityArcHeight: {x: 0.2, y: 0.6}
 --- !u!4 &1014553248
 Transform:
   m_ObjectHideFlags: 0

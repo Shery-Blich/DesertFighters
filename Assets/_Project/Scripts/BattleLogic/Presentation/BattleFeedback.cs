@@ -113,15 +113,30 @@ namespace DesertFighters.Presentation
         [Tooltip("Added to the slot position where it lies, so a unit on its side sits on the ground.")]
         [SerializeField] private Vector3 deathRestOffset = new Vector3(0f, 0.4f, 0f);
 
-        private struct DelayedHit
+        [Header("Ability lunge (seconds at x1 speed)")]
+        [Tooltip("A unit whose ability reaches other units lunges at each in turn; each one's hit shows when the lunge lands.")]
+        [SerializeField, Min(0.01f)] private float abilityWindupSeconds = 0.12f;
+        [SerializeField, Min(0.01f)] private float abilityLungeSeconds = 0.1f;
+        [Tooltip("Held at the target while the hit shows.")]
+        [SerializeField, Min(0f)] private float abilityHoldSeconds = 0.05f;
+        [SerializeField, Min(0.01f)] private float abilityReturnSeconds = 0.15f;
+        [SerializeField] private float abilityWindupDistance = 0.5f;
+        [Tooltip("Degrees. Player units tilt to +z, enemies to -z.")]
+        [SerializeField] private float abilityWindupTilt = 8f;
+        [Tooltip("How far from the target's centre the lunge stops.")]
+        [SerializeField, Min(0f)] private float abilityStandOff = 1.2f;
+        [Tooltip("How far the lunge bows sideways, picked at random between x and y, to either side.")]
+        [SerializeField] private Vector2 abilityArcHeight = new Vector2(0.2f, 0.6f);
+
+        private struct DelayedAction
         {
             public float SecondsLeft;
-            public Action Show;
+            public Action Run;
         }
 
         private readonly List<ParticleSystem> clashPool = new List<ParticleSystem>();
         private readonly List<ParticleSystem> clashSystems = new List<ParticleSystem>();
-        private readonly List<DelayedHit> delayedHits = new List<DelayedHit>();
+        private readonly List<DelayedAction> delayedActions = new List<DelayedAction>();
 
         private AnimationTimer sequenceTimer;
         private AnimationTimer holdTimer;
@@ -235,7 +250,22 @@ namespace DesertFighters.Presentation
         public void PlayAfterClash(UnitView view, Action show)
         {
             var seconds = view.Team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * speedScale;
-            delayedHits.Add(new DelayedHit { SecondsLeft = seconds, Show = show });
+            After(seconds, show);
+        }
+
+        /// <summary>The source's lunge number order (0 first) at the target: lunges play one after another, and hit runs as this one lands. A damaging lunge strikes sparks there. The next step waits until the source is back.</summary>
+        public void PlayAbilityLunge(UnitView source, UnitView target, int order, bool damage, float stepsPerSecond, Action hit)
+        {
+            var scale = GetSpeedScale(stepsPerSecond);
+            var windup = abilityWindupSeconds * scale;
+            var lunge = abilityLungeSeconds * scale;
+            var hold = abilityHoldSeconds * scale;
+            var length = windup + lunge + hold + abilityReturnSeconds * scale;
+            var start = order * length;
+
+            After(start, () => StartAbilityLunge(source, target, windup, lunge, hold, length, damage));
+            After(start + windup + lunge, hit);
+            Hold(start + length);
         }
 
         /// <summary>The unit tumbles up and over to restPosition at the back and stays there on its side.</summary>
@@ -259,7 +289,7 @@ namespace DesertFighters.Presentation
         {
             holdTimer.Advance(deltaTime);
             TickClash(deltaTime);
-            TickDelayedHits(deltaTime);
+            TickDelayedActions(deltaTime);
         }
 
         public void SetPaused(bool paused)
@@ -279,7 +309,7 @@ namespace DesertFighters.Presentation
             sequenceTimer = default;
             holdTimer = default;
             repeatScale = 1f;
-            delayedHits.Clear();
+            delayedActions.Clear();
             SetTrailEmitting(false);
             attacker = null;
             target = null;
@@ -300,6 +330,28 @@ namespace DesertFighters.Presentation
             var seconds = secondsAtX1 * GetSpeedScale(stepsPerSecond);
             Hold(seconds);
             return seconds;
+        }
+
+        private void After(float seconds, Action action)
+        {
+            delayedActions.Add(new DelayedAction { SecondsLeft = seconds, Run = action });
+        }
+
+        /// <summary>Aims from where both units are when this lunge starts; the sparks go off as it lands.</summary>
+        private void StartAbilityLunge(UnitView source, UnitView target, float windup, float lunge, float hold, float length, bool damage)
+        {
+            var from = source.transform.position;
+            var to = target.transform.position;
+            var toTarget = to - from;
+            var contact = toTarget.magnitude > abilityStandOff ? to - toTarget.normalized * abilityStandOff : from;
+            var tilt = source.Team == TeamTypeEnum.Player ? abilityWindupTilt : -abilityWindupTilt;
+            var arc = Random.Range(abilityArcHeight.x, abilityArcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
+            source.Animation.PlayClash(contact, abilityWindupDistance, tilt, arc, windup / length, (windup + lunge) / length, (windup + lunge + hold) / length, length);
+
+            if (damage)
+            {
+                After(windup + lunge, () => PlayClashEffect((contact + to) * 0.5f));
+            }
         }
 
         /// <summary>Keeps the board's next step waiting at least this long from now.</summary>
@@ -345,37 +397,37 @@ namespace DesertFighters.Presentation
             {
                 impactPlayed = true;
                 SetTrailEmitting(false);
-                PlayClashEffect();
+                PlayClashEffect(clashPoint);
                 StartFreeze(profile.FreezeSeconds * speedScale);
             }
 
             ApplyCamera(seconds);
         }
 
-        private void TickDelayedHits(float deltaTime)
+        private void TickDelayedActions(float deltaTime)
         {
-            for (var i = 0; i < delayedHits.Count; i++)
+            for (var i = 0; i < delayedActions.Count; i++)
             {
-                var hit = delayedHits[i];
+                var hit = delayedActions[i];
                 hit.SecondsLeft -= deltaTime;
 
                 if (hit.SecondsLeft > 0f)
                 {
-                    delayedHits[i] = hit;
+                    delayedActions[i] = hit;
                     continue;
                 }
 
-                delayedHits.RemoveAt(i);
+                delayedActions.RemoveAt(i);
                 i--;
-                hit.Show();
+                hit.Run();
             }
         }
 
-        private void PlayClashEffect()
+        private void PlayClashEffect(Vector3 point)
         {
             var effect = clashPool[nextClashEffect];
             nextClashEffect = (nextClashEffect + 1) % clashPool.Count;
-            effect.transform.position = clashPoint;
+            effect.transform.position = point;
             AimSparkJets(effect.transform);
             effect.Play(true);
         }
