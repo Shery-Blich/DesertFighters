@@ -34,7 +34,10 @@ namespace DesertFighters.Presentation
         [Header("Colors")]
         [SerializeField, FormerlySerializedAs("teamAColor")] private Color playerColor = new Color(0.35f, 0.6f, 0.95f);
         [SerializeField, FormerlySerializedAs("teamBColor")] private Color enemyColor = new Color(0.95f, 0.45f, 0.4f);
+        [Tooltip("Hit text over a player unit, and the hit flash on every unit.")]
         [SerializeField] private Color damageColor = new Color(1f, 0.25f, 0.25f);
+        [Tooltip("Hit text over an enemy unit.")]
+        [SerializeField] private Color enemyHitColor = Color.white;
         [SerializeField] private Color buffColor = new Color(0.4f, 1f, 0.5f);
         [SerializeField] private Color abilityColor = new Color(1f, 0.9f, 0.4f);
 
@@ -399,13 +402,13 @@ namespace DesertFighters.Presentation
         private void ShowStats(UnitView view, StatChangedCommand command, float duration)
         {
             var isDamage = command.HpAmount < 0 || command.AtkAmount < 0;
-            var color = isDamage ? damageColor : buffColor;
+            var textColor = !isDamage ? buffColor : view.Team == TeamTypeEnum.Enemy ? enemyHitColor : damageColor;
             view.SetStats(command.ResultHp, command.ResultAtk);
-            view.ShowPopup(FormatAmount(command.HpAmount, command.AtkAmount), color, feedback.GetPopupSeconds(stepsPerSecond));
+            view.ShowPopup(FormatAmount(command.HpAmount, command.AtkAmount), textColor, feedback.GetPopupSeconds(stepsPerSecond));
 
             if (isDamage)
             {
-                view.Animation.PlayHitFlash(color, duration);
+                view.Animation.PlayHitFlash(damageColor, duration);
             }
             else
             {
@@ -485,14 +488,18 @@ namespace DesertFighters.Presentation
             return characterClass?.ToString() ?? string.Empty;
         }
 
+        /// <summary>No signs: the colour tells a hit from a buff.</summary>
         private static string FormatAmount(int hp, int atk)
         {
+            hp = Mathf.Abs(hp);
+            atk = Mathf.Abs(atk);
+
             if (hp != 0 && atk != 0)
             {
-                return $"{hp:+0;-0} / {atk:+0;-0} atk";
+                return $"{hp} / {atk} atk";
             }
 
-            return hp != 0 ? $"{hp:+0;-0}" : $"{atk:+0;-0} atk";
+            return hp != 0 ? $"{hp}" : $"{atk} atk";
         }
     }
 }

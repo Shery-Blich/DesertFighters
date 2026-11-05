@@ -166,7 +166,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 18
+  m_fontSize: 9
   m_fontSizeBase: 6
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -265,6 +265,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.UnitAnimation
   sortingGroup: {fileID: 7244758230904159654}
   body: {fileID: 8324044357450012727}
+  swayPivotHeight: 1.5
+  swayDegreesPerSpeed: 4
+  swayMaxDegrees: 25
+  swayStiffness: 120
+  swayDamping: 9
 --- !u!1 &1439502270664861826
 GameObject:
   m_ObjectHideFlags: 0
@@ -5898,7 +5903,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 18
+  m_fontSize: 9
   m_fontSizeBase: 6
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -6079,7 +6084,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 18
+  m_fontSize: 9
   m_fontSizeBase: 6
   m_fontWeight: 400
   m_enableAutoSizing: 1
