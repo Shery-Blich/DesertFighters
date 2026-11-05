@@ -294,6 +294,14 @@ namespace DesertFighters.Presentation
             cameraRig.localRotation = Quaternion.identity;
         }
 
+        /// <summary>Keeps the board's next step waiting for secondsAtX1, shortened above x1 like everything else. Returns the real wait.</summary>
+        public float HoldFor(float secondsAtX1, float stepsPerSecond)
+        {
+            var seconds = secondsAtX1 * GetSpeedScale(stepsPerSecond);
+            Hold(seconds);
+            return seconds;
+        }
+
         /// <summary>Keeps the board's next step waiting at least this long from now.</summary>
         private void Hold(float seconds)
         {

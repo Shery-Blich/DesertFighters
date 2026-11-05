@@ -2,10 +2,11 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Each takes and returns 0 to 1, except InOutElastic, which overshoots on the way.</summary>
+    /// <summary>Each takes and returns 0 to 1, except InOutElastic and OutBack, which overshoot on the way.</summary>
     internal static class Easing
     {
         private const float ELASTIC_PERIOD = 2f * Mathf.PI / 4.5f;
+        private const float BACK_OVERSHOOT = 1.70158f;
 
         public static float InCubic(float t)
         {
@@ -20,6 +21,13 @@ namespace DesertFighters.Presentation
         public static float InOutCubic(float t)
         {
             return t < 0.5f ? 4f * InCubic(t) : 1f - InCubic(2f - 2f * t) * 0.5f;
+        }
+
+        /// <summary>Overshoots a little past 1 before settling.</summary>
+        public static float OutBack(float t)
+        {
+            var u = t - 1f;
+            return 1f + (BACK_OVERSHOOT + 1f) * u * u * u + BACK_OVERSHOOT * u * u;
         }
 
         public static float OutExpo(float t)
