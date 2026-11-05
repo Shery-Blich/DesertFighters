@@ -44,28 +44,6 @@ namespace DesertFighters.Presentation
 
         public int Atk { get; private set; }
 
-        /// <summary>Also waits for popups to finish.</summary>
-        public bool IsFinished
-        {
-            get
-            {
-                if (!Animation.DeathFinished)
-                {
-                    return false;
-                }
-
-                for (var i = 0; i < popups.Length; i++)
-                {
-                    if (popups[i].IsActive)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-        }
-
         /// <summary>Clears everything left from its previous use. Without a sprite the body is the placeholder square in the team color; with one it is untinted and faces right (left for enemies).</summary>
         public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk)
         {
@@ -132,11 +110,22 @@ namespace DesertFighters.Presentation
         /// <summary>Covers body and labels, not popups. Pass 1 for a normal unit.</summary>
         public void SetPreview(float alpha)
         {
+            SetLabelsAlpha(alpha);
+            Animation.SetPreview(alpha);
+        }
+
+        /// <summary>A fallen unit stays on the board without its stats and name.</summary>
+        public void HideLabels()
+        {
+            SetLabelsAlpha(0f);
+        }
+
+        private void SetLabelsAlpha(float alpha)
+        {
             hpLabel.alpha = alpha;
             atkLabel.alpha = alpha;
             nameLabel.alpha = alpha;
             classLabel.alpha = alpha;
-            Animation.SetPreview(alpha);
         }
 
         /// <summary>The pre-placed labels take turns, so a burst of hits overwrites the oldest.</summary>

@@ -93,6 +93,20 @@ namespace DesertFighters.Presentation
         [Tooltip("For every other clash.")]
         [SerializeField] private ClashProfile regular = new ClashProfile(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.05f, 0.35f));
 
+        [Header("Death (seconds at x1 speed)")]
+        [Tooltip("The flight from the slot to its place at the back. The next step waits for it.")]
+        [SerializeField, Min(0.01f)] private float deathSeconds = 0.45f;
+        [Tooltip("How high the flight arcs, picked at random between x and y.")]
+        [SerializeField] private Vector2 deathArcHeight = new Vector2(1.5f, 3f);
+        [Tooltip("Extra full spins on the way, picked at random between x and y.")]
+        [SerializeField] private Vector2Int deathTurns = new Vector2Int(1, 2);
+        [Tooltip("Degrees it rests at, on its side. Player units use it as is; enemies are mirrored.")]
+        [SerializeField] private float deathRestTilt = -90f;
+        [Tooltip("Mirror the unit during the flight, so it lands flipped.")]
+        [SerializeField] private bool deathFlip = true;
+        [Tooltip("Added to the slot position where it lies, so a unit on its side sits on the ground.")]
+        [SerializeField] private Vector3 deathRestOffset = new Vector3(0f, 0.4f, 0f);
+
         private struct DelayedHit
         {
             public float SecondsLeft;
@@ -104,6 +118,7 @@ namespace DesertFighters.Presentation
         private readonly List<DelayedHit> delayedHits = new List<DelayedHit>();
 
         private AnimationTimer sequenceTimer;
+        private AnimationTimer holdTimer;
         private ClashProfile profile;
         private UnitView attacker;
         private UnitView target;
@@ -121,8 +136,8 @@ namespace DesertFighters.Presentation
         private bool impactPlayed;
         private int nextClashEffect;
 
-        /// <summary>True from the wind-up until the last popup, the zoom back and the pause after end. The board holds its next step until then.</summary>
-        public bool IsBusy => sequenceTimer.Active;
+        /// <summary>True from the wind-up until the last popup, the zoom back and the pause after end, and during a death flight. The board holds its next step until then.</summary>
+        public bool IsBusy => sequenceTimer.Active || holdTimer.Active;
 
         private void Awake()
         {
@@ -203,8 +218,26 @@ namespace DesertFighters.Presentation
             delayedHits.Add(new DelayedHit { SecondsLeft = seconds, Show = show });
         }
 
+        /// <summary>The unit tumbles up and over to restPosition at the back and stays there on its side.</summary>
+        public void PlayDeath(UnitView view, Vector3 restPosition, float stepsPerSecond)
+        {
+            var seconds = deathSeconds * GetSpeedScale(stepsPerSecond);
+            var tilt = view.Team == TeamTypeEnum.Player ? deathRestTilt : -deathRestTilt;
+            var turns = Random.Range(deathTurns.x, deathTurns.y + 1);
+            view.HideLabels();
+            view.Animation.PlayDeath(restPosition + deathRestOffset, Random.Range(deathArcHeight.x, deathArcHeight.y), turns, tilt, deathFlip, seconds);
+            Hold(seconds);
+        }
+
+        /// <summary>Where a fallen unit is sent when a later death pushes it forward.</summary>
+        public Vector3 GetDeadPosition(Vector3 slotPosition)
+        {
+            return slotPosition + deathRestOffset;
+        }
+
         public void Tick(float deltaTime)
         {
+            holdTimer.Advance(deltaTime);
             TickClash(deltaTime);
             TickDelayedHits(deltaTime);
         }
@@ -224,6 +257,7 @@ namespace DesertFighters.Presentation
         public void Stop()
         {
             sequenceTimer = default;
+            holdTimer = default;
             delayedHits.Clear();
             SetTrailEmitting(false);
             attacker = null;
@@ -237,6 +271,15 @@ namespace DesertFighters.Presentation
 
             cameraFitter.SetZoom(1f);
             cameraRig.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>Keeps the board's next step waiting at least this long from now.</summary>
+        private void Hold(float seconds)
+        {
+            if (!holdTimer.Active || seconds > holdTimer.Duration - holdTimer.Elapsed)
+            {
+                holdTimer.Start(seconds);
+            }
         }
 
         private float GetSpeedScale(float stepsPerSecond)

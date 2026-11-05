@@ -45,6 +45,12 @@ namespace DesertFighters.Presentation
         private AnimationTimer hitFlashTimer;
         private AnimationTimer pulseTimer;
         private AnimationTimer deathTimer;
+        private Vector3 deathFrom;
+        private Vector3 deathTo;
+        private float deathArc;
+        private float deathTurn;
+        private float deathRestTilt;
+        private bool deathFlip;
         private float previewAlpha = 1f;
         private float liftScale = 1f;
         private bool dead;
@@ -57,8 +63,6 @@ namespace DesertFighters.Presentation
         private float swayVelocity;
 
         private Transform Unit => transform.parent;
-
-        public bool DeathFinished => dead && !deathTimer.Active;
 
         /// <summary>bodyColor is the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
         public void ResetAnimations(Color bodyColor)
@@ -103,13 +107,21 @@ namespace DesertFighters.Presentation
         public void SetPosition(Vector3 position)
         {
             moveTimer = default;
+            deathTimer = default;
             moveFrom = position;
             moveTo = position;
             Unit.position = position;
         }
 
+        /// <summary>A unit still in its death flight is sent straight on to the new place.</summary>
         public void MoveTo(Vector3 position, float duration)
         {
+            if (deathTimer.Active)
+            {
+                deathTo = position;
+                return;
+            }
+
             moveFrom = Unit.position;
             moveTo = position;
             moveTimer.Start(duration);
@@ -150,9 +162,17 @@ namespace DesertFighters.Presentation
             pulseTimer.Start(duration);
         }
 
-        public void PlayDeath(float duration)
+        /// <summary>Flies along an upward arc of the given height to restPosition, spinning fast and easing into restTilt (degrees), where it stays on its side. turns are extra full spins on the way; flip mirrors it on the way.</summary>
+        public void PlayDeath(Vector3 restPosition, float arcHeight, int turns, float restTilt, bool flip, float duration)
         {
             dead = true;
+            moveTimer = default;
+            deathFrom = Unit.position;
+            deathTo = restPosition;
+            deathArc = arcHeight;
+            deathRestTilt = restTilt;
+            deathTurn = restTilt + 360f * turns * (restTilt < 0f ? -1f : 1f);
+            deathFlip = flip;
             deathTimer.Start(duration);
         }
 
@@ -168,6 +188,7 @@ namespace DesertFighters.Presentation
             deathTimer.Advance(deltaTime);
 
             ApplyMovement(wasMoving);
+            ApplyDeathFlight();
             UpdateSway(deltaTime);
             Apply();
         }
@@ -178,6 +199,17 @@ namespace DesertFighters.Presentation
             {
                 Unit.position = Vector3.Lerp(moveFrom, moveTo, Mathf.SmoothStep(0f, 1f, moveTimer.Progress));
             }
+        }
+
+        private void ApplyDeathFlight()
+        {
+            if (!deathTimer.Active)
+            {
+                return;
+            }
+
+            var progress = deathTimer.Progress;
+            Unit.position = Vector3.Lerp(deathFrom, deathTo, Easing.OutCubic(progress)) + Vector3.up * (deathArc * 4f * progress * (1f - progress));
         }
 
         /// <summary>A damped spring toward a lean set by the sideways speed: moving right, the bottom trails left.</summary>
@@ -216,11 +248,14 @@ namespace DesertFighters.Presentation
         private void Apply()
         {
             CalculateClash(out var offset, out var tilt);
+            tilt += CalculateDeathTilt();
             var sway = Quaternion.Euler(0f, 0f, swayAngle);
             var pivot = Vector3.up * swayPivotHeight;
             transform.localPosition = offset + pivot - sway * pivot;
             transform.localRotation = Quaternion.Euler(0f, 0f, tilt + swayAngle);
-            transform.localScale = Vector3.one * (CalculatePulseScale() * CalculateDeathScale() * liftScale);
+            var scale = Vector3.one * (CalculatePulseScale() * liftScale);
+            scale.x *= CalculateDeathFlip();
+            transform.localScale = scale;
             body.color = CalculateColor();
             ApplyHitFlash();
         }
@@ -281,20 +316,32 @@ namespace DesertFighters.Presentation
             return pulseTimer.Active ? 1f + PULSE_SCALE * Mathf.Sin(Mathf.PI * pulseTimer.Progress) : 1f;
         }
 
-        private float CalculateDeathScale()
+        /// <summary>Fast at first, settling into the rest tilt.</summary>
+        private float CalculateDeathTilt()
         {
             if (!dead)
+            {
+                return 0f;
+            }
+
+            return deathTimer.Active ? deathTurn * Easing.OutCubic(deathTimer.Progress) : deathRestTilt;
+        }
+
+        /// <summary>1, or a turn over to -1 during the flight when the death flips.</summary>
+        private float CalculateDeathFlip()
+        {
+            if (!dead || !deathFlip)
             {
                 return 1f;
             }
 
-            return deathTimer.Active ? 1f - deathTimer.Progress : 0f;
+            return deathTimer.Active ? Mathf.Cos(Mathf.PI * Easing.OutCubic(deathTimer.Progress)) : -1f;
         }
 
         private Color CalculateColor()
         {
             var color = flashTimer.Active ? Color.Lerp(flashColor, baseColor, flashTimer.Progress) : baseColor;
-            color.a = (dead ? (deathTimer.Active ? 1f - deathTimer.Progress : 0f) : 1f) * previewAlpha;
+            color.a = previewAlpha;
             return color;
         }
     }

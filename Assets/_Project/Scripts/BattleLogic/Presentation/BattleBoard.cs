@@ -50,6 +50,13 @@ namespace DesertFighters.Presentation
         /// <summary>A drag reorders this list, not the views' places in the controller.</summary>
         private readonly List<UnitView> playerSetupOrder = new List<UnitView>();
 
+        /// <summary>Fallen units stay on the board behind the living, oldest first, so the latest lies in the last slot.</summary>
+        private readonly List<UnitView> playerFallen = new List<UnitView>();
+        private readonly List<UnitView> enemyFallen = new List<UnitView>();
+
+        /// <summary>Died this step and not yet sent flying: they fly once their team's new order is known.</summary>
+        private readonly List<UnitView> justDied = new List<UnitView>();
+
         private UnitViewsController views;
         private BattleScript script;
         private int nextCommand;
@@ -235,6 +242,9 @@ namespace DesertFighters.Presentation
         private void HideAll()
         {
             playerSetupOrder.Clear();
+            playerFallen.Clear();
+            enemyFallen.Clear();
+            justDied.Clear();
 
             foreach (var view in allViews)
             {
@@ -254,11 +264,6 @@ namespace DesertFighters.Presentation
                 }
 
                 view.Tick(deltaTime);
-
-                if (view.IsFinished)
-                {
-                    view.gameObject.SetActive(false);
-                }
             }
         }
 
@@ -315,7 +320,7 @@ namespace DesertFighters.Presentation
                     ShowStatChanged(changed, duration);
                     break;
                 case UnitDiedCommand died:
-                    ShowDied(died, duration);
+                    ShowDied(died);
                     break;
                 case TeamRepositionedCommand repositioned:
                     ShowRepositioned(repositioned, duration);
@@ -416,14 +421,16 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void ShowDied(UnitDiedCommand command, float duration)
+        private void ShowDied(UnitDiedCommand command)
         {
             if (TryFindView(command.UnitId, out var view))
             {
-                view.Animation.PlayDeath(duration);
+                GetFallen(view.Team).Add(view);
+                justDied.Add(view);
             }
         }
 
+        /// <summary>The living close up from the front; the fallen fill the last slots, the latest in the very last, and the units that just died fly there.</summary>
         private void ShowRepositioned(TeamRepositionedCommand command, float duration)
         {
             for (var slot = 0; slot < command.OrderedUnitIds.Count; slot++)
@@ -433,6 +440,29 @@ namespace DesertFighters.Presentation
                     view.Animation.MoveTo(GetSlotPosition(command.Team, slot), duration);
                 }
             }
+
+            var fallen = GetFallen(command.Team);
+            var firstFallenSlot = GetAnchorCount(command.Team) - fallen.Count;
+
+            for (var i = 0; i < fallen.Count; i++)
+            {
+                var view = fallen[i];
+                var slotPosition = GetSlotPosition(command.Team, Mathf.Max(0, firstFallenSlot + i));
+
+                if (justDied.Remove(view))
+                {
+                    feedback.PlayDeath(view, slotPosition, stepsPerSecond);
+                }
+                else
+                {
+                    view.Animation.MoveTo(feedback.GetDeadPosition(slotPosition), duration);
+                }
+            }
+        }
+
+        private List<UnitView> GetFallen(TeamTypeEnum team)
+        {
+            return team == TeamTypeEnum.Player ? playerFallen : enemyFallen;
         }
 
         private Vector3 GetSlotPosition(TeamTypeEnum team, int slot)
