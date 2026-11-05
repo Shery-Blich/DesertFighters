@@ -361,6 +361,8 @@ namespace DesertFighters.Presentation
                 view.Animation.PlayPulse(duration);
                 view.Animation.PlayFlash(abilityColor, duration);
             }
+
+            feedback.ResetRepeats();
         }
 
         /// <summary>The two attacks of an exchange share a step and one clash, so the second is skipped.</summary>
@@ -423,6 +425,8 @@ namespace DesertFighters.Presentation
 
         private void ShowDied(UnitDiedCommand command)
         {
+            feedback.ResetRepeats();
+
             if (TryFindView(command.UnitId, out var view))
             {
                 GetFallen(view.Team).Add(view);

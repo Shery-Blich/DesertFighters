@@ -93,6 +93,12 @@ namespace DesertFighters.Presentation
         [Tooltip("For every other clash.")]
         [SerializeField] private ClashProfile regular = new ClashProfile(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.05f, 0.35f));
 
+        [Header("Dynamic timing")]
+        [Tooltip("Each clash in a row with nothing else happening plays this share of the last one's length: 0.85 is 15% quicker every time. An ability or a death sets it back to normal.")]
+        [SerializeField, Range(0.5f, 1f)] private float repeatSpeedUp = 0.85f;
+        [Tooltip("The shortest a repeated clash gets, as a share of its normal length (popups and the pause after included).")]
+        [SerializeField, Range(0.1f, 1f)] private float minRepeatScale = 0.4f;
+
         [Header("Death (seconds at x1 speed)")]
         [Tooltip("The flight from the slot to its place at the back. The next step waits for it.")]
         [SerializeField, Min(0.01f)] private float deathSeconds = 0.45f;
@@ -124,6 +130,7 @@ namespace DesertFighters.Presentation
         private UnitView target;
         private Vector3 clashPoint;
         private float speedScale = 1f;
+        private float repeatScale = 1f;
         private float windupEnd;
         private float lungeEnd;
         private float shakeEnd;
@@ -181,20 +188,33 @@ namespace DesertFighters.Presentation
             EndFreeze();
         }
 
-        /// <summary>Above x1 the time shortens with the speed; below it, it stays the same.</summary>
+        /// <summary>Above x1 the time shortens with the speed; below it, it stays the same. During a clash it matches the clash, which may be sped up by repeats.</summary>
         public float GetPopupSeconds(float stepsPerSecond)
         {
-            return popupSeconds * GetSpeedScale(stepsPerSecond);
+            return popupSeconds * (sequenceTimer.Active ? speedScale : GetSpeedScale(stepsPerSecond));
         }
 
-        /// <summary>Both front units wind up, meet, and return; their hits follow. killing picks the strong profile.</summary>
+        /// <summary>Something changed (an ability, a death): the next clash plays at its full length again.</summary>
+        public void ResetRepeats()
+        {
+            repeatScale = 1f;
+        }
+
+        /// <summary>Both front units wind up, meet, and return; their hits follow. killing picks the strong profile and always plays at full length; each clash in a row after it plays quicker.</summary>
         public void PlayClash(UnitView attackingView, UnitView targetView, float stepsPerSecond, bool killing)
         {
             attacker = attackingView;
             target = targetView;
             profile = killing ? killingBlow : regular;
             clashPoint = (attacker.transform.position + target.transform.position) * 0.5f;
-            speedScale = GetSpeedScale(stepsPerSecond);
+
+            if (killing)
+            {
+                ResetRepeats();
+            }
+
+            speedScale = GetSpeedScale(stepsPerSecond) * repeatScale;
+            repeatScale = Mathf.Max(minRepeatScale, repeatScale * repeatSpeedUp);
             trailsStarted = false;
             impactPlayed = false;
 
@@ -258,6 +278,7 @@ namespace DesertFighters.Presentation
         {
             sequenceTimer = default;
             holdTimer = default;
+            repeatScale = 1f;
             delayedHits.Clear();
             SetTrailEmitting(false);
             attacker = null;
