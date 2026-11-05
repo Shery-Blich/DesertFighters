@@ -1,17 +1,17 @@
 {
-    "displayName": "QueenShery",
-    "class": "Attacker",
-    "hp": 30,
-    "atk": 15,
+    "displayName": "support_1",
+    "class": "Buffer",
+    "hp": 7,
+    "atk": 1,
     "abilities": [
         {
             "trigger": "OnAttack",
             "target": {
-                "type": "Self"
+                "type": "AllyBehind"
             },
             "effect": {
                 "type": "Buff",
-                "hp": 1
+                "atk": 1
             }
         }
     ]

@@ -1,11 +1,11 @@
 {
-    "displayName": "CoolEitan",
+    "displayName": "warrior_3",
     "class": "Attacker",
-    "hp": 20,
-    "atk": 10,
+    "hp": 6,
+    "atk": 2,
     "abilities": [
         {
-            "trigger": "OnHurt",
+            "trigger": "OnDeath",
             "target": {
                 "type": "AllEnemies"
             },
