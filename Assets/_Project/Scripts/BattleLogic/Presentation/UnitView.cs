@@ -12,6 +12,10 @@ namespace DesertFighters.Presentation
         [field: SerializeField, FormerlySerializedAs("unitAnimation")]
         public UnitAnimation Animation { get; private set; }
 
+        [field: Tooltip("Trail left during the clash lunge. It sits under GFX and emits over distance.")]
+        [field: SerializeField]
+        public ParticleSystem ClashTrail { get; private set; }
+
         [Tooltip("Body: sprite, colour, flip and transform are set by code. Artists may change its material and sorting order only.")]
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private TMP_Text hpLabel;
@@ -28,6 +32,8 @@ namespace DesertFighters.Presentation
 
         public int UnitId { get; private set; }
 
+        public TeamTypeEnum Team { get; private set; }
+
         public CharacterArtCatalog.Entry Art { get; private set; }
 
         public string DisplayName => nameLabel.text;
@@ -38,32 +44,12 @@ namespace DesertFighters.Presentation
 
         public int Atk { get; private set; }
 
-        /// <summary>Also waits for popups to finish.</summary>
-        public bool IsFinished
-        {
-            get
-            {
-                if (!Animation.DeathFinished)
-                {
-                    return false;
-                }
-
-                for (var i = 0; i < popups.Length; i++)
-                {
-                    if (popups[i].IsActive)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-        }
-
         /// <summary>Clears everything left from its previous use. Without a sprite the body is the placeholder square in the team color; with one it is untinted and faces right (left for enemies).</summary>
         public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk)
         {
             UnitId = unitId;
+            Team = team;
+            ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             nameLabel.text = displayName;
             classLabel.text = className;
             nameLabel.color = teamColor;
@@ -124,11 +110,22 @@ namespace DesertFighters.Presentation
         /// <summary>Covers body and labels, not popups. Pass 1 for a normal unit.</summary>
         public void SetPreview(float alpha)
         {
+            SetLabelsAlpha(alpha);
+            Animation.SetPreview(alpha);
+        }
+
+        /// <summary>A fallen unit stays on the board without its stats and name.</summary>
+        public void HideLabels()
+        {
+            SetLabelsAlpha(0f);
+        }
+
+        private void SetLabelsAlpha(float alpha)
+        {
             hpLabel.alpha = alpha;
             atkLabel.alpha = alpha;
             nameLabel.alpha = alpha;
             classLabel.alpha = alpha;
-            Animation.SetPreview(alpha);
         }
 
         /// <summary>The pre-placed labels take turns, so a burst of hits overwrites the oldest.</summary>
