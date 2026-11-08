@@ -1,0 +1,18 @@
+{
+    "displayName": "Beaver",
+    "class": "Buffer",
+    "hp": 6,
+    "atk": 1,
+    "abilities": [
+        {
+            "trigger": "OnBattleStart",
+            "target": {
+                "type": "AllAllies"
+            },
+            "effect": {
+                "type": "Buff",
+                "atk": 1
+            }
+        }
+    ]
+}

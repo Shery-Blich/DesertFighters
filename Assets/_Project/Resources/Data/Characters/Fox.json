@@ -1,18 +1,16 @@
 {
     "displayName": "Fox",
-    "class": "Buffer",
-    "hp": 5,
+    "hp": 6,
     "atk": 1,
     "abilities": [
         {
-            "trigger": "OnDeath",
+            "trigger": "OnBattleStart",
             "target": {
-                "type": "AllyBehind"
+                "type": "AllEnemies"
             },
             "effect": {
-                "type": "Buff",
-                "hp": 2,
-                "atk": 2
+                "type": "Damage",
+                "atk": 1
             }
         }
     ]

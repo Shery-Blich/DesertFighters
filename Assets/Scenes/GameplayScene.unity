@@ -4258,15 +4258,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.ExpeditionController
   startingCharacters:
-  - {fileID: 4900000, guid: 801d4ddf63ac5a8489a5076a4313a9aa, type: 3}
+  - {fileID: 4900000, guid: 19c1960615222724cba6be37fbb8192d, type: 3}
+  - {fileID: 4900000, guid: 956c663bec69fef4ab3ab4be71c00e6b, type: 3}
   - {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
+  - {fileID: 4900000, guid: 97b4bfd758c00e648922f82e2b23934a, type: 3}
   - {fileID: 4900000, guid: ee9edda3c367d2c47886f32abcedce66, type: 3}
-  - {fileID: 4900000, guid: 3299dd333b5b075499f51301e6822391, type: 3}
-  - {fileID: 4900000, guid: 801d4ddf63ac5a8489a5076a4313a9aa, type: 3}
-  - {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
-  - {fileID: 4900000, guid: ee9edda3c367d2c47886f32abcedce66, type: 3}
-  - {fileID: 4900000, guid: 3299dd333b5b075499f51301e6822391, type: 3}
-  - {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
+  - {fileID: 4900000, guid: c4fa3bdb116759f4d971a23e7ddbe839, type: 3}
+  - {fileID: 4900000, guid: 6e2a20786a0711040b0adf0c5d73b031, type: 3}
+  - {fileID: 4900000, guid: b09a2c6f3f14d394785678cd4ce7428d, type: 3}
+  - {fileID: 4900000, guid: 4c7ba5e5031a7234cb9041e67ea4f499, type: 3}
   hud: {fileID: 1139270854}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
