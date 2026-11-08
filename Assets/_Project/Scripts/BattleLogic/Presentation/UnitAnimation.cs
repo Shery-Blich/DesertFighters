@@ -1,8 +1,10 @@
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace DesertFighters.Presentation
 {
+    /// <summary>Code animations on the Visual object. Each one is a DOTween on the board's clock (see BoardClock) that writes a value here; Apply combines them every tick. Only the drag sway is not a tween: it is a spring that follows the pointer.</summary>
     public sealed class UnitAnimation : MonoBehaviour
     {
         private const float PULSE_SCALE = 0.25f;
@@ -29,31 +31,21 @@ namespace DesertFighters.Presentation
         [SerializeField, Min(0f)] private float swayDamping = 9f;
 
         private Color baseColor = Color.white;
-        private Color flashColor = Color.white;
-        private Vector3 moveFrom;
-        private Vector3 moveTo;
-        private Vector3 clashWindup;
-        private Vector3 clashContact;
+        private Color tint = Color.white;
+        private Vector3 clashOffset;
         private float clashTilt;
-        private Vector3 clashArc;
-        private float clashWindupEnd;
-        private float clashLungeEnd;
-        private float clashImpactEnd;
-        private AnimationTimer moveTimer;
-        private AnimationTimer clashTimer;
-        private AnimationTimer flashTimer;
-        private AnimationTimer hitFlashTimer;
-        private AnimationTimer pulseTimer;
-        private AnimationTimer deathTimer;
-        private Vector3 deathFrom;
-        private Vector3 deathTo;
-        private float deathArc;
-        private float deathTurn;
-        private float deathRestTilt;
-        private bool deathFlip;
+        private float hitFlashAmount;
+        private float pulse;
+        private float deathTilt;
+        private float flipScale = 1f;
         private float previewAlpha = 1f;
         private float liftScale = 1f;
-        private bool dead;
+        private Tween moveTween;
+        private Tween clashTween;
+        private Tween flashTween;
+        private Tween hitFlashTween;
+        private Tween pulseTween;
+        private Tween deathTween;
         private MaterialPropertyBlock flashBlock;
         private float appliedFlashAmount = -1f;
         private bool isLifted;
@@ -64,25 +56,29 @@ namespace DesertFighters.Presentation
 
         private Transform Unit => transform.parent;
 
+        private void OnDestroy()
+        {
+            DOTween.Kill(this);
+        }
+
         /// <summary>bodyColor is the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
         public void ResetAnimations(Color bodyColor)
         {
+            DOTween.Kill(this);
             baseColor = bodyColor;
-            dead = false;
-            moveTimer = default;
-            clashTimer = default;
-            flashTimer = default;
-            hitFlashTimer = default;
-            pulseTimer = default;
-            deathTimer = default;
+            tint = bodyColor;
+            clashOffset = Vector3.zero;
+            clashTilt = 0f;
+            hitFlashAmount = 0f;
+            pulse = 0f;
+            deathTilt = 0f;
+            flipScale = 1f;
             previewAlpha = 1f;
             liftScale = 1f;
             isLifted = false;
             swayAngle = 0f;
             swayVelocity = 0f;
             sortingGroup.sortingOrder = 0;
-            moveTo = Unit.position;
-            moveFrom = moveTo;
             Apply();
         }
 
@@ -103,48 +99,48 @@ namespace DesertFighters.Presentation
             Apply();
         }
 
-        /// <summary>Drops any slide in progress.</summary>
+        /// <summary>Drops any slide or death flight in progress.</summary>
         public void SetPosition(Vector3 position)
         {
-            moveTimer = default;
-            deathTimer = default;
-            moveFrom = position;
-            moveTo = position;
+            moveTween?.Kill();
             Unit.position = position;
         }
 
-        /// <summary>A unit still in its death flight is sent straight on to the new place.</summary>
+        /// <summary>Slides there. A unit still in its death flight is sent on to the new place from where it is.</summary>
         public void MoveTo(Vector3 position, float duration)
         {
-            if (deathTimer.Active)
-            {
-                deathTo = position;
-                return;
-            }
-
-            moveFrom = Unit.position;
-            moveTo = position;
-            moveTimer.Start(duration);
+            moveTween?.Kill();
+            moveTween = Unit.DOMove(position, duration).SetEase(Ease.InOutSine).OnBoardClock(this);
         }
 
-        /// <summary>Winds up away from the contact point, lunges to it along a sideways arc, holds, and returns. arc is how far the lunge bows (its sign picks the side). The three ends are 0 to 1 shares of duration.</summary>
-        public void PlayClash(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupEnd, float lungeEnd, float impactEnd, float duration)
+        /// <summary>Winds up away from the contact point (tilting), lunges to it along a sideways arc, holds there, and springs back. arc is how far the lunge bows (its sign picks the side). Times are in seconds.</summary>
+        public void PlayClash(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupSeconds, float lungeSeconds, float holdSeconds, float returnSeconds)
         {
-            clashContact = contactPoint - Unit.position;
-            clashWindup = -clashContact.normalized * windupDistance;
-            clashTilt = tilt;
-            var lungeDirection = (clashContact - clashWindup).normalized;
-            clashArc = new Vector3(-lungeDirection.y, lungeDirection.x, 0f) * arc;
-            clashWindupEnd = windupEnd;
-            clashLungeEnd = lungeEnd;
-            clashImpactEnd = impactEnd;
-            clashTimer.Start(duration);
+            var contact = contactPoint - Unit.position;
+            var windup = -contact.normalized * windupDistance;
+            var lungeDirection = (contact - windup).normalized;
+            var bow = new Vector3(-lungeDirection.y, lungeDirection.x, 0f) * arc;
+
+            clashTween?.Kill();
+            clashOffset = Vector3.zero;
+            clashTilt = 0f;
+            clashTween = DOTween.Sequence()
+                .Append(DOTween.To(() => clashOffset, value => clashOffset = value, windup, windupSeconds).SetEase(Ease.OutCubic))
+                .Join(DOTween.To(() => clashTilt, value => clashTilt = value, tilt, windupSeconds).SetEase(Ease.OutCubic))
+                .Append(DOVirtual.Float(0f, 1f, lungeSeconds, eased => clashOffset = Vector3.LerpUnclamped(windup, contact, eased) + bow * Mathf.Sin(Mathf.PI * Mathf.Clamp01(eased))).SetEase(Ease.InOutElastic))
+                .Join(DOTween.To(() => clashTilt, value => clashTilt = value, 0f, lungeSeconds).SetEase(Ease.OutCubic))
+                .AppendCallback(() => clashOffset = contact)
+                .AppendInterval(holdSeconds)
+                .Append(DOTween.To(() => clashOffset, value => clashOffset = value, Vector3.zero, returnSeconds).SetEase(Ease.OutExpo))
+                .OnBoardClock(this);
         }
 
+        /// <summary>Tints the body with the colour and fades back. PlayHitFlash fills it instead.</summary>
         public void PlayFlash(Color color, float duration)
         {
-            flashColor = color;
-            flashTimer.Start(duration);
+            flashTween?.Kill();
+            tint = color;
+            flashTween = DOTween.To(() => tint, value => tint = value, baseColor, duration).OnBoardClock(this);
         }
 
         /// <summary>Fills the whole sprite with the colour, then fades back. PlayFlash only tints it.</summary>
@@ -154,62 +150,46 @@ namespace DesertFighters.Presentation
             body.GetPropertyBlock(flashBlock);
             flashBlock.SetColor(FLASH_COLOR, color);
             body.SetPropertyBlock(flashBlock);
-            hitFlashTimer.Start(duration);
+
+            hitFlashTween?.Kill();
+            hitFlashAmount = 1f;
+            hitFlashTween = DOTween.To(() => hitFlashAmount, value => hitFlashAmount = value, 0f, duration).SetEase(Ease.InCubic).OnBoardClock(this);
         }
 
+        /// <summary>Swells and settles back.</summary>
         public void PlayPulse(float duration)
         {
-            pulseTimer.Start(duration);
+            pulseTween?.Kill();
+            pulse = 0f;
+            pulseTween = DOTween.To(() => pulse, value => pulse = value, PULSE_SCALE, duration * 0.5f)
+                .SetEase(Ease.OutSine)
+                .SetLoops(2, LoopType.Yoyo)
+                .OnBoardClock(this);
         }
 
-        /// <summary>Flies along an upward arc of the given height to restPosition, spinning fast and easing into restTilt (degrees), where it stays on its side. turns are extra full spins on the way; flip mirrors it on the way.</summary>
+        /// <summary>Jumps along an upward arc of the given height to restPosition, spinning fast and easing into restTilt (degrees), where it stays on its side. turns are extra full spins on the way; flip mirrors it on the way.</summary>
         public void PlayDeath(Vector3 restPosition, float arcHeight, int turns, float restTilt, bool flip, float duration)
         {
-            dead = true;
-            moveTimer = default;
-            deathFrom = Unit.position;
-            deathTo = restPosition;
-            deathArc = arcHeight;
-            deathRestTilt = restTilt;
-            deathTurn = restTilt + 360f * turns * (restTilt < 0f ? -1f : 1f);
-            deathFlip = flip;
-            deathTimer.Start(duration);
+            var spin = restTilt + 360f * turns * (restTilt < 0f ? -1f : 1f);
+
+            moveTween?.Kill();
+            moveTween = Unit.DOJump(restPosition, arcHeight, 1, duration).SetEase(Ease.OutCubic).OnBoardClock(this);
+
+            deathTween?.Kill();
+            deathTilt = 0f;
+            flipScale = 1f;
+            deathTween = DOTween.Sequence()
+                .Insert(0f, DOTween.To(() => deathTilt, value => deathTilt = value, spin, duration).SetEase(Ease.OutCubic))
+                .Insert(0f, DOTween.To(() => flipScale, value => flipScale = value, flip ? -1f : 1f, duration).SetEase(Ease.OutCubic))
+                .AppendCallback(() => deathTilt = restTilt)
+                .OnBoardClock(this);
         }
 
+        /// <summary>Called after the board advanced the tweens.</summary>
         public void Tick(float deltaTime)
         {
-            var wasMoving = moveTimer.Active;
-
-            moveTimer.Advance(deltaTime);
-            clashTimer.Advance(deltaTime);
-            flashTimer.Advance(deltaTime);
-            hitFlashTimer.Advance(deltaTime);
-            pulseTimer.Advance(deltaTime);
-            deathTimer.Advance(deltaTime);
-
-            ApplyMovement(wasMoving);
-            ApplyDeathFlight();
             UpdateSway(deltaTime);
             Apply();
-        }
-
-        private void ApplyMovement(bool wasMoving)
-        {
-            if (wasMoving)
-            {
-                Unit.position = Vector3.Lerp(moveFrom, moveTo, Mathf.SmoothStep(0f, 1f, moveTimer.Progress));
-            }
-        }
-
-        private void ApplyDeathFlight()
-        {
-            if (!deathTimer.Active)
-            {
-                return;
-            }
-
-            var progress = deathTimer.Progress;
-            Unit.position = Vector3.Lerp(deathFrom, deathTo, Easing.OutCubic(progress)) + Vector3.up * (deathArc * 4f * progress * (1f - progress));
         }
 
         /// <summary>A damped spring toward a lean set by the sideways speed: moving right, the bottom trails left.</summary>
@@ -247,102 +227,32 @@ namespace DesertFighters.Presentation
 
         private void Apply()
         {
-            CalculateClash(out var offset, out var tilt);
-            tilt += CalculateDeathTilt();
             var sway = Quaternion.Euler(0f, 0f, swayAngle);
             var pivot = Vector3.up * swayPivotHeight;
-            transform.localPosition = offset + pivot - sway * pivot;
-            transform.localRotation = Quaternion.Euler(0f, 0f, tilt + swayAngle);
-            var scale = Vector3.one * (CalculatePulseScale() * liftScale);
-            scale.x *= CalculateDeathFlip();
+            transform.localPosition = clashOffset + pivot - sway * pivot;
+            transform.localRotation = Quaternion.Euler(0f, 0f, clashTilt + deathTilt + swayAngle);
+            var scale = Vector3.one * ((1f + pulse) * liftScale);
+            scale.x *= flipScale;
             transform.localScale = scale;
-            body.color = CalculateColor();
+
+            var color = tint;
+            color.a = previewAlpha;
+            body.color = color;
             ApplyHitFlash();
         }
 
         private void ApplyHitFlash()
         {
-            var amount = hitFlashTimer.Active ? 1f - Easing.InCubic(hitFlashTimer.Progress) : 0f;
-
-            if (Mathf.Approximately(amount, appliedFlashAmount))
+            if (Mathf.Approximately(hitFlashAmount, appliedFlashAmount))
             {
                 return;
             }
 
-            appliedFlashAmount = amount;
+            appliedFlashAmount = hitFlashAmount;
             flashBlock ??= new MaterialPropertyBlock();
             body.GetPropertyBlock(flashBlock);
-            flashBlock.SetFloat(FLASH_AMOUNT, amount);
+            flashBlock.SetFloat(FLASH_AMOUNT, hitFlashAmount);
             body.SetPropertyBlock(flashBlock);
-        }
-
-        private void CalculateClash(out Vector3 offset, out float tilt)
-        {
-            offset = Vector3.zero;
-            tilt = 0f;
-
-            if (!clashTimer.Active)
-            {
-                return;
-            }
-
-            var progress = clashTimer.Progress;
-
-            if (progress < clashWindupEnd)
-            {
-                var windup = Easing.OutCubic(progress / clashWindupEnd);
-                offset = clashWindup * windup;
-                tilt = clashTilt * windup;
-            }
-            else if (progress < clashLungeEnd)
-            {
-                var lunge = (progress - clashWindupEnd) / (clashLungeEnd - clashWindupEnd);
-                var eased = Easing.InOutElastic(lunge);
-                offset = Vector3.LerpUnclamped(clashWindup, clashContact, eased) + clashArc * Mathf.Sin(Mathf.PI * Mathf.Clamp01(eased));
-                tilt = clashTilt * (1f - Easing.OutCubic(lunge));
-            }
-            else if (progress < clashImpactEnd)
-            {
-                offset = clashContact;
-            }
-            else
-            {
-                offset = clashContact * (1f - Easing.OutExpo((progress - clashImpactEnd) / (1f - clashImpactEnd)));
-            }
-        }
-
-        private float CalculatePulseScale()
-        {
-            return pulseTimer.Active ? 1f + PULSE_SCALE * Mathf.Sin(Mathf.PI * pulseTimer.Progress) : 1f;
-        }
-
-        /// <summary>Fast at first, settling into the rest tilt.</summary>
-        private float CalculateDeathTilt()
-        {
-            if (!dead)
-            {
-                return 0f;
-            }
-
-            return deathTimer.Active ? deathTurn * Easing.OutCubic(deathTimer.Progress) : deathRestTilt;
-        }
-
-        /// <summary>1, or a turn over to -1 during the flight when the death flips.</summary>
-        private float CalculateDeathFlip()
-        {
-            if (!dead || !deathFlip)
-            {
-                return 1f;
-            }
-
-            return deathTimer.Active ? Mathf.Cos(Mathf.PI * Easing.OutCubic(deathTimer.Progress)) : -1f;
-        }
-
-        private Color CalculateColor()
-        {
-            var color = flashTimer.Active ? Color.Lerp(flashColor, baseColor, flashTimer.Progress) : baseColor;
-            color.a = previewAlpha;
-            return color;
         }
     }
 }

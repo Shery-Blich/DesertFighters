@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
 using DesertFighters.Simulation;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -128,38 +129,30 @@ namespace DesertFighters.Presentation
         [Tooltip("How far the lunge bows sideways, picked at random between x and y, to either side.")]
         [SerializeField] private Vector2 abilityArcHeight = new Vector2(0.2f, 0.6f);
 
-        private struct DelayedAction
-        {
-            public float SecondsLeft;
-            public Action Run;
-        }
-
         private readonly List<ParticleSystem> clashPool = new List<ParticleSystem>();
         private readonly List<ParticleSystem> clashSystems = new List<ParticleSystem>();
-        private readonly List<DelayedAction> delayedActions = new List<DelayedAction>();
 
-        private AnimationTimer sequenceTimer;
-        private AnimationTimer holdTimer;
+        /// <summary>The clash timeline: camera zoom and shake, trails, impact, and the pause after.</summary>
+        private Tween clashSequence;
+
+        /// <summary>A plain wait the next step must sit out (death flight, ability lunges, reading a callout).</summary>
+        private Tween holdTween;
+
         private ClashProfile profile;
         private UnitView attacker;
         private UnitView target;
         private Vector3 clashPoint;
         private float speedScale = 1f;
         private float repeatScale = 1f;
-        private float windupEnd;
-        private float lungeEnd;
-        private float shakeEnd;
         private float returnEnd;
-        private float zoomEnd;
         private float freezeLeft;
         private float timeScaleBeforeFreeze = 1f;
         private bool frozen;
-        private bool trailsStarted;
         private bool impactPlayed;
         private int nextClashEffect;
 
-        /// <summary>True from the wind-up until the last popup, the zoom back and the pause after end, and during a death flight. The board holds its next step until then.</summary>
-        public bool IsBusy => sequenceTimer.Active || holdTimer.Active;
+        /// <summary>True from the wind-up until the last popup, the zoom back and the pause after end, and during a hold (death flight, ability lunges, a callout). The board holds its next step until then.</summary>
+        public bool IsBusy => BoardClock.IsRunning(clashSequence) || BoardClock.IsRunning(holdTween);
 
         private void Awake()
         {
@@ -203,10 +196,15 @@ namespace DesertFighters.Presentation
             EndFreeze();
         }
 
+        private void OnDestroy()
+        {
+            DOTween.Kill(this);
+        }
+
         /// <summary>Above x1 the time shortens with the speed; below it, it stays the same. During a clash it matches the clash, which may be sped up by repeats.</summary>
         public float GetPopupSeconds(float stepsPerSecond)
         {
-            return popupSeconds * (sequenceTimer.Active ? speedScale : GetSpeedScale(stepsPerSecond));
+            return popupSeconds * (BoardClock.IsRunning(clashSequence) ? speedScale : GetSpeedScale(stepsPerSecond));
         }
 
         /// <summary>Something changed (an ability, a death): the next clash plays at its full length again.</summary>
@@ -230,19 +228,30 @@ namespace DesertFighters.Presentation
 
             speedScale = GetSpeedScale(stepsPerSecond) * repeatScale;
             repeatScale = Mathf.Max(minRepeatScale, repeatScale * repeatSpeedUp);
-            trailsStarted = false;
             impactPlayed = false;
 
-            windupEnd = windupSeconds * speedScale;
-            lungeEnd = windupEnd + lungeSeconds * speedScale;
-            shakeEnd = lungeEnd + shakeSeconds * speedScale;
+            var windup = windupSeconds * speedScale;
+            var lunge = lungeSeconds * speedScale;
+            var shake = shakeSeconds * speedScale;
+            var lungeEnd = windup + lunge;
+            var shakeEnd = lungeEnd + shake;
             returnEnd = shakeEnd + returnSeconds * speedScale;
-            zoomEnd = returnEnd + (popupGapSeconds + popupSeconds) * speedScale;
-            var pauseAfter = Random.Range(profile.PauseAfterSeconds.x, profile.PauseAfterSeconds.y) * speedScale;
-            sequenceTimer.Start(zoomEnd + Mathf.Max(0f, pauseAfter));
+            var zoomEnd = returnEnd + (popupGapSeconds + popupSeconds) * speedScale;
+            var pauseAfter = Mathf.Max(0f, Random.Range(profile.PauseAfterSeconds.x, profile.PauseAfterSeconds.y) * speedScale);
 
-            StartClashMove(attacker);
-            StartClashMove(target);
+            clashSequence?.Kill();
+            clashSequence = DOTween.Sequence()
+                .Insert(0f, DOVirtual.Float(1f, profile.ZoomOut, windup, cameraFitter.SetZoom).SetEase(Ease.InCubic))
+                .InsertCallback(windup, () => SetTrailEmitting(true))
+                .InsertCallback(lungeEnd, PlayImpact)
+                .Insert(lungeEnd, DOVirtual.Float(profile.ZoomOut, profile.ZoomIn, shake, cameraFitter.SetZoom).SetEase(Ease.OutCubic))
+                .Insert(lungeEnd, DOVirtual.Float(0f, 1f, shake, ApplyShake))
+                .Insert(shakeEnd, DOVirtual.Float(profile.ZoomIn, 1f, zoomEnd - shakeEnd, cameraFitter.SetZoom).SetEase(Ease.InOutCubic))
+                .AppendInterval(pauseAfter)
+                .OnBoardClock(this);
+
+            StartClashMove(attacker, windup, lunge, shake);
+            StartClashMove(target, windup, lunge, shake);
             SetSimulationSpeed(1f / speedScale);
         }
 
@@ -250,7 +259,7 @@ namespace DesertFighters.Presentation
         public void PlayAfterClash(UnitView view, Action show)
         {
             var seconds = view.Team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * speedScale;
-            After(seconds, show);
+            BoardClock.After(seconds, () => show(), this);
         }
 
         /// <summary>The source's lunge number order (0 first) at the target: lunges play one after another, and hit runs as this one lands. A damaging lunge strikes sparks there. The next step waits until the source is back.</summary>
@@ -260,12 +269,12 @@ namespace DesertFighters.Presentation
             var windup = abilityWindupSeconds * scale;
             var lunge = abilityLungeSeconds * scale;
             var hold = abilityHoldSeconds * scale;
-            var length = windup + lunge + hold + abilityReturnSeconds * scale;
-            var start = order * length;
+            var back = abilityReturnSeconds * scale;
+            var start = order * (windup + lunge + hold + back);
 
-            After(start, () => StartAbilityLunge(source, target, windup, lunge, hold, length, damage));
-            After(start + windup + lunge, hit);
-            Hold(start + length);
+            BoardClock.After(start, () => StartAbilityLunge(source, target, windup, lunge, hold, back, damage), this);
+            BoardClock.After(start + windup + lunge, () => hit(), this);
+            Hold(start + windup + lunge + hold + back);
         }
 
         /// <summary>The unit tumbles up and over to restPosition at the back and stays there on its side.</summary>
@@ -285,13 +294,6 @@ namespace DesertFighters.Presentation
             return slotPosition + deathRestOffset;
         }
 
-        public void Tick(float deltaTime)
-        {
-            holdTimer.Advance(deltaTime);
-            TickClash(deltaTime);
-            TickDelayedActions(deltaTime);
-        }
-
         public void SetPaused(bool paused)
         {
             foreach (var system in clashSystems)
@@ -306,10 +308,10 @@ namespace DesertFighters.Presentation
         /// <summary>Drops anything in progress and puts the camera and time back.</summary>
         public void Stop()
         {
-            sequenceTimer = default;
-            holdTimer = default;
+            DOTween.Kill(this);
+            clashSequence = null;
+            holdTween = null;
             repeatScale = 1f;
-            delayedActions.Clear();
             SetTrailEmitting(false);
             attacker = null;
             target = null;
@@ -332,13 +334,8 @@ namespace DesertFighters.Presentation
             return seconds;
         }
 
-        private void After(float seconds, Action action)
-        {
-            delayedActions.Add(new DelayedAction { SecondsLeft = seconds, Run = action });
-        }
-
         /// <summary>Aims from where both units are when this lunge starts; the sparks go off as it lands.</summary>
-        private void StartAbilityLunge(UnitView source, UnitView target, float windup, float lunge, float hold, float length, bool damage)
+        private void StartAbilityLunge(UnitView source, UnitView target, float windup, float lunge, float hold, float back, bool damage)
         {
             var from = source.transform.position;
             var to = target.transform.position;
@@ -346,21 +343,24 @@ namespace DesertFighters.Presentation
             var contact = toTarget.magnitude > abilityStandOff ? to - toTarget.normalized * abilityStandOff : from;
             var tilt = source.Team == TeamTypeEnum.Player ? abilityWindupTilt : -abilityWindupTilt;
             var arc = Random.Range(abilityArcHeight.x, abilityArcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
-            source.Animation.PlayClash(contact, abilityWindupDistance, tilt, arc, windup / length, (windup + lunge) / length, (windup + lunge + hold) / length, length);
+            source.Animation.PlayClash(contact, abilityWindupDistance, tilt, arc, windup, lunge, hold, back);
 
             if (damage)
             {
-                After(windup + lunge, () => PlayClashEffect((contact + to) * 0.5f));
+                BoardClock.After(windup + lunge, () => PlayClashEffect((contact + to) * 0.5f), this);
             }
         }
 
         /// <summary>Keeps the board's next step waiting at least this long from now.</summary>
         private void Hold(float seconds)
         {
-            if (!holdTimer.Active || seconds > holdTimer.Duration - holdTimer.Elapsed)
+            if (BoardClock.IsRunning(holdTween) && holdTween.Duration() - holdTween.Elapsed() >= seconds)
             {
-                holdTimer.Start(seconds);
+                return;
             }
+
+            holdTween?.Kill();
+            holdTween = BoardClock.After(seconds, () => { }, this);
         }
 
         private float GetSpeedScale(float stepsPerSecond)
@@ -368,59 +368,29 @@ namespace DesertFighters.Presentation
             return Mathf.Clamp(referenceStepsPerSecond / stepsPerSecond, MIN_SPEED_SCALE, 1f);
         }
 
-        private void StartClashMove(UnitView view)
+        private void StartClashMove(UnitView view, float windup, float lunge, float shake)
         {
             var position = view.transform.position;
             var contact = clashPoint - (clashPoint - position).normalized * contactStandOff;
             var tilt = view.Team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
             var arc = Random.Range(arcHeight.x, arcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
-            view.Animation.PlayClash(contact, windupDistance, tilt, arc, windupEnd / returnEnd, lungeEnd / returnEnd, shakeEnd / returnEnd, returnEnd);
+            view.Animation.PlayClash(contact, windupDistance, tilt, arc, windup, lunge, shake, returnSeconds * speedScale);
         }
 
-        private void TickClash(float deltaTime)
+        /// <summary>The units meet: the trails stop, sparks fly, and a killing blow freezes the frame.</summary>
+        private void PlayImpact()
         {
-            if (!sequenceTimer.Active)
-            {
-                return;
-            }
-
-            sequenceTimer.Advance(deltaTime);
-            var seconds = sequenceTimer.Elapsed;
-
-            if (!trailsStarted && seconds >= windupEnd)
-            {
-                trailsStarted = true;
-                SetTrailEmitting(true);
-            }
-
-            if (!impactPlayed && seconds >= lungeEnd)
-            {
-                impactPlayed = true;
-                SetTrailEmitting(false);
-                PlayClashEffect(clashPoint);
-                StartFreeze(profile.FreezeSeconds * speedScale);
-            }
-
-            ApplyCamera(seconds);
+            impactPlayed = true;
+            SetTrailEmitting(false);
+            PlayClashEffect(clashPoint);
+            StartFreeze(profile.FreezeSeconds * speedScale);
         }
 
-        private void TickDelayedActions(float deltaTime)
+        /// <summary>progress runs 0 to 1 over the shake: a swing on z that dies out.</summary>
+        private void ApplyShake(float progress)
         {
-            for (var i = 0; i < delayedActions.Count; i++)
-            {
-                var hit = delayedActions[i];
-                hit.SecondsLeft -= deltaTime;
-
-                if (hit.SecondsLeft > 0f)
-                {
-                    delayedActions[i] = hit;
-                    continue;
-                }
-
-                delayedActions.RemoveAt(i);
-                i--;
-                hit.Run();
-            }
+            var degrees = Mathf.Sin(2f * Mathf.PI * profile.ShakeCycles * progress) * profile.ShakeDegrees * (1f - progress);
+            cameraRig.localRotation = Quaternion.Euler(0f, 0f, degrees);
         }
 
         private void PlayClashEffect(Vector3 point)
@@ -473,34 +443,6 @@ namespace DesertFighters.Presentation
             frozen = false;
             freezeLeft = 0f;
             Time.timeScale = timeScaleBeforeFreeze;
-        }
-
-        private void ApplyCamera(float seconds)
-        {
-            var shake = 0f;
-            float zoom;
-
-            if (seconds < windupEnd)
-            {
-                zoom = Mathf.Lerp(1f, profile.ZoomOut, Easing.InCubic(seconds / windupEnd));
-            }
-            else if (seconds < lungeEnd)
-            {
-                zoom = profile.ZoomOut;
-            }
-            else if (seconds < shakeEnd)
-            {
-                var impact = (seconds - lungeEnd) / (shakeEnd - lungeEnd);
-                zoom = Mathf.Lerp(profile.ZoomOut, profile.ZoomIn, Easing.OutCubic(impact));
-                shake = Mathf.Sin(2f * Mathf.PI * profile.ShakeCycles * impact) * profile.ShakeDegrees * (1f - impact);
-            }
-            else
-            {
-                zoom = Mathf.Lerp(profile.ZoomIn, 1f, Easing.InOutCubic(Mathf.Clamp01((seconds - shakeEnd) / (zoomEnd - shakeEnd))));
-            }
-
-            cameraFitter.SetZoom(zoom);
-            cameraRig.localRotation = Quaternion.Euler(0f, 0f, shake);
         }
 
         private void SetTrailEmitting(bool emitting)

@@ -135,21 +135,10 @@ namespace DesertFighters.Presentation
             nextPopup = (nextPopup + 1) % popups.Length;
         }
 
+        /// <summary>Called after the board advanced the tweens (popups included).</summary>
         public void Tick(float deltaTime)
         {
             Animation.Tick(deltaTime);
-            TickPopups(deltaTime);
-        }
-
-        private void TickPopups(float deltaTime)
-        {
-            for (var i = 0; i < popups.Length; i++)
-            {
-                if (popups[i].IsActive)
-                {
-                    popups[i].Tick(deltaTime);
-                }
-            }
         }
     }
 }

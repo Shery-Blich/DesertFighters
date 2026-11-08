@@ -280,8 +280,7 @@ namespace DesertFighters.Presentation
 
         private void Tick(float deltaTime)
         {
-            feedback.Tick(deltaTime);
-            callouts.Tick(deltaTime);
+            BoardClock.Advance(deltaTime);
 
             foreach (var view in allViews)
             {

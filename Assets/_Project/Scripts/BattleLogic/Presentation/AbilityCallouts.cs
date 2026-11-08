@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The ability windows: one per slot, each at a fixed place next to its slot, kept inside the board view. The board shows them and ticks them, so they pause with the battle.</summary>
+    /// <summary>The ability windows: one per slot, each at a fixed place next to its slot, kept inside the board view. They run on the board clock (BoardClock), so they pause with the battle.</summary>
     public sealed class AbilityCallouts : MonoBehaviour
     {
         [Header("References")]
@@ -66,12 +66,6 @@ namespace DesertFighters.Presentation
             LateUpdate();
         }
 
-        public void Tick(float deltaTime)
-        {
-            Tick(playerCallouts, deltaTime);
-            Tick(enemyCallouts, deltaTime);
-        }
-
         public void HideAll()
         {
             foreach (var callout in playerCallouts)
@@ -90,17 +84,6 @@ namespace DesertFighters.Presentation
             for (var i = 0; i < count; i++)
             {
                 callouts.Add(Instantiate(template, area));
-            }
-        }
-
-        private static void Tick(List<AbilityCallout> callouts, float deltaTime)
-        {
-            foreach (var callout in callouts)
-            {
-                if (callout.IsActive)
-                {
-                    callout.Tick(deltaTime);
-                }
             }
         }
 
