@@ -1049,8 +1049,8 @@ ParticleSystem:
     enabled: 1
     startLifetime:
       serializedVersion: 2
-      minMaxState: 3
-      scalar: 0.3
+      minMaxState: 0
+      scalar: 0.5
       minScalar: 0.18
       maxCurve:
         serializedVersion: 2
@@ -1220,8 +1220,8 @@ ParticleSystem:
         m_NumAlphaKeys: 2
     startSize:
       serializedVersion: 2
-      minMaxState: 3
-      scalar: 0.6
+      minMaxState: 0
+      scalar: 1.2
       minScalar: 0.35
       maxCurve:
         serializedVersion: 2
@@ -1685,7 +1685,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.3
+      value: 0.05
       mode: 0
       spread: 0
       speed:
@@ -1857,7 +1857,7 @@ ParticleSystem:
     rateOverDistance:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 10
+      scalar: 0.5
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -1910,7 +1910,7 @@ ParticleSystem:
     m_BurstCount: 0
     m_Bursts: []
   SizeModule:
-    enabled: 1
+    enabled: 0
     curve:
       serializedVersion: 2
       minMaxState: 1
@@ -2302,8 +2302,8 @@ ParticleSystem:
         m_NumAlphaKeys: 2
   UVModule:
     serializedVersion: 2
-    enabled: 0
-    mode: 0
+    enabled: 1
+    mode: 1
     timeMode: 0
     fps: 30
     frameOverTime:
@@ -2321,8 +2321,8 @@ ParticleSystem:
           outSlope: 1
           tangentMode: 0
           weightedMode: 0
-          inWeight: 0.33333334
-          outWeight: 0.33333334
+          inWeight: 0
+          outWeight: 0
         - serializedVersion: 3
           time: 1
           value: 1
@@ -2330,8 +2330,8 @@ ParticleSystem:
           outSlope: 0
           tangentMode: 0
           weightedMode: 0
-          inWeight: 0.33333334
-          outWeight: 0.33333334
+          inWeight: 0
+          outWeight: 0
         m_PreInfinity: 2
         m_PostInfinity: 2
         m_RotationOrder: 4
@@ -2421,7 +2421,21 @@ ParticleSystem:
     uvChannelMask: -1
     rowMode: 1
     sprites:
-    - sprite: {fileID: 0}
+    - sprite: {fileID: 1585643218, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: 601482669, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -1657102348, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -1446349179, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: 580152702, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: 1906431266, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -1252017037, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: 1532066904, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -1941714585, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: 1652474757, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: 1827311274, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -1744672349, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -1826730958, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -788737927, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
+    - sprite: {fileID: -106173472, guid: fdac3decb3055d44388693e450c0be6d, type: 3}
     flipU: 0
     flipV: 0
   VelocityModule:

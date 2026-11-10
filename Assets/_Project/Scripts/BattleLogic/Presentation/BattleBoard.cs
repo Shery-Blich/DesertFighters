@@ -84,6 +84,9 @@ namespace DesertFighters.Presentation
         private float stepProgress;
         private int clashStep = -1;
 
+        /// <summary>The reading time of this step's last ability window, in real seconds: that ability's hits wait for it.</summary>
+        private float abilityDelay;
+
         public event Action<BattleResult> BattleEnded;
 
         public bool IsPaused { get; private set; }
@@ -314,6 +317,7 @@ namespace DesertFighters.Presentation
         {
             var stepSeconds = stepLength / stepsPerSecond;
             abilityLunges.Clear();
+            abilityDelay = 0f;
 
             while (nextCommand < script.Commands.Count && script.Commands[nextCommand].Step == step)
             {
@@ -383,23 +387,25 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Pulses the unit and shows the ability's text next to its slot; the next step waits while it reads.</summary>
+        /// <summary>Pulses the unit, plays the trigger effect on it and shows the ability's text next to its slot. The ability's hits (and the next step) wait while it reads.</summary>
         private void ShowAbility(AbilityTriggeredCommand command, float duration)
         {
             if (TryFindView(command.SourceId, out var view))
             {
                 view.Animation.PlayPulse(duration);
                 view.Animation.PlayFlash(abilityColor, duration);
+                feedback.PlayAbilityTrigger(view, stepsPerSecond);
             }
 
             feedback.ResetRepeats();
 
             var repeat = lastAbilities.ContainsKey(command.SourceId);
+            abilityDelay = 0f;
 
             if (TryDescribeAbility(command, out var text) && TryGetSlot(command.SourceId, out var team, out var slot))
             {
-                var seconds = feedback.HoldFor(callouts.GetReadSeconds(text, repeat), stepsPerSecond);
-                callouts.Show(team, slot, text, seconds);
+                abilityDelay = feedback.HoldFor(callouts.GetReadSeconds(text, repeat), stepsPerSecond);
+                callouts.Show(team, slot, text, abilityDelay);
             }
 
             QueueAbilityLunges(command);
@@ -513,34 +519,45 @@ namespace DesertFighters.Presentation
 
             if (command.Step == clashStep)
             {
-                feedback.PlayAfterClash(view, () => ShowStats(view, command, duration));
+                // The red flash lands with the blow; the numbers follow once the units are home.
+                if (IsDamage(command))
+                {
+                    feedback.PlayAtClashImpact(() => view.Animation.PlayHitFlash(damageColor, duration));
+                }
+
+                feedback.PlayAfterClash(view, () => ShowStats(view, command, duration, false));
             }
             else if (abilityLunges.TryGetValue((command.SourceId, command.TargetId), out var order) && TryFindView(command.SourceId, out var source))
             {
                 abilityLunges.Remove((command.SourceId, command.TargetId));
-                var isDamage = command.HpAmount < 0 || command.AtkAmount < 0;
-                feedback.PlayAbilityLunge(source, view, order, isDamage, stepsPerSecond, () => ShowStats(view, command, duration));
+                feedback.PlayAbilityLunge(source, view, order, command, abilityDelay, stepsPerSecond, () => ShowStats(view, command, duration, true));
             }
             else
             {
-                ShowStats(view, command, duration);
+                feedback.PlayAfter(abilityDelay, () => ShowStats(view, command, duration, true));
             }
         }
 
-        private void ShowStats(UnitView view, StatChangedCommand command, float duration)
+        private static bool IsDamage(StatChangedCommand command)
         {
-            var isDamage = command.HpAmount < 0 || command.AtkAmount < 0;
+            return command.HpAmount < 0 || command.AtkAmount < 0;
+        }
+
+        /// <summary>flashHit: a damaging change flashes the unit red now (false when the flash already played at the blow).</summary>
+        private void ShowStats(UnitView view, StatChangedCommand command, float duration, bool flashHit)
+        {
+            var isDamage = IsDamage(command);
             var textColor = !isDamage ? buffColor : view.Team == TeamTypeEnum.Enemy ? enemyHitColor : damageColor;
             view.SetStats(command.ResultHp, command.ResultAtk);
             view.ShowPopup(FormatAmount(command.HpAmount, command.AtkAmount), textColor, feedback.GetPopupSeconds(stepsPerSecond));
 
-            if (isDamage)
-            {
-                view.Animation.PlayHitFlash(damageColor, duration);
-            }
-            else
+            if (!isDamage)
             {
                 view.Animation.PlayPulse(duration);
+            }
+            else if (flashHit)
+            {
+                view.Animation.PlayHitFlash(damageColor, duration);
             }
         }
 

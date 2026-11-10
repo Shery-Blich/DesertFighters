@@ -11,7 +11,6 @@ namespace DesertFighters.Presentation
     public sealed class BattleFeedback : MonoBehaviour
     {
         private const float MIN_SPEED_SCALE = 0.1f;
-        private const string SPARK_JET_PREFIX = "SparkJet";
 
         /// <summary>How strongly the camera reacts to one clash.</summary>
         [Serializable]
@@ -21,7 +20,7 @@ namespace DesertFighters.Presentation
             [field: SerializeField]
             public float ZoomOut { get; private set; } = 1.08f;
 
-            [field: Tooltip("Multiplies the camera size at the impact. Below 1 is zoomed in.")]
+            [field: Tooltip("Multiplies the camera size at the end of the shake; the zoom in starts as the wind-up ends. Below 1 is zoomed in.")]
             [field: SerializeField]
             public float ZoomIn { get; private set; } = 0.94f;
 
@@ -62,22 +61,42 @@ namespace DesertFighters.Presentation
         [SerializeField] private OrthographicWidthFitter cameraFitter;
         [Tooltip("World-space parent of one-shot effects.")]
         [SerializeField] private Transform vfxRoot;
-        [Tooltip("The sword clash instance under VfxRoot. The pool copies it on start. Children named SparkJet... are turned to a random direction on every clash.")]
-        [SerializeField] private ParticleSystem clashEffect;
-        [SerializeField, Min(1)] private int clashPoolSize = 3;
+
+        [Header("Impact effects (pooled under VfxRoot)")]
+        [Tooltip("Draw order of every impact effect: above the units.")]
+        [SerializeField] private int effectSortingOrder = 20;
+        [Tooltip("At the clash point when the front units meet.")]
+        [SerializeField] private ImpactEffect clashImpact = new ImpactEffect();
+        [Tooltip("Over the clash point, or over the target of an ability hit, when the hit kills.")]
+        [SerializeField] private ImpactEffect killingBlowImpact = new ImpactEffect();
+        [Tooltip("On a unit when its ability triggers.")]
+        [SerializeField] private ImpactEffect abilityTriggerEffect = new ImpactEffect();
+        [Tooltip("On the target when an ability takes hp from it.")]
+        [SerializeField] private ImpactEffect hpLossEffect = new ImpactEffect();
+        [Tooltip("On the target when an ability takes atk from it.")]
+        [SerializeField] private ImpactEffect atkLossEffect = new ImpactEffect();
+
+        [Header("Lunge dust")]
+        [Tooltip("Kicked up behind a unit as it lunges (clash and ability lunges).")]
+        [SerializeField] private GroundDust lungeDust = new GroundDust();
 
         [Header("Clash timing (seconds at x1 speed; they shorten at higher speeds)")]
         [Tooltip("The speed at which the seconds below play as written: the HUD's x1.")]
         [SerializeField, Min(0.1f)] private float referenceStepsPerSecond = 2f;
         [SerializeField, Min(0.01f)] private float windupSeconds = 0.32f;
         [SerializeField, Min(0.01f)] private float lungeSeconds = 0.093f;
-        [Tooltip("Units hold at the clash point and the camera shakes.")]
+        [Tooltip("The camera shakes from the impact.")]
         [SerializeField, Min(0.01f)] private float shakeSeconds = 0.128f;
+        [Tooltip("The units are knocked back from the clash point, starting at the impact.")]
+        [SerializeField, Min(0.01f)] private float knockbackSeconds = 0.15f;
+        [Tooltip("From where the knockback left them back to their slots.")]
         [SerializeField, Min(0.01f)] private float returnSeconds = 0.2f;
         [Tooltip("Wait between the enemy popup and the player popup.")]
         [SerializeField, Min(0f)] private float popupGapSeconds = 0.107f;
-        [Tooltip("How long every popup stays. The zoom back ends when the last clash popup ends, and the next step waits for it.")]
+        [Tooltip("How long every popup stays. Popups fade on their own: the next step does not wait for them.")]
         [SerializeField, Min(0.01f)] private float popupSeconds = 0.9f;
+        [Tooltip("How long the next step waits after the player's popup appears. The camera is back to normal by then.")]
+        [SerializeField, Min(0f)] private float settleSeconds = 0.15f;
 
         [Header("Clash motion")]
         [SerializeField] private float windupDistance = 1.2f;
@@ -87,6 +106,13 @@ namespace DesertFighters.Presentation
         [SerializeField] private float contactStandOff = 0.45f;
         [Tooltip("How far the lunge bows sideways, picked at random between x and y for each unit on every clash, to either side.")]
         [SerializeField] private Vector2 arcHeight = new Vector2(0.3f, 1f);
+        [Tooltip("How far each unit is knocked back at the impact, against the way it came in (the end of its arc).")]
+        [SerializeField, Min(0f)] private float knockbackDistance = 0.8f;
+        [Tooltip("Degrees each unit rotates back (leaning away from the hit) during the knockback. Player units turn to +z, enemies to -z.")]
+        [SerializeField] private float knockbackTilt = 18f;
+        [SerializeField] private Ease knockbackEase = Ease.OutExpo;
+        [Tooltip("Ease of the lunge from the wind-up to the clash point.")]
+        [SerializeField] private Ease clashLungeEase = Ease.InExpo;
 
         [Header("Clash camera")]
         [Tooltip("For a clash after which at least one unit dies.")]
@@ -128,9 +154,12 @@ namespace DesertFighters.Presentation
         [SerializeField, Min(0f)] private float abilityStandOff = 1.2f;
         [Tooltip("How far the lunge bows sideways, picked at random between x and y, to either side.")]
         [SerializeField] private Vector2 abilityArcHeight = new Vector2(0.2f, 0.6f);
+        [Tooltip("Ease of a lunge that gives hp or atk to an ally, on the way to it.")]
+        [SerializeField] private Ease buffLungeEase = Ease.OutExpo;
+        [Tooltip("Ease of a lunge that gives hp or atk to an ally, on the way back.")]
+        [SerializeField] private Ease buffReturnEase = Ease.OutBack;
 
-        private readonly List<ParticleSystem> clashPool = new List<ParticleSystem>();
-        private readonly List<ParticleSystem> clashSystems = new List<ParticleSystem>();
+        private readonly List<ImpactEffect> effects = new List<ImpactEffect>();
 
         /// <summary>The clash timeline: camera zoom and shake, trails, impact, and the pause after.</summary>
         private Tween clashSequence;
@@ -144,36 +173,31 @@ namespace DesertFighters.Presentation
         private Vector3 clashPoint;
         private float speedScale = 1f;
         private float repeatScale = 1f;
+        private float impactTime;
         private float returnEnd;
+        private bool killingClash;
         private float freezeLeft;
         private float timeScaleBeforeFreeze = 1f;
         private bool frozen;
         private bool impactPlayed;
-        private int nextClashEffect;
 
         /// <summary>True from the wind-up until the last popup, the zoom back and the pause after end, and during a hold (death flight, ability lunges, a callout). The board holds its next step until then.</summary>
         public bool IsBusy => BoardClock.IsRunning(clashSequence) || BoardClock.IsRunning(holdTween);
 
         private void Awake()
         {
-            clashPool.Add(clashEffect);
+            effects.Add(clashImpact);
+            effects.Add(killingBlowImpact);
+            effects.Add(abilityTriggerEffect);
+            effects.Add(hpLossEffect);
+            effects.Add(atkLossEffect);
 
-            for (var i = 1; i < clashPoolSize; i++)
+            foreach (var effect in effects)
             {
-                clashPool.Add(Instantiate(clashEffect, vfxRoot));
+                effect.CreatePool(vfxRoot, effectSortingOrder);
             }
 
-            foreach (var effect in clashPool)
-            {
-                clashSystems.AddRange(effect.GetComponentsInChildren<ParticleSystem>(true));
-            }
-
-            // The impact plays through the freeze frame.
-            foreach (var system in clashSystems)
-            {
-                var main = system.main;
-                main.useUnscaledTime = true;
-            }
+            lungeDust.CreatePool(vfxRoot);
         }
 
         private void Update()
@@ -219,6 +243,7 @@ namespace DesertFighters.Presentation
             attacker = attackingView;
             target = targetView;
             profile = killing ? killingBlow : regular;
+            killingClash = killing;
             clashPoint = (attacker.transform.position + target.transform.position) * 0.5f;
 
             if (killing)
@@ -234,24 +259,25 @@ namespace DesertFighters.Presentation
             var lunge = lungeSeconds * speedScale;
             var shake = shakeSeconds * speedScale;
             var lungeEnd = windup + lunge;
+            impactTime = lungeEnd;
             var shakeEnd = lungeEnd + shake;
-            returnEnd = shakeEnd + returnSeconds * speedScale;
-            var zoomEnd = returnEnd + (popupGapSeconds + popupSeconds) * speedScale;
+            returnEnd = lungeEnd + (knockbackSeconds + returnSeconds) * speedScale;
+            var zoomEnd = Mathf.Max(shakeEnd, returnEnd + (popupGapSeconds + settleSeconds) * speedScale);
             var pauseAfter = Mathf.Max(0f, Random.Range(profile.PauseAfterSeconds.x, profile.PauseAfterSeconds.y) * speedScale);
 
             clashSequence?.Kill();
             clashSequence = DOTween.Sequence()
                 .Insert(0f, DOVirtual.Float(1f, profile.ZoomOut, windup, cameraFitter.SetZoom).SetEase(Ease.InCubic))
-                .InsertCallback(windup, () => SetTrailEmitting(true))
+                .InsertCallback(windup, StartClashLunge)
                 .InsertCallback(lungeEnd, PlayImpact)
-                .Insert(lungeEnd, DOVirtual.Float(profile.ZoomOut, profile.ZoomIn, shake, cameraFitter.SetZoom).SetEase(Ease.OutCubic))
+                .Insert(windup, DOVirtual.Float(profile.ZoomOut, profile.ZoomIn, lunge + shake, cameraFitter.SetZoom).SetEase(Ease.OutCubic))
                 .Insert(lungeEnd, DOVirtual.Float(0f, 1f, shake, ApplyShake))
                 .Insert(shakeEnd, DOVirtual.Float(profile.ZoomIn, 1f, zoomEnd - shakeEnd, cameraFitter.SetZoom).SetEase(Ease.InOutCubic))
                 .AppendInterval(pauseAfter)
                 .OnBoardClock(this);
 
-            StartClashMove(attacker, windup, lunge, shake);
-            StartClashMove(target, windup, lunge, shake);
+            StartClashMove(attacker, windup, lunge);
+            StartClashMove(target, windup, lunge);
             SetSimulationSpeed(1f / speedScale);
         }
 
@@ -262,19 +288,70 @@ namespace DesertFighters.Presentation
             BoardClock.After(seconds, () => show(), this);
         }
 
-        /// <summary>The source's lunge number order (0 first) at the target: lunges play one after another, and hit runs as this one lands. A damaging lunge strikes sparks there. The next step waits until the source is back.</summary>
-        public void PlayAbilityLunge(UnitView source, UnitView target, int order, bool damage, float stepsPerSecond, Action hit)
+        /// <summary>Runs action the moment the clash's units meet.</summary>
+        public void PlayAtClashImpact(Action action)
+        {
+            BoardClock.After(impactTime, () => action(), this);
+        }
+
+        /// <summary>Runs action after seconds on the board's clock (seconds already scaled to the speed). It is dropped with the battle.</summary>
+        public void PlayAfter(float seconds, Action action)
+        {
+            if (seconds <= 0f)
+            {
+                action();
+                return;
+            }
+
+            BoardClock.After(seconds, () => action(), this);
+        }
+
+        /// <summary>The effect on a unit whose ability triggers.</summary>
+        public void PlayAbilityTrigger(UnitView source, float stepsPerSecond)
+        {
+            abilityTriggerEffect.Play(source.Animation.transform.position, 1f / GetSpeedScale(stepsPerSecond));
+        }
+
+        /// <summary>The source's lunge number order (0 first) at the target, starting after delay (seconds already scaled to the speed): lunges play one after another, and hit runs as this one lands. changed is the hit it carries: a hit that takes hp or atk shows its effect on the target as it lands (and the killing-blow effect if it kills); one that only gives hp or atk is a buff and eases differently. The next step waits until the source is back.</summary>
+        public void PlayAbilityLunge(UnitView source, UnitView target, int order, StatChangedCommand changed, float delay, float stepsPerSecond, Action hit)
         {
             var scale = GetSpeedScale(stepsPerSecond);
             var windup = abilityWindupSeconds * scale;
             var lunge = abilityLungeSeconds * scale;
             var hold = abilityHoldSeconds * scale;
             var back = abilityReturnSeconds * scale;
-            var start = order * (windup + lunge + hold + back);
+            var start = delay + order * (windup + lunge + hold + back);
+            var buff = changed.HpAmount >= 0 && changed.AtkAmount >= 0;
 
-            BoardClock.After(start, () => StartAbilityLunge(source, target, windup, lunge, hold, back, damage), this);
-            BoardClock.After(start + windup + lunge, () => hit(), this);
+            BoardClock.After(start, () => StartAbilityLunge(source, target, windup, lunge, hold, back, buff, scale), this);
+            BoardClock.After(start + windup + lunge, () =>
+            {
+                PlayHitEffects(target, changed, scale);
+                hit();
+            }, this);
             Hold(start + windup + lunge + hold + back);
+        }
+
+        /// <summary>The effects on a unit an ability takes hp or atk from (none for a buff), plus the killing blow when it dies of it.</summary>
+        public void PlayHitEffects(UnitView target, StatChangedCommand changed, float scale)
+        {
+            var point = target.Animation.transform.position;
+            var speed = 1f / scale;
+
+            if (changed.HpAmount < 0)
+            {
+                hpLossEffect.Play(point, speed);
+            }
+
+            if (changed.AtkAmount < 0)
+            {
+                atkLossEffect.Play(point, speed);
+            }
+
+            if (changed.HpAmount < 0 && changed.ResultHp <= 0)
+            {
+                killingBlowImpact.Play(point, speed);
+            }
         }
 
         /// <summary>The unit tumbles up and over to restPosition at the back and stays there on its side.</summary>
@@ -296,9 +373,9 @@ namespace DesertFighters.Presentation
 
         public void SetPaused(bool paused)
         {
-            foreach (var system in clashSystems)
+            foreach (var effect in effects)
             {
-                SetSystemPaused(system, paused);
+                effect.SetPaused(paused);
             }
 
             SetTrailPaused(attacker, paused);
@@ -317,10 +394,12 @@ namespace DesertFighters.Presentation
             target = null;
             EndFreeze();
 
-            foreach (var effect in clashPool)
+            foreach (var effect in effects)
             {
-                effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                effect.Stop();
             }
+
+            lungeDust.Stop();
 
             cameraFitter.SetZoom(1f);
             cameraRig.localRotation = Quaternion.identity;
@@ -334,8 +413,8 @@ namespace DesertFighters.Presentation
             return seconds;
         }
 
-        /// <summary>Aims from where both units are when this lunge starts; the sparks go off as it lands.</summary>
-        private void StartAbilityLunge(UnitView source, UnitView target, float windup, float lunge, float hold, float back, bool damage)
+        /// <summary>Aims from where both units are when this lunge starts. A buff eases to the ally and bounces back; the dust kicks up as the lunge leaves.</summary>
+        private void StartAbilityLunge(UnitView source, UnitView target, float windup, float lunge, float hold, float back, bool buff, float scale)
         {
             var from = source.transform.position;
             var to = target.transform.position;
@@ -343,12 +422,30 @@ namespace DesertFighters.Presentation
             var contact = toTarget.magnitude > abilityStandOff ? to - toTarget.normalized * abilityStandOff : from;
             var tilt = source.Team == TeamTypeEnum.Player ? abilityWindupTilt : -abilityWindupTilt;
             var arc = Random.Range(abilityArcHeight.x, abilityArcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
-            source.Animation.PlayClash(contact, abilityWindupDistance, tilt, arc, windup, lunge, hold, back);
 
-            if (damage)
+            if (buff)
             {
-                BoardClock.After(windup + lunge, () => PlayClashEffect((contact + to) * 0.5f), this);
+                source.Animation.PlayClash(contact, abilityWindupDistance, tilt, arc, windup, lunge, hold, back, buffLungeEase, buffReturnEase);
             }
+            else
+            {
+                source.Animation.PlayClash(contact, abilityWindupDistance, tilt, arc, windup, lunge, hold, back);
+            }
+
+            BoardClock.After(windup, () => KickDust(source, toTarget.x >= 0f, scale), this);
+        }
+
+        private void KickDust(UnitView view, bool lungingRight, float scale)
+        {
+            lungeDust.Play(view.Animation.transform.position, lungingRight, scale, this);
+        }
+
+        /// <summary>The wind-up ends: trails start and both units kick up dust behind them.</summary>
+        private void StartClashLunge()
+        {
+            SetTrailEmitting(true);
+            KickDust(attacker, clashPoint.x >= attacker.transform.position.x, speedScale);
+            KickDust(target, clashPoint.x >= target.transform.position.x, speedScale);
         }
 
         /// <summary>Keeps the board's next step waiting at least this long from now.</summary>
@@ -363,26 +460,34 @@ namespace DesertFighters.Presentation
             holdTween = BoardClock.After(seconds, () => { }, this);
         }
 
-        private float GetSpeedScale(float stepsPerSecond)
+        /// <summary>The share of the x1 times that plays at this speed: 1 at x1 and below, less above.</summary>
+        public float GetSpeedScale(float stepsPerSecond)
         {
             return Mathf.Clamp(referenceStepsPerSecond / stepsPerSecond, MIN_SPEED_SCALE, 1f);
         }
 
-        private void StartClashMove(UnitView view, float windup, float lunge, float shake)
+        private void StartClashMove(UnitView view, float windup, float lunge)
         {
             var position = view.transform.position;
             var contact = clashPoint - (clashPoint - position).normalized * contactStandOff;
             var tilt = view.Team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
             var arc = Random.Range(arcHeight.x, arcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
-            view.Animation.PlayClash(contact, windupDistance, tilt, arc, windup, lunge, shake, returnSeconds * speedScale);
+            var backTilt = view.Team == TeamTypeEnum.Player ? knockbackTilt : -knockbackTilt;
+            view.Animation.PlayClashKnockback(contact, windupDistance, tilt, arc, windup, lunge, clashLungeEase, knockbackDistance, backTilt, knockbackSeconds * speedScale, knockbackEase, returnSeconds * speedScale);
         }
 
-        /// <summary>The units meet: the trails stop, sparks fly, and a killing blow freezes the frame.</summary>
+        /// <summary>The units meet: the trails stop, the impact plays (with the killing-blow effect on top when the clash kills), and a killing blow freezes the frame.</summary>
         private void PlayImpact()
         {
             impactPlayed = true;
             SetTrailEmitting(false);
-            PlayClashEffect(clashPoint);
+            clashImpact.Play(clashPoint, 1f / speedScale);
+
+            if (killingClash)
+            {
+                killingBlowImpact.Play(clashPoint, 1f / speedScale);
+            }
+
             StartFreeze(profile.FreezeSeconds * speedScale);
         }
 
@@ -391,28 +496,6 @@ namespace DesertFighters.Presentation
         {
             var degrees = Mathf.Sin(2f * Mathf.PI * profile.ShakeCycles * progress) * profile.ShakeDegrees * (1f - progress);
             cameraRig.localRotation = Quaternion.Euler(0f, 0f, degrees);
-        }
-
-        private void PlayClashEffect(Vector3 point)
-        {
-            var effect = clashPool[nextClashEffect];
-            nextClashEffect = (nextClashEffect + 1) % clashPool.Count;
-            effect.transform.position = point;
-            AimSparkJets(effect.transform);
-            effect.Play(true);
-        }
-
-        private void AimSparkJets(Transform effect)
-        {
-            for (var i = 0; i < effect.childCount; i++)
-            {
-                var child = effect.GetChild(i);
-
-                if (child.name.StartsWith(SPARK_JET_PREFIX, StringComparison.Ordinal))
-                {
-                    child.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
-                }
-            }
         }
 
         /// <summary>Real time, so it ends even though the board's clock stops with Time.timeScale.</summary>
@@ -496,14 +579,9 @@ namespace DesertFighters.Presentation
             }
         }
 
+        /// <summary>The trails only: the impact effects take their speed when they play.</summary>
         private void SetSimulationSpeed(float speed)
         {
-            foreach (var system in clashSystems)
-            {
-                var main = system.main;
-                main.simulationSpeed = speed;
-            }
-
             SetTrailSpeed(attacker, speed);
             SetTrailSpeed(target, speed);
         }

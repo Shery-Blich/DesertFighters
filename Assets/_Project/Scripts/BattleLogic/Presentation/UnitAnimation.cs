@@ -113,26 +113,50 @@ namespace DesertFighters.Presentation
             moveTween = Unit.DOMove(position, duration).SetEase(Ease.InOutSine).OnBoardClock(this);
         }
 
-        /// <summary>Winds up away from the contact point (tilting), lunges to it along a sideways arc, holds there, and springs back. arc is how far the lunge bows (its sign picks the side). Times are in seconds.</summary>
-        public void PlayClash(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupSeconds, float lungeSeconds, float holdSeconds, float returnSeconds)
+        /// <summary>Winds up away from the contact point (tilting), lunges to it along a sideways arc, holds there, and springs back. arc is how far the lunge bows (its sign picks the side). Times are in seconds. The eases default to the attack's: an elastic lunge and an expo return.</summary>
+        public void PlayClash(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupSeconds, float lungeSeconds, float holdSeconds, float returnSeconds, Ease lungeEase = Ease.InOutElastic, Ease returnEase = Ease.OutExpo)
+        {
+            clashTween = StartLunge(contactPoint, windupDistance, tilt, arc, windupSeconds, lungeSeconds, lungeEase, out _)
+                .AppendInterval(holdSeconds)
+                .Append(DOTween.To(() => clashOffset, value => clashOffset = value, Vector3.zero, returnSeconds).SetEase(returnEase))
+                .OnBoardClock(this);
+        }
+
+        /// <summary>Like PlayClash, but with no hold at the contact point: the impact knocks the unit back knockbackDistance against the way it arrived (the end of its arc), rotating it back by knockbackTilt degrees (same sign as tilt: leaning away from the hit), then it returns upright to its slot from there.</summary>
+        public void PlayClashKnockback(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupSeconds, float lungeSeconds, Ease lungeEase, float knockbackDistance, float knockbackTilt, float knockbackSeconds, Ease knockbackEase, float returnSeconds)
+        {
+            var sequence = StartLunge(contactPoint, windupDistance, tilt, arc, windupSeconds, lungeSeconds, lungeEase, out var arrival);
+            var contact = contactPoint - Unit.position;
+            var knockedBack = contact - arrival * knockbackDistance;
+
+            clashTween = sequence
+                .Append(DOTween.To(() => clashOffset, value => clashOffset = value, knockedBack, knockbackSeconds).SetEase(knockbackEase))
+                .Join(DOTween.To(() => clashTilt, value => clashTilt = value, knockbackTilt, knockbackSeconds).SetEase(knockbackEase))
+                .Append(DOTween.To(() => clashOffset, value => clashOffset = value, Vector3.zero, returnSeconds).SetEase(Ease.OutExpo))
+                .Join(DOTween.To(() => clashTilt, value => clashTilt = value, 0f, returnSeconds).SetEase(Ease.OutExpo))
+                .OnBoardClock(this);
+        }
+
+        /// <summary>The wind-up and the lunge to the contact point; ends with the unit at contact. arrival is the direction it is moving as it gets there.</summary>
+        private Sequence StartLunge(Vector3 contactPoint, float windupDistance, float tilt, float arc, float windupSeconds, float lungeSeconds, Ease lungeEase, out Vector3 arrival)
         {
             var contact = contactPoint - Unit.position;
             var windup = -contact.normalized * windupDistance;
             var lungeDirection = (contact - windup).normalized;
             var bow = new Vector3(-lungeDirection.y, lungeDirection.x, 0f) * arc;
 
+            // The path is lerp(windup, contact, t) + bow * sin(pi t); at t = 1 its slope is (contact - windup) - pi * bow.
+            arrival = ((contact - windup) - Mathf.PI * bow).normalized;
+
             clashTween?.Kill();
             clashOffset = Vector3.zero;
             clashTilt = 0f;
-            clashTween = DOTween.Sequence()
+            return DOTween.Sequence()
                 .Append(DOTween.To(() => clashOffset, value => clashOffset = value, windup, windupSeconds).SetEase(Ease.OutCubic))
                 .Join(DOTween.To(() => clashTilt, value => clashTilt = value, tilt, windupSeconds).SetEase(Ease.OutCubic))
-                .Append(DOVirtual.Float(0f, 1f, lungeSeconds, eased => clashOffset = Vector3.LerpUnclamped(windup, contact, eased) + bow * Mathf.Sin(Mathf.PI * Mathf.Clamp01(eased))).SetEase(Ease.InOutElastic))
+                .Append(DOVirtual.Float(0f, 1f, lungeSeconds, eased => clashOffset = Vector3.LerpUnclamped(windup, contact, eased) + bow * Mathf.Sin(Mathf.PI * Mathf.Clamp01(eased))).SetEase(lungeEase))
                 .Join(DOTween.To(() => clashTilt, value => clashTilt = value, 0f, lungeSeconds).SetEase(Ease.OutCubic))
-                .AppendCallback(() => clashOffset = contact)
-                .AppendInterval(holdSeconds)
-                .Append(DOTween.To(() => clashOffset, value => clashOffset = value, Vector3.zero, returnSeconds).SetEase(Ease.OutExpo))
-                .OnBoardClock(this);
+                .AppendCallback(() => clashOffset = contact);
         }
 
         /// <summary>Tints the body with the colour and fades back. PlayHitFlash fills it instead.</summary>

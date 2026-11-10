@@ -2127,6 +2127,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SwordClash
       objectReference: {fileID: 0}
+    - target: {fileID: 7334206713995515502, guid: 656601d5fa6e0754eac3d77d9a0489f4, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2135,11 +2139,6 @@ PrefabInstance:
 --- !u!4 &709814906 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3962453110219079767, guid: 656601d5fa6e0754eac3d77d9a0489f4, type: 3}
-  m_PrefabInstance: {fileID: 709814905}
-  m_PrefabAsset: {fileID: 0}
---- !u!198 &709814907 stripped
-ParticleSystem:
-  m_CorrespondingSourceObject: {fileID: 4512048498876607023, guid: 656601d5fa6e0754eac3d77d9a0489f4, type: 3}
   m_PrefabInstance: {fileID: 709814905}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &778518963
@@ -2818,19 +2817,65 @@ MonoBehaviour:
   cameraRig: {fileID: 366216068}
   cameraFitter: {fileID: 330585548}
   vfxRoot: {fileID: 830201830}
-  clashEffect: {fileID: 709814907}
-  clashPoolSize: 3
+  effectSortingOrder: 20
+  clashImpact:
+    <Prefab>k__BackingField: {fileID: 500345726442012828, guid: 50a810bfd70577b41a2d43ae0241ea2d, type: 3}
+    <Scale>k__BackingField: 0.5
+    <PoolSize>k__BackingField: 2
+  killingBlowImpact:
+    <Prefab>k__BackingField: {fileID: 85941164691198867, guid: bad3cf055489f0e4e9cd51bd9cdb7008, type: 3}
+    <Scale>k__BackingField: 2.4
+    <PoolSize>k__BackingField: 2
+  abilityTriggerEffect:
+    <Prefab>k__BackingField: {fileID: 467751860875805754, guid: 7c6d9bb9c8994364dbe5ba2e32dd4d13, type: 3}
+    <Scale>k__BackingField: 2
+    <PoolSize>k__BackingField: 3
+  hpLossEffect:
+    <Prefab>k__BackingField: {fileID: 8782009059513614302, guid: 171dda363e9efd94ca9bc63e38ca9658, type: 3}
+    <Scale>k__BackingField: 2
+    <PoolSize>k__BackingField: 3
+  atkLossEffect:
+    <Prefab>k__BackingField: {fileID: 5586783540032275536, guid: 6e57a3cf9435eb14fb9928fa4ee60c63, type: 3}
+    <Scale>k__BackingField: 2
+    <PoolSize>k__BackingField: 3
+  lungeDust:
+    <Frames>k__BackingField:
+    - {fileID: 2060388306, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -1145064619, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 391179047, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -940721666, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 1337217527, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 762030821, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 564560293, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 903421477, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -36962755, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -436869910, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -1605466391, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 1228728561, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -1322446512, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: 181361914, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    - {fileID: -2125391795, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
+    <Seconds>k__BackingField: 0.5
+    <Scale>k__BackingField: 0.5
+    <FootOffset>k__BackingField: {x: -0.3, y: -1}
+    <SortingOrder>k__BackingField: -1
+    <PoolSize>k__BackingField: 3
   referenceStepsPerSecond: 2
   windupSeconds: 0.32
-  lungeSeconds: 0.093
-  shakeSeconds: 0.128
-  returnSeconds: 0.2
+  lungeSeconds: 2
+  shakeSeconds: 2
+  knockbackSeconds: 0.15
+  returnSeconds: 2
   popupGapSeconds: 0.107
   popupSeconds: 0.9
+  settleSeconds: 0.15
   windupDistance: 1.2
   windupTilt: 12
   contactStandOff: 0.45
-  arcHeight: {x: 0.3, y: 3}
+  arcHeight: {x: -2, y: 2}
+  knockbackDistance: 0.8
+  knockbackEase: 18
+  clashLungeEase: 17
   killingBlow:
     <ZoomOut>k__BackingField: 1.04
     <ZoomIn>k__BackingField: 0.98
@@ -2847,20 +2892,22 @@ MonoBehaviour:
     <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.1}
   repeatSpeedUp: 0.931
   minRepeatScale: 0.4
-  deathSeconds: 0.21
-  deathArcHeight: {x: 1.5, y: 3}
-  deathTurns: {x: 1, y: 2}
+  deathSeconds: 0.5
+  deathArcHeight: {x: 3, y: 4}
+  deathTurns: {x: 1, y: 4}
   deathRestTilt: -90
   deathFlip: 1
   deathRestOffset: {x: 0, y: 0.4, z: 0}
   abilityWindupSeconds: 0.12
-  abilityLungeSeconds: 0.1
+  abilityLungeSeconds: 0.15
   abilityHoldSeconds: 0.05
-  abilityReturnSeconds: 0.15
-  abilityWindupDistance: 0.5
-  abilityWindupTilt: 8
+  abilityReturnSeconds: 0.2
+  abilityWindupDistance: 0.8
+  abilityWindupTilt: 20
   abilityStandOff: 1.2
   abilityArcHeight: {x: 0.2, y: 0.6}
+  buffLungeEase: 18
+  buffReturnEase: 27
 --- !u!4 &1014553248
 Transform:
   m_ObjectHideFlags: 0
