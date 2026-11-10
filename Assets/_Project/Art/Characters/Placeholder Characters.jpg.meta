@@ -29,6 +29,33 @@ TextureImporter:
   - first:
       213: 1302205687305823161
     second: Placeholder Characters_8
+  - first:
+      213: -4869219295848505169
+    second: Snake
+  - first:
+      213: -8505579741359233612
+    second: Frog
+  - first:
+      213: 997365636297677054
+    second: Fox
+  - first:
+      213: -1298491883673308755
+    second: Eagle
+  - first:
+      213: -4494423148278432579
+    second: Karakal
+  - first:
+      213: 7911616743638390229
+    second: Ram
+  - first:
+      213: 2647899433219311525
+    second: Hyena
+  - first:
+      213: 9095987464116625225
+    second: Hamster
+  - first:
+      213: -6434117940962666641
+    second: Beaver
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -137,7 +164,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Placeholder Characters_0
+      name: Snake
       rect:
         serializedVersion: 2
         x: 75
@@ -152,14 +179,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 77c71abe17c2a3fa0800000000000000
-      internalID: -5820290700626789257
+      spriteID: fa0e87149de0d6cb0800000000000000
+      internalID: -4869219295848505169
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_1
+      name: Frog
       rect:
         serializedVersion: 2
         x: 349
@@ -174,14 +201,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: e86b1b3dab53ef350800000000000000
-      internalID: 6052334025764353678
+      spriteID: 4b5268b2a4c16f980800000000000000
+      internalID: -8505579741359233612
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_2
+      name: Fox
       rect:
         serializedVersion: 2
         x: 695
@@ -196,14 +223,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 91f15365ccd59a7f0800000000000000
-      internalID: -600845943076217063
+      spriteID: ef854be03ca57dd00800000000000000
+      internalID: 997365636297677054
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_3
+      name: Eagle
       rect:
         serializedVersion: 2
         x: 1176
@@ -218,14 +245,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 68bf9deae3de8d820800000000000000
-      internalID: 2943363209963895686
+      spriteID: da1bce1f284dafde0800000000000000
+      internalID: -1298491883673308755
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_4
+      name: Karakal
       rect:
         serializedVersion: 2
         x: 1540
@@ -240,14 +267,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 4905e85f375b340e0800000000000000
-      internalID: -2286784676128468844
+      spriteID: dbc329885f990a1c0800000000000000
+      internalID: -4494423148278432579
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_5
+      name: Ram
       rect:
         serializedVersion: 2
         x: 138
@@ -262,14 +289,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 8cf7e8da45f545c60800000000000000
-      internalID: 7805968871433600968
+      spriteID: 5d55993c285bbcd60800000000000000
+      internalID: 7911616743638390229
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_6
+      name: Hyena
       rect:
         serializedVersion: 2
         x: 561
@@ -284,14 +311,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 58ec757b1110c9030800000000000000
-      internalID: 3502675785789460101
+      spriteID: 5a7cefd518a3fb420800000000000000
+      internalID: 2647899433219311525
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_7
+      name: Hamster
       rect:
         serializedVersion: 2
         x: 1040
@@ -306,14 +333,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: aa4ee431cf0c44e40800000000000000
-      internalID: 5639844822262932650
+      spriteID: 94fd310f7607b3e70800000000000000
+      internalID: 9095987464116625225
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Placeholder Characters_8
+      name: Beaver
       rect:
         serializedVersion: 2
         x: 1437
@@ -328,8 +355,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 9b36b585c2d521210800000000000000
-      internalID: 1302205687305823161
+      spriteID: f67d3f572db65b6a0800000000000000
+      internalID: -6434117940962666641
       vertices: []
       indices: 
       edges: []
@@ -348,6 +375,13 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
+      Beaver: -6434117940962666641
+      Eagle: -1298491883673308755
+      Fox: 997365636297677054
+      Frog: -8505579741359233612
+      Hamster: 9095987464116625225
+      Hyena: 2647899433219311525
+      Karakal: -4494423148278432579
       Placeholder Characters_0: -5820290700626789257
       Placeholder Characters_1: 6052334025764353678
       Placeholder Characters_2: -600845943076217063
@@ -357,6 +391,7 @@ TextureImporter:
       Placeholder Characters_6: 3502675785789460101
       Placeholder Characters_7: 5639844822262932650
       Placeholder Characters_8: 1302205687305823161
+      Ram: 7911616743638390229
       Redesined-Characters-Line-up_2_0: 982306777
       Redesined-Characters-Line-up_2_1: 497677248
       Redesined-Characters-Line-up_2_2: -312270257
@@ -366,6 +401,7 @@ TextureImporter:
       Redesined-Characters-Line-up_2_6: 1326629333
       Redesined-Characters-Line-up_2_7: -1510144019
       Redesined-Characters-Line-up_2_8: 283225722
+      Snake: -4869219295848505169
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
