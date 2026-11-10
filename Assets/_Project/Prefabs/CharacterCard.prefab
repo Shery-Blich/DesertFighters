@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 7669496259253659087}
   - component: {fileID: 5674730670555642393}
   - component: {fileID: 14567249311818498}
+  - component: {fileID: 735428710767262846}
   m_Layer: 0
   m_Name: CharacterCard
   m_TagString: Untagged
@@ -131,6 +132,23 @@ MonoBehaviour:
   hpLabel: {fileID: 1578053090434074665}
   atkLabel: {fileID: 3190451370117276354}
   group: {fileID: 7669496259253659087}
+  spring: {fileID: 735428710767262846}
+--- !u!114 &735428710767262846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1658843473246233120}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc0d5723fee61e941a207b17d8dc9d06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.PressSpring
+  pressedScale: 1.1
+  springSeconds: 0.4
+  wobbleDegrees: 8
+  wobbleSwings: 2
 --- !u!1 &3713271052747571066
 GameObject:
   m_ObjectHideFlags: 0

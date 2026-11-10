@@ -12,6 +12,7 @@ namespace DesertFighters.Presentation
     {
         private const float DRAGGED_ALPHA = 0.4f;
         private const float PREVIEW_ALPHA = 0.5f;
+        private const float FLOATING_ALPHA = 0.9f;
 
         [Header("References")]
         [Tooltip("Placeholder for the face sprite.")]
@@ -20,6 +21,8 @@ namespace DesertFighters.Presentation
         [SerializeField] private TMP_Text hpLabel;
         [SerializeField] private TMP_Text atkLabel;
         [SerializeField] private CanvasGroup group;
+        [Tooltip("Springs the card up while it is held.")]
+        [SerializeField] private PressSpring spring;
 
         private LineupArranger arranger;
         private ScrollRect scroll;
@@ -59,11 +62,20 @@ namespace DesertFighters.Presentation
             group.alpha = dragged ? DRAGGED_ALPHA : 1f;
         }
 
-        /// <summary>The copy that follows the pointer: transparent and not in the way of the pointer.</summary>
+        /// <summary>The copy that follows the pointer: lifted, slightly transparent and not in the way of the pointer.</summary>
         public void SetFloating(bool floating)
         {
-            group.alpha = floating ? 0.85f : 1f;
+            group.alpha = floating ? FLOATING_ALPHA : 1f;
             group.blocksRaycasts = !floating;
+
+            if (floating)
+            {
+                spring.Press();
+            }
+            else
+            {
+                spring.Release();
+            }
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -72,6 +84,9 @@ namespace DesertFighters.Presentation
             {
                 return;
             }
+
+            // The held card springs back: the floating copy (or the character on the board) takes over.
+            spring.Release();
 
             scrolling = Mathf.Abs(eventData.delta.y) > Mathf.Abs(eventData.delta.x);
             forwarding = true;

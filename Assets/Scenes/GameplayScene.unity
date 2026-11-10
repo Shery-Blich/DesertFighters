@@ -287,7 +287,6 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 696879308}
   - {fileID: 2009961038}
   - {fileID: 1854336420}
   - {fileID: 1421983918}
@@ -1946,6 +1945,7 @@ GameObject:
   - component: {fileID: 696879310}
   - component: {fileID: 696879312}
   - component: {fileID: 696879309}
+  - component: {fileID: 696879313}
   m_Layer: 0
   m_Name: StartButton
   m_TagString: Untagged
@@ -1966,13 +1966,13 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 512694253}
-  m_Father: {fileID: 13555524}
+  m_Father: {fileID: 1139270853}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMax: {x: 1, y: 0}
+  m_AnchoredPosition: {x: -40, y: 40}
+  m_SizeDelta: {x: 240, y: 90}
+  m_Pivot: {x: 1, y: 0}
 --- !u!114 &696879309
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2075,6 +2075,22 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &696879313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 696879307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc0d5723fee61e941a207b17d8dc9d06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.PressSpring
+  pressedScale: 0.88
+  springSeconds: 0.4
+  wobbleDegrees: 0
+  wobbleSwings: 2
 --- !u!1001 &709814905
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2861,11 +2877,11 @@ MonoBehaviour:
     <SortingOrder>k__BackingField: -1
     <PoolSize>k__BackingField: 3
   referenceStepsPerSecond: 2
-  windupSeconds: 0.32
-  lungeSeconds: 2
-  shakeSeconds: 2
+  windupSeconds: 0.2
+  lungeSeconds: 0.1
+  shakeSeconds: 0.3
   knockbackSeconds: 0.15
-  returnSeconds: 2
+  returnSeconds: 0.2
   popupGapSeconds: 0.107
   popupSeconds: 0.9
   settleSeconds: 0.15
@@ -2874,14 +2890,15 @@ MonoBehaviour:
   contactStandOff: 0.45
   arcHeight: {x: -2, y: 2}
   knockbackDistance: 0.8
+  knockbackTilt: 18
   knockbackEase: 18
   clashLungeEase: 17
   killingBlow:
-    <ZoomOut>k__BackingField: 1.04
-    <ZoomIn>k__BackingField: 0.98
-    <ShakeDegrees>k__BackingField: 0.75
+    <ZoomOut>k__BackingField: 1.06
+    <ZoomIn>k__BackingField: 0.94
+    <ShakeDegrees>k__BackingField: 2
     <ShakeCycles>k__BackingField: 3
-    <FreezeSeconds>k__BackingField: 0.08
+    <FreezeSeconds>k__BackingField: 0.1
     <PauseAfterSeconds>k__BackingField: {x: 0, y: 0}
   regular:
     <ZoomOut>k__BackingField: 1.02
@@ -2890,7 +2907,7 @@ MonoBehaviour:
     <ShakeCycles>k__BackingField: 3
     <FreezeSeconds>k__BackingField: 0
     <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.1}
-  repeatSpeedUp: 0.931
+  repeatSpeedUp: 1
   minRepeatScale: 0.4
   deathSeconds: 0.5
   deathArcHeight: {x: 3, y: 4}
@@ -3022,6 +3039,7 @@ RectTransform:
   - {fileID: 2000734462}
   - {fileID: 13555524}
   - {fileID: 1392062949}
+  - {fileID: 696879308}
   - {fileID: 102861939}
   - {fileID: 1007109570}
   m_Father: {fileID: 0}
@@ -3538,6 +3556,8 @@ MonoBehaviour:
   liftScale: 1.2
   hysteresisMargin: 0.3
   copyAlpha: 0.5
+  cardDragShade: {r: 0.55, g: 0.55, b: 0.55, a: 1}
+  sidebarEdgeMargin: 0.75
 --- !u!1 &1594492764
 GameObject:
   m_ObjectHideFlags: 0

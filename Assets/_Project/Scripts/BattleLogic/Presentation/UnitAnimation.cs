@@ -30,6 +30,16 @@ namespace DesertFighters.Presentation
         [Tooltip("How fast the swinging dies down. Lower wobbles longer.")]
         [SerializeField, Min(0f)] private float swayDamping = 9f;
 
+        [Header("Select")]
+        [Tooltip("Scale a selected unit settles at.")]
+        [SerializeField, Min(1f)] private float selectedScale = 1.15f;
+        [Tooltip("How long the select and deselect springs take, in seconds.")]
+        [SerializeField, Min(0.01f)] private float selectSeconds = 0.5f;
+        [Tooltip("Largest swing of the select wobble, in degrees.")]
+        [SerializeField, Min(0f)] private float selectWobbleDegrees = 10f;
+        [Tooltip("Full swings of the select wobble before it settles.")]
+        [SerializeField, Min(0f)] private float selectWobbleSwings = 2f;
+
         private Color baseColor = Color.white;
         private Color tint = Color.white;
         private Vector3 clashOffset;
@@ -40,7 +50,10 @@ namespace DesertFighters.Presentation
         private float flipScale = 1f;
         private float previewAlpha = 1f;
         private float liftScale = 1f;
+        private float selectScale = 1f;
+        private float selectTilt;
         private Tween moveTween;
+        private Tween selectTween;
         private Tween clashTween;
         private Tween flashTween;
         private Tween hitFlashTween;
@@ -75,6 +88,8 @@ namespace DesertFighters.Presentation
             flipScale = 1f;
             previewAlpha = 1f;
             liftScale = 1f;
+            selectScale = 1f;
+            selectTilt = 0f;
             isLifted = false;
             swayAngle = 0f;
             swayVelocity = 0f;
@@ -97,6 +112,24 @@ namespace DesertFighters.Presentation
             liftScale = lifted ? scale : 1f;
             sortingGroup.sortingOrder = lifted ? LIFTED_SORTING_ORDER : 0;
             Apply();
+        }
+
+        /// <summary>Springs up to the selected scale with a wobble, or springs back down to 1.</summary>
+        public void SetSelected(bool selected)
+        {
+            selectTween?.Kill();
+            var wobble = selected ? selectWobbleDegrees : selectWobbleDegrees * 0.5f;
+            var swings = selectWobbleSwings;
+            var startTilt = selectTilt;
+
+            selectTween = DOTween.Sequence()
+                .Insert(0f, DOTween.To(() => selectScale, value => selectScale = value, selected ? selectedScale : 1f, selectSeconds).SetEase(selected ? Ease.OutElastic : Ease.OutBack))
+                .Insert(0f, DOVirtual.Float(0f, 1f, selectSeconds, t =>
+                {
+                    var decay = (1f - t) * (1f - t);
+                    selectTilt = startTilt * decay + wobble * Mathf.Sin(t * swings * 2f * Mathf.PI) * decay;
+                }).SetEase(Ease.Linear))
+                .OnBoardClock(this);
         }
 
         /// <summary>Drops any slide or death flight in progress.</summary>
@@ -254,8 +287,8 @@ namespace DesertFighters.Presentation
             var sway = Quaternion.Euler(0f, 0f, swayAngle);
             var pivot = Vector3.up * swayPivotHeight;
             transform.localPosition = clashOffset + pivot - sway * pivot;
-            transform.localRotation = Quaternion.Euler(0f, 0f, clashTilt + deathTilt + swayAngle);
-            var scale = Vector3.one * ((1f + pulse) * liftScale);
+            transform.localRotation = Quaternion.Euler(0f, 0f, clashTilt + deathTilt + swayAngle + selectTilt);
+            var scale = Vector3.one * ((1f + pulse) * liftScale * selectScale);
             scale.x *= flipScale;
             transform.localScale = scale;
 

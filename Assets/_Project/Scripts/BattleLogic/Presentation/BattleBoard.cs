@@ -56,6 +56,9 @@ namespace DesertFighters.Presentation
         /// <summary>A drag reorders this list, not the views' places in the controller.</summary>
         private readonly List<UnitView> playerSetupOrder = new List<UnitView>();
 
+        /// <summary>The enemy views by slot as the setup shows them. Never reordered.</summary>
+        private readonly List<UnitView> enemySetupOrder = new List<UnitView>();
+
         /// <summary>Fallen units stay on the board behind the living, oldest first, so the latest lies in the last slot.</summary>
         private readonly List<UnitView> playerFallen = new List<UnitView>();
         private readonly List<UnitView> enemyFallen = new List<UnitView>();
@@ -92,6 +95,8 @@ namespace DesertFighters.Presentation
         public bool IsPaused { get; private set; }
 
         public IReadOnlyList<UnitView> PlayerSetupViews => playerSetupOrder;
+
+        public IReadOnlyList<UnitView> EnemySetupViews => enemySetupOrder;
 
         public float StepsPerSecond
         {
@@ -160,6 +165,7 @@ namespace DesertFighters.Presentation
             allViews.AddRange(views.PlayerViews);
             allViews.AddRange(views.EnemyViews);
             allViews.Add(views.CopyView);
+            allViews.Add(views.LiftView);
         }
 
         /// <summary>Its battle start redraws both lineups, which looks the same as the setup that may be showing. characters is the set the script was run with; it gives the ability texts.</summary>
@@ -256,6 +262,31 @@ namespace DesertFighters.Presentation
             views.CopyView.gameObject.SetActive(false);
         }
 
+        /// <summary>A character held under the pointer (a sidebar card drag over the board). Move it with its Animation.</summary>
+        public UnitView ShowLifted(StartingUnit unit, Vector3 position)
+        {
+            var view = views.LiftView;
+            Fill(view, TeamTypeEnum.Player, 0, -1, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+            view.Animation.SetPosition(position);
+            return view;
+        }
+
+        public void HideLifted()
+        {
+            views.LiftView.gameObject.SetActive(false);
+        }
+
+        /// <summary>The ability window of a setup slot, open until HideSlotAbilities.</summary>
+        public void ShowSlotAbilities(TeamTypeEnum team, int slot, string text)
+        {
+            callouts.ShowHeld(team, slot, text);
+        }
+
+        public void HideSlotAbilities(TeamTypeEnum team, int slot)
+        {
+            callouts.Hide(team, slot);
+        }
+
         /// <summary>Ignored when no script is playing (setup).</summary>
         public void SetPaused(bool paused)
         {
@@ -266,6 +297,7 @@ namespace DesertFighters.Presentation
         private void HideAll()
         {
             playerSetupOrder.Clear();
+            enemySetupOrder.Clear();
             playerFallen.Clear();
             enemyFallen.Clear();
             justDied.Clear();
@@ -380,10 +412,7 @@ namespace DesertFighters.Presentation
                 characterIds[unit.UnitId] = unit.CharacterId;
                 GetOrder(unit.Team).Add(unit.UnitId);
 
-                if (isPlayer)
-                {
-                    playerSetupOrder.Add(view);
-                }
+                (isPlayer ? playerSetupOrder : enemySetupOrder).Add(view);
             }
         }
 
@@ -611,7 +640,7 @@ namespace DesertFighters.Presentation
             return team == TeamTypeEnum.Player ? playerFallen : enemyFallen;
         }
 
-        private Vector3 GetSlotPosition(TeamTypeEnum team, int slot)
+        public Vector3 GetSlotPosition(TeamTypeEnum team, int slot)
         {
             return GetAnchors(team)[slot].position;
         }

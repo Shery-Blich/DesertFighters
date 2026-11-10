@@ -45,9 +45,10 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
 | Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/InventorySidebar.cs`, `CharacterCard.cs` |
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
+| The press spring on UI (Start button, sidebar cards) | `BattleLogic/Presentation/PressSpring.cs` |
 | All setup drags (reorder, bench, replace from a card, append) | `BattleLogic/Presentation/LineupArranger.cs` |
 | Stat labels, sprite and fit on the body, popups | `BattleLogic/Presentation/UnitView.cs` |
-| Unit animations (move, lunge, flash, pulse, death, drag lift, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
+| Unit animations (move, lunge, flash, pulse, death, drag lift, select spring, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
 | Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/CharacterArtCatalog.cs` |
 | The Character Editor window (list, dirty, save, rename, delete, play) | `Editor/CharacterEditorWindow.cs` |
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |

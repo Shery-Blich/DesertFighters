@@ -55,15 +55,36 @@ namespace DesertFighters.Presentation
 
         public void Show(TeamTypeEnum team, int slot, string text, float seconds)
         {
-            var callouts = team == TeamTypeEnum.Player ? playerCallouts : enemyCallouts;
-
-            if (slot < 0 || slot >= callouts.Count)
+            if (TryGet(team, slot, out var callout))
             {
-                return;
+                callout.Show(text, seconds);
+                LateUpdate();
             }
+        }
 
-            callouts[slot].Show(text, seconds);
-            LateUpdate();
+        /// <summary>Stays open until Hide (a selected unit's window).</summary>
+        public void ShowHeld(TeamTypeEnum team, int slot, string text)
+        {
+            if (TryGet(team, slot, out var callout))
+            {
+                callout.ShowHeld(text);
+                LateUpdate();
+            }
+        }
+
+        public void Hide(TeamTypeEnum team, int slot)
+        {
+            if (TryGet(team, slot, out var callout))
+            {
+                callout.Hide();
+            }
+        }
+
+        private bool TryGet(TeamTypeEnum team, int slot, out AbilityCallout callout)
+        {
+            var callouts = team == TeamTypeEnum.Player ? playerCallouts : enemyCallouts;
+            callout = slot >= 0 && slot < callouts.Count ? callouts[slot] : null;
+            return callout != null;
         }
 
         public void HideAll()

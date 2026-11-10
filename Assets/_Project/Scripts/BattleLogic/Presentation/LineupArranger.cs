@@ -1,10 +1,14 @@
+using System.Collections.Generic;
 using DesertFighters.Data;
+using DesertFighters.Simulation;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The single owner of every setup drag: a unit to another slot (reorder) or to the sidebar (bench), a sidebar card to a slot (replace) or past the last unit (append).</summary>
+    /// <summary>The single owner of every setup drag: a unit to another slot (reorder) or to the sidebar (bench), a sidebar card to a slot (replace) or past the last unit (append). A click on any unit, player or enemy, selects it and opens its ability window; a press anywhere else closes it.</summary>
     [RequireComponent(typeof(Collider2D))]
     public sealed class LineupArranger : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
@@ -31,7 +35,21 @@ namespace DesertFighters.Presentation
         [Header("Copy")]
         [SerializeField, Range(0f, 1f)] private float copyAlpha = 0.5f;
 
+        [Header("Card drag")]
+        [Tooltip("The character held over the board stays at least this far right of the sidebar's right edge, in world units, so it never covers the sidebar.")]
+        [SerializeField, Min(0f)] private float sidebarEdgeMargin = 0.75f;
+
+        private readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
+        private PointerEventData raycastPointer;
         private Collider2D dropArea;
+        private UnitView liftView;
+        private UnitView selectedView;
+        private TeamTypeEnum selectedTeam;
+        private int selectedSlot = -1;
+        private Vector2 pressPosition;
+        private bool pressOverUi;
+        private bool pressDragged;
+        private bool proxyShown;
         private UnitView dragView;
         private UnitView copyView;
         private OwnedCharacter dragEntry;
@@ -62,22 +80,75 @@ namespace DesertFighters.Presentation
         {
             if (board != null && sidebar != null)
             {
+                Deselect();
                 CancelDrag();
+            }
+        }
+
+        private void Update()
+        {
+            UpdateSelection();
+        }
+
+        /// <summary>A press anywhere but on the selected unit closes it; a press and release on a unit without dragging selects it (or closes it when it is the selected one). Presses on the UI never select.</summary>
+        private void UpdateSelection()
+        {
+            var pointer = Pointer.current;
+
+            if (pointer == null)
+            {
+                return;
+            }
+
+            var position = pointer.position.ReadValue();
+
+            if (pointer.press.wasPressedThisFrame)
+            {
+                pressPosition = position;
+                pressDragged = false;
+                pressOverUi = IsOverUi(position);
+
+                if (selectedView != null && (pressOverUi || !IsTouched(position, selectedTeam, selectedSlot)))
+                {
+                    Deselect();
+                }
+            }
+
+            if (!pointer.press.wasReleasedThisFrame || pressDragged || dragging || pressOverUi)
+            {
+                return;
+            }
+
+            var threshold = EventSystem.current != null ? EventSystem.current.pixelDragThreshold : 0;
+
+            if ((position - pressPosition).sqrMagnitude > threshold * threshold || !FindTouchedUnit(position, out var team, out var slot))
+            {
+                return;
+            }
+
+            if (selectedView != null && team == selectedTeam && slot == selectedSlot)
+            {
+                Deselect();
+            }
+            else
+            {
+                Select(team, slot);
             }
         }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (dragging || board.PlayerSetupViews.Count == 0)
+            pressDragged = true;
+            Deselect();
+
+            if (dragging)
             {
                 return;
             }
 
-            var press = ToWorld(eventData.pressPosition);
-            var slot = NearestSlot(press, board.PlayerSetupViews.Count);
-            var touchRadius = GetTouchRadius();
+            var slot = FindTouchedSlot(TeamTypeEnum.Player, ToWorld(eventData.pressPosition));
 
-            if (Vector2.Distance(press, board.GetPlayerSlotPosition(slot)) > touchRadius)
+            if (slot < 0)
             {
                 return;
             }
@@ -128,7 +199,7 @@ namespace DesertFighters.Presentation
             EndDrag();
         }
 
-        /// <summary>Called by a card in the sidebar. Replaces the unit in the target slot, or appends past the last unit.</summary>
+        /// <summary>Called by a card in the sidebar. Inside the sidebar a copy of the card follows the pointer; over the board the character does, and replaces the unit in the target slot, or goes past the last unit. Dropped anywhere else, nothing changes.</summary>
         public void BeginCardDrag(CharacterCard card, PointerEventData eventData)
         {
             if (!enabled || dragging)
@@ -136,13 +207,14 @@ namespace DesertFighters.Presentation
                 return;
             }
 
+            pressDragged = true;
+            Deselect();
             dragging = true;
             isCardDrag = true;
             dragPointerId = eventData.pointerId;
             dragEntry = card.Entry;
             targetSlot = -1;
             sidebar.SetDragged(dragEntry.InstanceId);
-            sidebar.BeginProxy(dragEntry, eventData.position);
             StartPreview();
             UpdatePointer(eventData.position);
         }
@@ -217,10 +289,32 @@ namespace DesertFighters.Presentation
             return dragging && eventData.pointerId == dragPointerId;
         }
 
-        /// <summary>Half the smallest distance between neighbouring occupied slots, so uneven spacing never makes two touch areas overlap. A single unit uses a fixed radius.</summary>
-        private float GetTouchRadius()
+        /// <summary>True when the topmost thing under the point is UI (the sidebar, a button, a panel).</summary>
+        private bool IsOverUi(Vector2 screenPosition)
         {
-            var count = board.PlayerSetupViews.Count;
+            var eventSystem = EventSystem.current;
+
+            if (eventSystem == null)
+            {
+                return false;
+            }
+
+            raycastPointer ??= new PointerEventData(eventSystem);
+            raycastPointer.position = screenPosition;
+            raycastResults.Clear();
+            eventSystem.RaycastAll(raycastPointer, raycastResults);
+            return raycastResults.Count > 0 && raycastResults[0].module is GraphicRaycaster;
+        }
+
+        private IReadOnlyList<UnitView> GetSetupViews(TeamTypeEnum team)
+        {
+            return team == TeamTypeEnum.Player ? board.PlayerSetupViews : board.EnemySetupViews;
+        }
+
+        /// <summary>Half the smallest distance between neighbouring occupied slots, so uneven spacing never makes two touch areas overlap. A single unit uses a fixed radius.</summary>
+        private float GetTouchRadius(TeamTypeEnum team)
+        {
+            var count = GetSetupViews(team).Count;
 
             if (count < 2)
             {
@@ -231,20 +325,130 @@ namespace DesertFighters.Presentation
 
             for (var slot = 0; slot < count - 1; slot++)
             {
-                smallest = Mathf.Min(smallest, Vector2.Distance(board.GetPlayerSlotPosition(slot), board.GetPlayerSlotPosition(slot + 1)));
+                smallest = Mathf.Min(smallest, Vector2.Distance(board.GetSlotPosition(team, slot), board.GetSlotPosition(team, slot + 1)));
             }
 
             return smallest * TOUCH_RADIUS_FRACTION;
         }
 
-        private int NearestSlot(Vector2 point, int slotCount)
+        /// <summary>The team's setup unit under the world point, or -1.</summary>
+        private int FindTouchedSlot(TeamTypeEnum team, Vector2 point)
+        {
+            var count = GetSetupViews(team).Count;
+
+            if (count == 0)
+            {
+                return -1;
+            }
+
+            var slot = NearestSlot(team, point, count);
+
+            return Vector2.Distance(point, board.GetSlotPosition(team, slot)) <= GetTouchRadius(team) ? slot : -1;
+        }
+
+        /// <summary>The setup unit of either team under the screen point; the nearer one when both are in reach.</summary>
+        private bool FindTouchedUnit(Vector2 screenPosition, out TeamTypeEnum team, out int slot)
+        {
+            var point = ToWorld(screenPosition);
+            var playerSlot = FindTouchedSlot(TeamTypeEnum.Player, point);
+            var enemySlot = FindTouchedSlot(TeamTypeEnum.Enemy, point);
+
+            if (playerSlot >= 0 && (enemySlot < 0 || Vector2.Distance(point, board.GetSlotPosition(TeamTypeEnum.Player, playerSlot)) <= Vector2.Distance(point, board.GetSlotPosition(TeamTypeEnum.Enemy, enemySlot))))
+            {
+                team = TeamTypeEnum.Player;
+                slot = playerSlot;
+                return true;
+            }
+
+            team = TeamTypeEnum.Enemy;
+            slot = enemySlot;
+            return enemySlot >= 0;
+        }
+
+        private bool IsTouched(Vector2 screenPosition, TeamTypeEnum team, int slot)
+        {
+            return FindTouchedUnit(screenPosition, out var touchedTeam, out var touchedSlot) && touchedTeam == team && touchedSlot == slot;
+        }
+
+        private void Select(TeamTypeEnum team, int slot)
+        {
+            var characterId = team == TeamTypeEnum.Player ? changes.Lineup[slot].CharacterId : slot < changes.Enemy.Count ? changes.Enemy[slot] : null;
+
+            if (characterId == null)
+            {
+                return;
+            }
+
+            Deselect();
+            selectedTeam = team;
+            selectedSlot = slot;
+            selectedView = GetSetupViews(team)[slot];
+            selectedView.Animation.SetSelected(true);
+            board.ShowSlotAbilities(team, slot, changes.DescribeAbilities(characterId));
+        }
+
+        private void Deselect()
+        {
+            if (selectedView == null)
+            {
+                return;
+            }
+
+            selectedView.Animation.SetSelected(false);
+            board.HideSlotAbilities(selectedTeam, selectedSlot);
+            selectedView = null;
+            selectedSlot = -1;
+        }
+
+        /// <summary>Above the pointer, like a lifted unit, but never left of the sidebar's right edge (the left edge of the board camera's view).</summary>
+        private Vector3 GetCardLiftPosition(Vector2 screenPosition)
+        {
+            var point = ToWorld(screenPosition) + Vector3.up * liftOffset;
+            var edge = ToWorld(new Vector2(worldCamera.pixelRect.xMin, screenPosition.y)).x;
+            point.x = Mathf.Max(point.x, edge + sidebarEdgeMargin);
+            return point;
+        }
+
+        private void ShowLift(Vector2 screenPosition)
+        {
+            var position = GetCardLiftPosition(screenPosition);
+
+            if (liftView != null)
+            {
+                liftView.Animation.SetPosition(position);
+                return;
+            }
+
+            liftView = board.ShowLifted(changes.Describe(dragEntry), position);
+            liftView.Animation.SetLifted(true, liftScale);
+        }
+
+        private void HideLift()
+        {
+            if (liftView != null)
+            {
+                board.HideLifted();
+                liftView = null;
+            }
+        }
+
+        private void HideProxy()
+        {
+            if (proxyShown)
+            {
+                sidebar.EndProxy();
+                proxyShown = false;
+            }
+        }
+
+        private int NearestSlot(TeamTypeEnum team, Vector2 point, int slotCount)
         {
             var nearest = 0;
             var nearestDistance = float.MaxValue;
 
             for (var slot = 0; slot < slotCount; slot++)
             {
-                var distance = SlotDistance(slot, point);
+                var distance = Vector2.Distance(point, board.GetSlotPosition(team, slot));
 
                 if (distance < nearestDistance)
                 {
@@ -269,20 +473,43 @@ namespace DesertFighters.Presentation
         private void UpdatePointer(Vector2 screenPosition)
         {
             var point = ToWorld(screenPosition);
+            var wasOverSidebar = overSidebar;
             overSidebar = sidebar.IsOver(screenPosition);
 
             if (isCardDrag)
             {
-                sidebar.MoveProxy(screenPosition);
                 overBoard = !overSidebar && dropArea.OverlapPoint(point);
 
-                if (overBoard)
+                // Inside the sidebar a copy of the card follows the pointer; past it, the character takes its place.
+                if (overSidebar)
                 {
-                    UpdateTarget(point, GetCardSlotCount());
+                    HideLift();
+
+                    if (wasOverSidebar && proxyShown)
+                    {
+                        sidebar.MoveProxy(screenPosition);
+                    }
+                    else
+                    {
+                        sidebar.BeginProxy(dragEntry, screenPosition);
+                        proxyShown = true;
+                    }
+
+                    targetSlot = -1;
                 }
                 else
                 {
-                    targetSlot = -1;
+                    HideProxy();
+                    ShowLift(screenPosition);
+
+                    if (overBoard)
+                    {
+                        UpdateTarget(point, GetCardSlotCount());
+                    }
+                    else
+                    {
+                        targetSlot = -1;
+                    }
                 }
             }
             else
@@ -305,7 +532,7 @@ namespace DesertFighters.Presentation
         /// <summary>Switches only once another slot is clearly closer than the current target.</summary>
         private void UpdateTarget(Vector2 pointer, int slotCount)
         {
-            var nearest = NearestSlot(pointer, slotCount);
+            var nearest = NearestSlot(TeamTypeEnum.Player, pointer, slotCount);
 
             if (targetSlot < 0)
             {
@@ -468,9 +695,10 @@ namespace DesertFighters.Presentation
             }
 
             HideCopy();
+            HideLift();
+            HideProxy();
             sidebar.HideGhost();
             sidebar.ClearDragged();
-            sidebar.EndProxy();
             dragging = false;
             dragView = null;
             dragEntry = null;

@@ -23,7 +23,10 @@ namespace DesertFighters.Presentation
 
         public RectTransform Rect => (RectTransform)transform;
 
-        public bool IsActive => BoardClock.IsRunning(tween);
+        /// <summary>Held: shown until Hide is called (a selected unit's window).</summary>
+        private bool held;
+
+        public bool IsActive => held || BoardClock.IsRunning(tween);
 
         private void OnDestroy()
         {
@@ -33,14 +36,8 @@ namespace DesertFighters.Presentation
         /// <summary>Shown for seconds in all, fades included. The size is laid out at once, so it can be placed in the same frame.</summary>
         public void Show(string text, float seconds)
         {
-            tween?.Kill();
-            label.text = breakAfterTrigger ? text.Replace(" -> ", " ->\n") : text;
-            gameObject.SetActive(true);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
-
+            Open(text);
             var fade = Mathf.Min(fadeSeconds, seconds * 0.5f);
-            group.alpha = 0f;
-            transform.localScale = Vector3.one * popFromScale;
             tween = DOTween.Sequence()
                 .Insert(0f, DOTween.To(() => group.alpha, value => group.alpha = value, 1f, fade))
                 .Insert(0f, transform.DOScale(1f, fade).SetEase(Ease.OutBack))
@@ -49,11 +46,35 @@ namespace DesertFighters.Presentation
                 .OnBoardClock(this);
         }
 
+        /// <summary>Pops in and stays until Hide.</summary>
+        public void ShowHeld(string text)
+        {
+            Open(text);
+            held = true;
+            tween = DOTween.Sequence()
+                .Insert(0f, DOTween.To(() => group.alpha, value => group.alpha = value, 1f, fadeSeconds))
+                .Insert(0f, transform.DOScale(1f, fadeSeconds).SetEase(Ease.OutBack))
+                .OnBoardClock(this);
+        }
+
         public void Hide()
         {
             tween?.Kill();
             tween = null;
+            held = false;
             gameObject.SetActive(false);
+        }
+
+        /// <summary>Sets the text and lays it out at once, so it can be placed in the same frame; starts transparent and small.</summary>
+        private void Open(string text)
+        {
+            tween?.Kill();
+            held = false;
+            label.text = breakAfterTrigger ? text.Replace(" -> ", " ->\n") : text;
+            gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
+            group.alpha = 0f;
+            transform.localScale = Vector3.one * popFromScale;
         }
     }
 }

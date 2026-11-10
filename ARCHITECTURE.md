@@ -427,6 +427,7 @@ classDiagram
         +Begin(lineups, expedition, repository)
         +Reorder / Replace / Bench / Append
         +Describe(entry) StartingUnit
+        +DescribeAbilities(characterId) string
     }
     class InventorySidebar {
         +Refresh(roster, repository)
@@ -563,6 +564,8 @@ classDiagram
   - The unit nearest the press, by 2D distance (within half the smallest distance between neighbouring player anchors), is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
   - A semi-transparent copy (`BattleBoard.ShowCopy`, the `CopyView`) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
   - Unit to another slot: reorders (insert and shift) through `SetupChanges.Reorder`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Unit to the sidebar: benches it (`SetupChanges.Bench`); the preview shows a transparent card at its sorted place in the list and the units behind it slide forward. Card to a slot: replaces (`SetupChanges.Replace`); the preview shows the incoming character as the copy, the displaced unit is hidden (`BattleBoard.PreviewHidden`) while the card hovers its slot and reappears if the target changes or the drag is cancelled, and a transparent card marks where it lands on the bench. Card past the last unit (while under capacity): appends. Dropping elsewhere, or an interrupted drag, snaps everything back and removes the previews. Enemy units are not draggable.
+  - Card drag: inside the sidebar a lifted copy of the card follows the pointer (`BeginProxy`); the list is never reordered, and dropping there changes nothing. Once the pointer leaves the sidebar the copy is replaced by the character (`BattleBoard.ShowLifted`, the `LiftView`), lifted and swaying like a dragged unit, kept right of the sidebar edge (`sidebarEdgeMargin`). Sideways drags pick a card up; vertical ones scroll the list.
+  - Selecting: a press and release without a drag on any setup unit, player or enemy, selects it (`UnitAnimation.SetSelected`: a scale and wobble spring to the selected scale) and opens its ability window, held until closed (`BattleBoard.ShowSlotAbilities`). A press anywhere else, or on the UI, closes it; so does clicking it again or starting a drag. Presses are read from the Input System pointer, so enemy units need no collider.
   - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
 - **Editing:** the enemy lineup and `Play On Start` are Inspector fields on `BattleController`; the starting characters are on `ExpeditionController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
 
