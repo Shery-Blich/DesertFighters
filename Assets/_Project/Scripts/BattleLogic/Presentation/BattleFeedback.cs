@@ -33,9 +33,11 @@ namespace DesertFighters.Presentation
         [Tooltip("On the target when an ability takes atk from it.")]
         [SerializeField] private ImpactEffect atkLossEffect = new ImpactEffect();
 
-        [Header("Lunge dust")]
-        [Tooltip("Kicked up behind a unit as it lunges (clash and ability lunges).")]
-        [SerializeField] private GroundDust lungeDust = new GroundDust();
+        [Header("Lunge dust (pooled under VfxRoot)")]
+        [Tooltip("Kicked up behind a unit as it lunges (clash and ability lunges). A prefab drawn for a unit lunging right, placed at the unit's centre; it is mirrored for a unit lunging left.")]
+        [SerializeField] private ImpactEffect lungeDust = new ImpactEffect();
+        [Tooltip("Draw order of the dust: below 0 is behind the units.")]
+        [SerializeField] private int dustSortingOrder = -1;
 
         [Header("Speed")]
         [Tooltip("The speed at which the seconds of every part play as written: the HUD's x1.")]
@@ -74,7 +76,8 @@ namespace DesertFighters.Presentation
                 effect.CreatePool(vfxRoot, effectSortingOrder);
             }
 
-            lungeDust.CreatePool(vfxRoot);
+            lungeDust.CreatePool(vfxRoot, dustSortingOrder);
+            effects.Add(lungeDust);
             clash.Bind(this, cameraRig, cameraFitter, hitStop);
         }
 
@@ -192,7 +195,7 @@ namespace DesertFighters.Presentation
         /// <summary>Dust behind a unit as it lunges.</summary>
         public void KickDust(UnitView view, bool lungingRight, float speedScale)
         {
-            lungeDust.Play(view.Animation.transform.position, lungingRight, speedScale, this);
+            lungeDust.Play(view.Animation.transform.position, 1f / speedScale, !lungingRight);
         }
 
         /// <summary>The unit tumbles to its place at the back (slotPosition) and stays there on its side. The next step waits for it.</summary>
@@ -230,8 +233,6 @@ namespace DesertFighters.Presentation
             {
                 effect.Stop();
             }
-
-            lungeDust.Stop();
         }
 
         /// <summary>Keeps the board's next step waiting for secondsAtX1, shortened above x1 like everything else. Returns the real wait.</summary>

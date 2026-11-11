@@ -2854,27 +2854,10 @@ MonoBehaviour:
     <Scale>k__BackingField: 2
     <PoolSize>k__BackingField: 3
   lungeDust:
-    <Frames>k__BackingField:
-    - {fileID: 2060388306, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -1145064619, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 391179047, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -940721666, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 1337217527, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 762030821, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 564560293, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 903421477, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -36962755, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -436869910, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -1605466391, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 1228728561, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -1322446512, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: 181361914, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    - {fileID: -2125391795, guid: 64f2863e02c583540a5dcbeea276c488, type: 3}
-    <Seconds>k__BackingField: 0.5
-    <Scale>k__BackingField: 0.5
-    <FootOffset>k__BackingField: {x: -0.3, y: -1}
-    <SortingOrder>k__BackingField: -1
+    <Prefab>k__BackingField: {fileID: 7093944354672048324, guid: b2a4fe57ab3d3fc46ac06ae6bfb367c8, type: 3}
+    <Scale>k__BackingField: 1
     <PoolSize>k__BackingField: 3
+  dustSortingOrder: -1
   referenceStepsPerSecond: 2
   repeatSpeedUp: 1
   minRepeatScale: 0.4
