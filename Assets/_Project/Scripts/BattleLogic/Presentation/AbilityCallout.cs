@@ -16,8 +16,6 @@ namespace DesertFighters.Presentation
         [SerializeField, Min(0f)] private float fadeSeconds = 0.12f;
         [Tooltip("Scale it pops in from.")]
         [SerializeField, Min(0f)] private float popFromScale = 0.7f;
-        [Tooltip("Puts the effect on a second line under the trigger (\"On death ->\").")]
-        [SerializeField] private bool breakAfterTrigger = true;
 
         private Tween tween;
 
@@ -70,7 +68,7 @@ namespace DesertFighters.Presentation
         {
             tween?.Kill();
             held = false;
-            label.text = breakAfterTrigger ? text.Replace(" -> ", " ->\n") : text;
+            label.text = text;
             gameObject.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
             group.alpha = 0f;

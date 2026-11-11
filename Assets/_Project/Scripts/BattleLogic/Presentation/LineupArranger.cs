@@ -370,21 +370,20 @@ namespace DesertFighters.Presentation
             return FindTouchedUnit(screenPosition, out var touchedTeam, out var touchedSlot) && touchedTeam == team && touchedSlot == slot;
         }
 
+        /// <summary>Springs the unit up and opens its ability window, when it has any ability descriptions.</summary>
         private void Select(TeamTypeEnum team, int slot)
         {
-            var characterId = team == TeamTypeEnum.Player ? changes.Lineup[slot].CharacterId : slot < changes.Enemy.Count ? changes.Enemy[slot] : null;
-
-            if (characterId == null)
-            {
-                return;
-            }
-
             Deselect();
             selectedTeam = team;
             selectedSlot = slot;
             selectedView = GetSetupViews(team)[slot];
             selectedView.Animation.SetSelected(true);
-            board.ShowSlotAbilities(team, slot, changes.DescribeAbilities(characterId));
+            var descriptions = selectedView.AbilityDescriptions;
+
+            if (descriptions != null && descriptions.Count > 0)
+            {
+                board.ShowSlotAbilities(team, slot, string.Join("\n", descriptions));
+            }
         }
 
         private void Deselect()

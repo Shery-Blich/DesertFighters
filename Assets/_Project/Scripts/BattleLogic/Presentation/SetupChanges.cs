@@ -22,9 +22,6 @@ namespace DesertFighters.Presentation
 
         public IReadOnlyList<OwnedCharacter> Lineup => lineups.PlayerEntries;
 
-        /// <summary>The enemy character ids, front slot first.</summary>
-        public IReadOnlyList<string> Enemy => lineups.Enemy;
-
         public int Capacity => board.GetAnchorCount(TeamTypeEnum.Player);
 
         /// <summary>Called at every setup, once the lineups and the expedition are in sync.</summary>
@@ -40,26 +37,6 @@ namespace DesertFighters.Presentation
         public StartingUnit Describe(OwnedCharacter entry)
         {
             return BattleSimulator.BuildStartingUnits(TeamTypeEnum.Player, new[] { entry.CharacterId }, repository, 0)[0];
-        }
-
-        /// <summary>Every ability of the character, one per line, or "No ability".</summary>
-        public string DescribeAbilities(string characterId)
-        {
-            var abilities = repository.Contains(characterId) ? repository.Get(characterId).Abilities : null;
-
-            if (abilities == null || abilities.Count == 0)
-            {
-                return "No ability";
-            }
-
-            var lines = new string[abilities.Count];
-
-            for (var i = 0; i < abilities.Count; i++)
-            {
-                lines[i] = AbilityText.Describe(abilities[i]);
-            }
-
-            return string.Join("\n", lines);
         }
 
         public void Reorder(int from, int to)

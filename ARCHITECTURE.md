@@ -168,7 +168,7 @@ The enums live in `Data/Enums/`, one per file:
 
 ### JSON shape (one file per character, e.g. `scorpion.json`)
 
-**A character's id is its file name** without `.json` (`scorpion`). It is never written in the file, so two characters can't share one. The definition classes are also the JSON shape: the field order, and which fields are left out when written (`class` when null, `abilities` when empty, an effect's `hp` and `atk` when 0), are declared on their members. `CharacterWriter.ToJson` is one serialize call. Ids are compared ignoring case: `Snake.json` is found as `snake` in a lineup.
+**A character's id is its file name** without `.json` (`scorpion`). It is never written in the file, so two characters can't share one. The definition classes are also the JSON shape: the field order, and which fields are left out when written (`class` when null, `abilities` when empty, an effect's `hp` and `atk` when 0, an ability's `description` when empty), are declared on their members. `CharacterWriter.ToJson` is one serialize call. Ids are compared ignoring case: `Snake.json` is found as `snake` in a lineup.
 
 ```json
 {
@@ -180,7 +180,8 @@ The enums live in `Data/Enums/`, one per file:
         {
             "trigger": "OnDeath",
             "target": { "type": "LastEnemy" },
-            "effect": { "type": "Damage", "hp": 1, "atk": 0 }
+            "effect": { "type": "Damage", "hp": 1, "atk": 0 },
+            "description": "On death: deal 1 damage to the last enemy."
         }
     ]
 }
@@ -191,6 +192,7 @@ The enums live in `Data/Enums/`, one per file:
 **Validation rules:**
 - `displayName`, `hp` and `atk` are required, and the name must not be blank.
 - `class` is optional (Attacker, Buffer or Healer). A missing `class` means no class.
+- An ability's `description` is optional free text written by the designer. It is what the ability window shows (in battle when the ability fires, and in setup when the unit is selected); an ability without one shows no window. The simulation never reads it.
 - Unknown fields are errors, reported in plain words with the file and the path, e.g. `a.json: abilities[0]: 'atack' is not a known field.`
 - `target` and `effect` cannot be null. `abilities: null` means the character has no abilities.
 - `hp` and `atk` must be at least 1.
@@ -304,10 +306,10 @@ classDiagram
     }
     class StartingUnit {
         +UnitId, CharacterId, DisplayName, Class
-        +Team, Slot, Hp, Atk
+        +Team, Slot, Hp, Atk, AbilityDescriptions
     }
     class AbilityTriggeredCommand {
-        +SourceId, Trigger
+        +SourceId, Trigger, Description
     }
     class AttackCommand {
         +AttackerId, TargetId
@@ -427,7 +429,6 @@ classDiagram
         +Begin(lineups, expedition, repository)
         +Reorder / Replace / Bench / Append
         +Describe(entry) StartingUnit
-        +DescribeAbilities(characterId) string
     }
     class InventorySidebar {
         +Refresh(roster, repository)

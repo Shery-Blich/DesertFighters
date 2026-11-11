@@ -12,7 +12,8 @@
             "effect": {
                 "type": "Buff",
                 "hp": 2
-            }
+            },
+            "description": "Battle start: give the friend ahead +2 HP."
         }
     ]
 }

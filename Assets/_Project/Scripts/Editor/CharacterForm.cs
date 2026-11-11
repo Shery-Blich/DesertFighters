@@ -128,6 +128,10 @@ namespace DesertFighters.EditorTools
                     ability.Effect.Hp = EditorGUILayout.IntField("HP change", ability.Effect.Hp);
                     ability.Effect.Atk = EditorGUILayout.IntField("ATK change", ability.Effect.Atk);
                 }
+
+                EditorGUILayout.LabelField("Description");
+                var description = EditorGUILayout.TextArea(ability.Description ?? string.Empty, EditorStyles.textArea, GUILayout.MinHeight(36f));
+                ability.Description = string.IsNullOrWhiteSpace(description) ? null : description;
             }
 
             return true;

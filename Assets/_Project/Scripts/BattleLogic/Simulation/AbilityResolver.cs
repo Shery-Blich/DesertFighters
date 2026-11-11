@@ -37,7 +37,7 @@ namespace DesertFighters.Simulation
 
         public static void Apply(BattleSimulator simulator, Activation activation)
         {
-            simulator.RecordAbility(activation.Source, activation.Ability.Trigger);
+            simulator.RecordAbility(activation.Source, activation.Ability);
 
             switch (activation.Ability.Effect.Type)
             {

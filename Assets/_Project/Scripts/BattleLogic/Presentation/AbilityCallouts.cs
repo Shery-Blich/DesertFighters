@@ -50,7 +50,28 @@ namespace DesertFighters.Presentation
         /// <summary>The reading time at x1 speed. repeat: the unit has shown an ability before in this battle, so it is shorter.</summary>
         public float GetReadSeconds(string text, bool repeat)
         {
-            return AbilityText.CountWords(text) * secondsPerWord * (repeat ? repeatReadShare : 1f);
+            return CountWords(text) * secondsPerWord * (repeat ? repeatReadShare : 1f);
+        }
+
+        /// <summary>Words are runs of letters or digits, so "->" is not one and "+2" is.</summary>
+        private static int CountWords(string text)
+        {
+            var words = 0;
+            var inWord = false;
+
+            foreach (var character in text)
+            {
+                var isWordCharacter = char.IsLetterOrDigit(character);
+
+                if (isWordCharacter && !inWord)
+                {
+                    words++;
+                }
+
+                inWord = isWordCharacter;
+            }
+
+            return words;
         }
 
         public void Show(TeamTypeEnum team, int slot, string text, float seconds)

@@ -77,7 +77,7 @@ namespace DesertFighters.Presentation
         public bool StartBattle()
         {
             hud.ClearResult();
-            var script = Simulate(out var repository);
+            var script = Simulate();
 
             if (script == null)
             {
@@ -89,7 +89,7 @@ namespace DesertFighters.Presentation
             SetSetupInteractive(false);
             enemySnapshot = lineups.Enemy.ToList();
             state = BattleState.Running;
-            board.Play(script, repository);
+            board.Play(script);
             RefreshHud();
             return true;
         }
@@ -126,10 +126,9 @@ namespace DesertFighters.Presentation
             return true;
         }
 
-        /// <summary>repository is the character set the script was run with, or null when it failed.</summary>
-        private BattleScript Simulate(out CharacterRepository repository)
+        private BattleScript Simulate()
         {
-            repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
+            var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
             if (repository == null)
             {

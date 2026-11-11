@@ -66,21 +66,17 @@ namespace DesertFighters.Presentation
         /// <summary>Died this step and not yet sent flying: they fly once their team's new order is known.</summary>
         private readonly List<UnitView> justDied = new List<UnitView>();
 
-        /// <summary>Unit id to character id, for the ability text. Looked up only, never iterated.</summary>
-        private readonly Dictionary<int, string> characterIds = new Dictionary<int, string>();
-
         /// <summary>Unit ids by slot, front first, as the last command left them; fallen units leave it when they die.</summary>
         private readonly List<int> playerOrder = new List<int>();
         private readonly List<int> enemyOrder = new List<int>();
 
-        /// <summary>Per unit, its last ability: a unit with several abilities on one trigger fires them in back-to-back steps.</summary>
-        private readonly Dictionary<int, (TriggerType Trigger, int Step, int Index)> lastAbilities = new Dictionary<int, (TriggerType Trigger, int Step, int Index)>();
+        /// <summary>Units that already showed an ability window this battle: their next ones read faster. Looked up only, never iterated.</summary>
+        private readonly HashSet<int> unitsShownAbility = new HashSet<int>();
 
         /// <summary>This step's ability hits on other units, keyed by (source id, target id): the order of the source's lunge at that target. Looked up only.</summary>
         private readonly Dictionary<(int Source, int Target), int> abilityLunges = new Dictionary<(int Source, int Target), int>();
 
         private UnitViewsController views;
-        private CharacterRepository repository;
         private BattleScript script;
         private int nextCommand;
         private int nextStep;
@@ -168,11 +164,10 @@ namespace DesertFighters.Presentation
             allViews.Add(views.LiftView);
         }
 
-        /// <summary>Its battle start redraws both lineups, which looks the same as the setup that may be showing. characters is the set the script was run with; it gives the ability texts.</summary>
-        public void Play(BattleScript battleScript, CharacterRepository characters)
+        /// <summary>Its battle start redraws both lineups, which looks the same as the setup that may be showing.</summary>
+        public void Play(BattleScript battleScript)
         {
             script = battleScript;
-            repository = characters;
             nextCommand = 0;
             nextStep = 0;
             stepProgress = 1f;
@@ -211,7 +206,7 @@ namespace DesertFighters.Presentation
         /// <summary>The ghost of a character at a slot, from its data (the unit may not be on the board).</summary>
         public UnitView ShowCopy(StartingUnit unit, int slot, float alpha)
         {
-            Fill(views.CopyView, TeamTypeEnum.Player, slot, -1, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+            Fill(views.CopyView, unit, TeamTypeEnum.Player, slot, -1);
             views.CopyView.SetPreview(alpha);
             return views.CopyView;
         }
@@ -219,7 +214,7 @@ namespace DesertFighters.Presentation
         /// <summary>Puts a new unit in a slot that is already taken, replacing its view's content.</summary>
         public void RefillPlayerSlot(int slot, StartingUnit unit)
         {
-            Fill(playerSetupOrder[slot], TeamTypeEnum.Player, slot, unit.UnitId, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+            Fill(playerSetupOrder[slot], unit, TeamTypeEnum.Player, slot, unit.UnitId);
         }
 
         /// <summary>Hides the slot's view and slides the units behind it forward.</summary>
@@ -244,7 +239,7 @@ namespace DesertFighters.Presentation
             {
                 if (!view.gameObject.activeSelf)
                 {
-                    Fill(view, TeamTypeEnum.Player, slot, unit.UnitId, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+                    Fill(view, unit, TeamTypeEnum.Player, slot, unit.UnitId);
                     playerSetupOrder.Add(view);
                     return;
                 }
@@ -266,7 +261,7 @@ namespace DesertFighters.Presentation
         public UnitView ShowLifted(StartingUnit unit, Vector3 position)
         {
             var view = views.LiftView;
-            Fill(view, TeamTypeEnum.Player, 0, -1, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
+            Fill(view, unit, TeamTypeEnum.Player, 0, -1);
             view.Animation.SetPosition(position);
             return view;
         }
@@ -303,8 +298,7 @@ namespace DesertFighters.Presentation
             justDied.Clear();
             playerOrder.Clear();
             enemyOrder.Clear();
-            characterIds.Clear();
-            lastAbilities.Clear();
+            unitsShownAbility.Clear();
             callouts.HideAll();
 
             foreach (var view in allViews)
@@ -391,11 +385,13 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void Fill(UnitView view, TeamTypeEnum team, int slot, int unitId, string displayName, string className, CharacterArtCatalog.Entry art, int hp, int atk)
+        /// <summary>Shows the unit's character in the view at a team's slot. unitId is -1 for a copy that is not a real unit.</summary>
+        private void Fill(UnitView view, StartingUnit unit, TeamTypeEnum team, int slot, int unitId)
         {
+            var art = FindArt(unit.CharacterId);
             view.transform.position = GetSlotPosition(team, slot);
             view.gameObject.SetActive(true);
-            view.Initialize(unitId, displayName, className, team, team == TeamTypeEnum.Player ? playerColor : enemyColor, art, art != null ? artCatalog.UnitHeight : 0f, hp, atk);
+            view.Initialize(unitId, unit.DisplayName, FormatClass(unit.Class), team, team == TeamTypeEnum.Player ? playerColor : enemyColor, art, art != null ? artCatalog.UnitHeight : 0f, unit.Hp, unit.Atk, unit.AbilityDescriptions);
         }
 
         /// <summary>View i is slot i at the battle start; during the battle units are found by unit id, since deaths move units between slots.</summary>
@@ -408,8 +404,7 @@ namespace DesertFighters.Presentation
             {
                 var isPlayer = unit.Team == TeamTypeEnum.Player;
                 var view = (isPlayer ? views.PlayerViews : views.EnemyViews)[unit.Slot];
-                Fill(view, unit.Team, unit.Slot, unit.UnitId, unit.DisplayName, FormatClass(unit.Class), FindArt(unit.CharacterId), unit.Hp, unit.Atk);
-                characterIds[unit.UnitId] = unit.CharacterId;
+                Fill(view, unit, unit.Team, unit.Slot, unit.UnitId);
                 GetOrder(unit.Team).Add(unit.UnitId);
 
                 (isPlayer ? playerSetupOrder : enemySetupOrder).Add(view);
@@ -428,13 +423,14 @@ namespace DesertFighters.Presentation
 
             feedback.ResetRepeats();
 
-            var repeat = lastAbilities.ContainsKey(command.SourceId);
             abilityDelay = 0f;
 
-            if (TryDescribeAbility(command, out var text) && TryGetSlot(command.SourceId, out var team, out var slot))
+            if (!string.IsNullOrEmpty(command.Description) && TryGetSlot(command.SourceId, out var team, out var slot))
             {
-                abilityDelay = feedback.HoldFor(callouts.GetReadSeconds(text, repeat), stepsPerSecond);
-                callouts.Show(team, slot, text, abilityDelay);
+                // A unit that already showed an ability this battle reads faster.
+                var repeat = !unitsShownAbility.Add(command.SourceId);
+                abilityDelay = feedback.HoldFor(callouts.GetReadSeconds(command.Description, repeat), stepsPerSecond);
+                callouts.Show(team, slot, command.Description, abilityDelay);
             }
 
             QueueAbilityLunges(command);
@@ -459,41 +455,6 @@ namespace DesertFighters.Presentation
                     order++;
                 }
             }
-        }
-
-        /// <summary>The command names only the trigger, so the ability is the unit's first on that trigger, or its next one when the last step fired the one before.</summary>
-        private bool TryDescribeAbility(AbilityTriggeredCommand command, out string text)
-        {
-            text = null;
-
-            if (repository == null || !characterIds.TryGetValue(command.SourceId, out var characterId) || !repository.Contains(characterId))
-            {
-                return false;
-            }
-
-            var index = lastAbilities.TryGetValue(command.SourceId, out var last) && last.Trigger == command.Trigger && last.Step == command.Step - 1 ? last.Index + 1 : 0;
-            lastAbilities[command.SourceId] = (command.Trigger, command.Step, index);
-            var matches = 0;
-
-            foreach (var ability in repository.Get(characterId).Abilities)
-            {
-                if (ability.Trigger != command.Trigger)
-                {
-                    continue;
-                }
-
-                // Past the last match, the last one is shown.
-                text = AbilityText.Describe(ability);
-
-                if (matches == index)
-                {
-                    break;
-                }
-
-                matches++;
-            }
-
-            return text != null;
         }
 
         private bool TryGetSlot(int unitId, out TeamTypeEnum team, out int slot)

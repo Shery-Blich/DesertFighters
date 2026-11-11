@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DesertFighters.Simulation;
 using TMPro;
 using UnityEngine;
@@ -44,11 +45,15 @@ namespace DesertFighters.Presentation
 
         public int Atk { get; private set; }
 
+        /// <summary>The designer-written texts of the unit's abilities, shown in its ability window when it is selected.</summary>
+        public IReadOnlyList<string> AbilityDescriptions { get; private set; }
+
         /// <summary>Clears everything left from its previous use. Without a sprite the body is the placeholder square in the team color; with one it is untinted and faces right (left for enemies).</summary>
-        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk)
+        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk, IReadOnlyList<string> abilityDescriptions)
         {
             UnitId = unitId;
             Team = team;
+            AbilityDescriptions = abilityDescriptions;
             ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             nameLabel.text = displayName;
             classLabel.text = className;

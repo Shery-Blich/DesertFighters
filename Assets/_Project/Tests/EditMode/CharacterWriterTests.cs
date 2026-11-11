@@ -16,7 +16,7 @@ namespace DesertFighters.Tests
                 Atk = 3,
                 Abilities =
                 {
-                    Ability(TriggerType.OnDeath, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Heal, Hp = 2 }),
+                    Described(Ability(TriggerType.OnDeath, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Heal, Hp = 2 }), "On death: heal the front friend 2 HP."),
                     Ability(TriggerType.OnAttack, TargetType.AllCharacters, new EffectDefinition { Type = EffectType.Damage, Hp = 1 }),
                     Ability(TriggerType.OnHurt, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Buff, Hp = 1, Atk = 2 })
                 }
@@ -26,6 +26,12 @@ namespace DesertFighters.Tests
         private static AbilityDefinition Ability(TriggerType trigger, TargetType target, EffectDefinition effect)
         {
             return new AbilityDefinition { Trigger = trigger, Target = new TargetDefinition { Type = target }, Effect = effect };
+        }
+
+        private static AbilityDefinition Described(AbilityDefinition ability, string description)
+        {
+            ability.Description = description;
+            return ability;
         }
 
         private static CharacterRepository LoadQueen(string queenJson)
@@ -53,6 +59,7 @@ namespace DesertFighters.Tests
                 Assert.AreEqual(written.Abilities[i].Effect.Type, loaded.Abilities[i].Effect.Type);
                 Assert.AreEqual(written.Abilities[i].Effect.Hp, loaded.Abilities[i].Effect.Hp);
                 Assert.AreEqual(written.Abilities[i].Effect.Atk, loaded.Abilities[i].Effect.Atk);
+                Assert.AreEqual(written.Abilities[i].Description, loaded.Abilities[i].Description);
             }
         }
 
@@ -81,6 +88,7 @@ namespace DesertFighters.Tests
             StringAssert.DoesNotContain("class", json);
             StringAssert.DoesNotContain("\"atk\": 0", json);
             StringAssert.DoesNotContain("count", json);
+            StringAssert.DoesNotContain("description", json);
             Assert.IsFalse(CharacterWriter.ToJson(new CharacterDefinition { DisplayName = "None", Hp = 1, Atk = 1 }).Contains("abilities"));
         }
 

@@ -12,7 +12,8 @@
             "effect": {
                 "type": "Buff",
                 "atk": 1
-            }
+            },
+            "description": "Battle start: give all friends +1 ATK."
         }
     ]
 }
