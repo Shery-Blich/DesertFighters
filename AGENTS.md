@@ -47,6 +47,8 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
 | The press spring on UI (Start button, sidebar cards) | `BattleLogic/Presentation/PressSpring.cs` |
 | All setup drags (reorder, bench, replace from a card, append) | `BattleLogic/Presentation/LineupArranger.cs` |
+| Drag helpers: unit or slot under the pointer, drag preview (copy, sliding units, ghost card), what follows a card drag | `BattleLogic/Presentation/SlotHits.cs`, `SetupDragPreview.cs`, `CardLift.cs` |
+| Selecting a setup unit and showing its ability window | `BattleLogic/Presentation/UnitSelection.cs` |
 | Stat labels, sprite and fit on the body, popups | `BattleLogic/Presentation/UnitView.cs` |
 | Unit animations (move, lunge, flash, pulse, death, drag lift, select spring, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
 | Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/CharacterArtCatalog.cs` |

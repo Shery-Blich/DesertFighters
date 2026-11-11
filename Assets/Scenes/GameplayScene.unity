@@ -786,7 +786,6 @@ MonoBehaviour:
   group: {fileID: 256401490}
   fadeSeconds: 0.12
   popFromScale: 0.7
-  breakAfterTrigger: 1
 --- !u!114 &256401488
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3468,6 +3467,7 @@ GameObject:
   - component: {fileID: 1515547616}
   - component: {fileID: 1515547617}
   - component: {fileID: 1515547618}
+  - component: {fileID: 1515547619}
   m_Layer: 0
   m_Name: PlayerDropArea
   m_TagString: Untagged
@@ -3552,12 +3552,26 @@ MonoBehaviour:
   changes: {fileID: 2100659891}
   sidebar: {fileID: 1812946517}
   worldCamera: {fileID: 330585545}
+  selection: {fileID: 1515547619}
   liftOffset: 1
   liftScale: 1.2
   hysteresisMargin: 0.3
   copyAlpha: 0.5
-  cardDragShade: {r: 0.55, g: 0.55, b: 0.55, a: 1}
   sidebarEdgeMargin: 0.75
+--- !u!114 &1515547619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1515547615}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7276686caec2b3f43be1e5f88cfe30f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.UnitSelection
+  board: {fileID: 144281248}
+  worldCamera: {fileID: 330585545}
 --- !u!1 &1594492764
 GameObject:
   m_ObjectHideFlags: 0
