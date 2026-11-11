@@ -7,30 +7,36 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
+    /// <summary>Runs one battle at a time: setup, playback and result. Whoever drives it (ExpeditionController) decides what a result means.</summary>
     public sealed class BattleController : MonoBehaviour
     {
         private const string RESOURCES_PATH = "Data/Characters";
-
-        [Header("Enemy lineup (front of the queue first)")]
-        [Tooltip("Character JSON files from Resources/Data/Characters. An empty list means a random team (as many characters as the team has anchors on the board), rolled again at every setup.")]
-        [SerializeField] private List<TextAsset> enemyTeam = new List<TextAsset>();
-
-        [Header("Start")]
-        [Tooltip("Skip setup and start the battle immediately.")]
-        [SerializeField] private bool playOnStart;
 
         [Header("References")]
         [SerializeField] private BattleBoard board;
         [SerializeField] private LineupArranger arranger;
         [SerializeField] private BattleHud hud;
-        [SerializeField] private ExpeditionController expeditionController;
         [SerializeField] private SetupChanges changes;
         [SerializeField] private InventorySidebar sidebar;
 
+        public int PlayerCapacity => board.GetAnchorCount(TeamTypeEnum.Player);
+
+        public int EnemyCapacity => board.GetAnchorCount(TeamTypeEnum.Enemy);
+
+        public bool IsInitialized { get; private set; }
+
         private readonly Lineups lineups = new Lineups();
         private List<string> enemySnapshot = new List<string>();
-        private bool expeditionOver;
+        private Expedition expedition;
+        private IReadOnlyList<string> enemyIds = new List<string>();
+        private int enemyBonusHp;
+        private int enemyBonusAtk;
         private BattleState state = BattleState.Setup;
+
+        /// <summary>Playback reached the result. The enemy ids are the characters a win gains. The expedition may change during the event.</summary>
+        public event Action<BattleResult, IReadOnlyList<string>> BattleFinished;
+
+        public event Action ContinueClicked;
 
         private void Awake()
         {
@@ -59,43 +65,26 @@ namespace DesertFighters.Presentation
             board.BattleEnded -= OnBattleEnded;
         }
 
-        private void Start()
+        /// <summary>Called once by the run manager before the first EnterSetup.</summary>
+        public void Initialize()
         {
+            if (IsInitialized)
+            {
+                throw new InvalidOperationException("BattleController.Initialize was called twice.");
+            }
+
             board.CreateViews();
-
-            if (playOnStart)
-            {
-                StartBattle();
-            }
-            else
-            {
-                EnterSetup();
-            }
+            IsInitialized = true;
         }
 
-        /// <summary>Reloads the character JSON on every start, so data edits are picked up.</summary>
-        public bool StartBattle()
+        /// <summary>Shows the setup of a new battle for the expedition's lineup. Enemy units get the bonus stats. An empty enemy list rolls a random team.</summary>
+        public bool EnterSetup(Expedition currentExpedition, IReadOnlyList<string> enemyLineup, int bonusHp, int bonusAtk)
         {
-            hud.ClearResult();
-            var script = Simulate();
-
-            if (script == null)
-            {
-                return false;
-            }
-
-            Debug.Log($"Player: {string.Join(", ", lineups.Player)} vs Enemy: {string.Join(", ", lineups.Enemy)}");
-            hud.ClearError();
-            SetSetupInteractive(false);
-            enemySnapshot = lineups.Enemy.ToList();
-            state = BattleState.Running;
-            board.Play(script);
-            RefreshHud();
-            return true;
-        }
-
-        private bool EnterSetup()
-        {
+            RequireInitialized(nameof(EnterSetup));
+            expedition = currentExpedition;
+            enemyIds = enemyLineup;
+            enemyBonusHp = bonusHp;
+            enemyBonusAtk = bonusAtk;
             lineups.Reset();
             var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
@@ -115,15 +104,46 @@ namespace DesertFighters.Presentation
             }
 
             var startingUnits = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Player, lineups.Player, repository, 0);
-            startingUnits.AddRange(BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, lineups.Enemy, repository, lineups.Player.Count));
+            startingUnits.AddRange(BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, lineups.Enemy, repository, lineups.Player.Count, enemyBonusHp, enemyBonusAtk));
 
+            hud.ClearResult();
             hud.ClearError();
+            hud.ShowExpeditionOver(false);
             state = BattleState.Setup;
             board.ShowSetup(startingUnits);
-            changes.Begin(lineups, expeditionController.Expedition, repository);
+            changes.Begin(lineups, expedition, repository);
             SetSetupInteractive(true);
             RefreshHud();
             return true;
+        }
+
+        /// <summary>Reloads the character JSON on every start, so data edits are picked up.</summary>
+        public bool StartBattle()
+        {
+            RequireInitialized(nameof(StartBattle));
+            hud.ClearResult();
+            var script = Simulate();
+
+            if (script == null)
+            {
+                return false;
+            }
+
+            Debug.Log($"Player: {string.Join(", ", lineups.Player)} vs Enemy: {string.Join(", ", lineups.Enemy)}");
+            hud.ClearError();
+            SetSetupInteractive(false);
+            enemySnapshot = lineups.Enemy.ToList();
+            state = BattleState.Running;
+            board.Play(script);
+            RefreshHud();
+            return true;
+        }
+
+        public void StopBattle()
+        {
+            board.Stop();
+            hud.ClearResult();
+            SetSetupInteractive(false);
         }
 
         private BattleScript Simulate()
@@ -141,7 +161,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, playerCapacity, enemyCapacity);
+            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, playerCapacity, enemyCapacity, enemyBonusHp, enemyBonusAtk);
 
             if (script.HasError)
             {
@@ -154,8 +174,8 @@ namespace DesertFighters.Presentation
 
         private CharacterRepository PrepareLineups(out int playerCapacity, out int enemyCapacity)
         {
-            playerCapacity = board.GetAnchorCount(TeamTypeEnum.Player);
-            enemyCapacity = board.GetAnchorCount(TeamTypeEnum.Enemy);
+            playerCapacity = PlayerCapacity;
+            enemyCapacity = EnemyCapacity;
             var repository = LoadCharacters();
 
             if (!repository.IsValid)
@@ -164,9 +184,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var lineupError = expeditionController.StartExpedition(playerCapacity)
-                ?? lineups.Prepare(expeditionController.Expedition, enemyTeam, repository, enemyCapacity)
-                ?? board.ValidateLayout();
+            var lineupError = lineups.Prepare(expedition, enemyIds, repository, enemyCapacity) ?? board.ValidateLayout();
 
             if (lineupError != null)
             {
@@ -178,7 +196,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Sorted by name so error output is stable.</summary>
-        private static CharacterRepository LoadCharacters()
+        internal static CharacterRepository LoadCharacters()
         {
             var assets = Resources.LoadAll<TextAsset>(RESOURCES_PATH);
             var sources = assets
@@ -186,6 +204,14 @@ namespace DesertFighters.Presentation
                 .Select(asset => ($"{asset.name}.json", asset.text));
 
             return CharacterLoader.Load(sources);
+        }
+
+        private void RequireInitialized(string method)
+        {
+            if (!IsInitialized)
+            {
+                throw new InvalidOperationException($"BattleController.{method} was called before Initialize.");
+            }
         }
 
         private void Fail(string error)
@@ -203,7 +229,7 @@ namespace DesertFighters.Presentation
             if (state == BattleState.Ended)
             {
                 hud.ClearResult();
-                EnterSetup();
+                ContinueClicked?.Invoke();
             }
             else
             {
@@ -222,13 +248,12 @@ namespace DesertFighters.Presentation
             board.StepsPerSecond = value;
         }
 
-        /// <summary>The only place a battle changes the expedition: playback has reached the result.</summary>
         private void OnBattleEnded(BattleResult result)
         {
-            expeditionOver = expeditionController.ApplyResult(result, enemySnapshot);
             hud.ShowResult(result);
-            hud.ShowExpeditionOver(expeditionOver);
             state = BattleState.Ended;
+            BattleFinished?.Invoke(result, enemySnapshot);
+            hud.ShowExpeditionOver(expedition.IsOver);
             RefreshHud();
         }
 
@@ -245,7 +270,7 @@ namespace DesertFighters.Presentation
 
         private void RefreshHud()
         {
-            hud.ShowState(state, board.IsPaused, !expeditionOver);
+            hud.ShowState(state, board.IsPaused, expedition == null || !expedition.IsOver);
         }
     }
 }

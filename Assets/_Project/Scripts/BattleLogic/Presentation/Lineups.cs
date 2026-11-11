@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using DesertFighters.Data;
-using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
@@ -27,22 +26,15 @@ namespace DesertFighters.Presentation
             IsLoaded = false;
         }
 
-        /// <summary>A lineup that is already loaded keeps its arranged order.</summary>
-        public string Prepare(Expedition expedition, IReadOnlyList<TextAsset> enemyFiles, CharacterRepository repository, int enemySize)
+        /// <summary>A lineup that is already loaded keeps its arranged order. An empty enemy list rolls a random team.</summary>
+        public string Prepare(Expedition expedition, IReadOnlyList<string> enemyIds, CharacterRepository repository, int enemySize)
         {
             if (IsLoaded)
             {
                 return null;
             }
 
-            var error = ReadEnemy(enemyFiles, repository, enemySize, out var ids);
-
-            if (error != null)
-            {
-                return error;
-            }
-
-            Enemy = ids;
+            Enemy = enemyIds.Count == 0 ? Roll(repository, enemySize) : enemyIds;
             player.Clear();
             player.AddRange(expedition.Lineup);
             IsLoaded = true;
@@ -81,32 +73,6 @@ namespace DesertFighters.Presentation
 
             player.Add(entry);
             return true;
-        }
-
-        private string ReadEnemy(IReadOnlyList<TextAsset> files, CharacterRepository repository, int rollSize, out List<string> lineup)
-        {
-            lineup = null;
-
-            if (files.Count == 0)
-            {
-                lineup = Roll(repository, rollSize);
-                return null;
-            }
-
-            var ids = new List<string>(files.Count);
-
-            for (var i = 0; i < files.Count; i++)
-            {
-                if (files[i] == null)
-                {
-                    return $"Enemy team slot {i} has no character file assigned.";
-                }
-
-                ids.Add(files[i].name);
-            }
-
-            lineup = ids;
-            return null;
         }
 
         /// <summary>The same character may appear more than once.</summary>

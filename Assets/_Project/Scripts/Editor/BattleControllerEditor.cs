@@ -19,22 +19,20 @@ namespace DesertFighters.EditorTools
                     EditorGUILayout.PropertyField(property, true);
                 }
 
-                if (property.propertyPath == "startingCharacters" || property.propertyPath == "enemyTeam")
+                if (property.propertyPath == "startingCharacters")
                 {
-                    DrawLineupHints(property, property.propertyPath == "enemyTeam");
+                    DrawLineupHints(property);
                 }
             }
 
             serializedObject.ApplyModifiedProperties();
         }
 
-        private static void DrawLineupHints(SerializedProperty lineup, bool isEnemy)
+        private static void DrawLineupHints(SerializedProperty lineup)
         {
             if (lineup.arraySize == 0)
             {
-                EditorGUILayout.HelpBox(
-                    isEnemy ? "Empty: a random team from all characters is rolled at every setup." : "Empty: the expedition starts with no characters.",
-                    isEnemy ? MessageType.Info : MessageType.Warning);
+                EditorGUILayout.HelpBox("Empty: the expedition starts with no characters.", MessageType.Warning);
                 return;
             }
 
