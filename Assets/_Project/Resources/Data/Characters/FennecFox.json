@@ -1,16 +1,15 @@
 {
-    "displayName": "Beaver",
-    "class": "Buffer",
+    "displayName": "Fennec Fox",
     "hp": 6,
     "atk": 1,
     "abilities": [
         {
             "trigger": "OnBattleStart",
             "target": {
-                "type": "AllAllies"
+                "type": "AllEnemies"
             },
             "effect": {
-                "type": "Buff",
+                "type": "Damage",
                 "atk": 1
             }
         }

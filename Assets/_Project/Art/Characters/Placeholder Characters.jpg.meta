@@ -186,7 +186,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Frog
+      name: Lizard
       rect:
         serializedVersion: 2
         x: 349
@@ -208,7 +208,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Fox
+      name: FennecFox
       rect:
         serializedVersion: 2
         x: 695
@@ -274,7 +274,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Ram
+      name: Ibex
       rect:
         serializedVersion: 2
         x: 138
@@ -318,7 +318,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Hamster
+      name: Hyrax
       rect:
         serializedVersion: 2
         x: 1040
@@ -340,7 +340,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Beaver
+      name: Porcupine
       rect:
         serializedVersion: 2
         x: 1437
@@ -375,32 +375,14 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Beaver: -6434117940962666641
       Eagle: -1298491883673308755
-      Fox: 997365636297677054
-      Frog: -8505579741359233612
-      Hamster: 9095987464116625225
+      FennecFox: 997365636297677054
       Hyena: 2647899433219311525
+      Hyrax: 9095987464116625225
+      Ibex: 7911616743638390229
       Karakal: -4494423148278432579
-      Placeholder Characters_0: -5820290700626789257
-      Placeholder Characters_1: 6052334025764353678
-      Placeholder Characters_2: -600845943076217063
-      Placeholder Characters_3: 2943363209963895686
-      Placeholder Characters_4: -2286784676128468844
-      Placeholder Characters_5: 7805968871433600968
-      Placeholder Characters_6: 3502675785789460101
-      Placeholder Characters_7: 5639844822262932650
-      Placeholder Characters_8: 1302205687305823161
-      Ram: 7911616743638390229
-      Redesined-Characters-Line-up_2_0: 982306777
-      Redesined-Characters-Line-up_2_1: 497677248
-      Redesined-Characters-Line-up_2_2: -312270257
-      Redesined-Characters-Line-up_2_3: -1250417594
-      Redesined-Characters-Line-up_2_4: 2079703581
-      Redesined-Characters-Line-up_2_5: -1848664937
-      Redesined-Characters-Line-up_2_6: 1326629333
-      Redesined-Characters-Line-up_2_7: -1510144019
-      Redesined-Characters-Line-up_2_8: 283225722
+      Lizard: -8505579741359233612
+      Porcupine: -6434117940962666641
       Snake: -4869219295848505169
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0

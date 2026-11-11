@@ -1,15 +1,16 @@
 {
-    "displayName": "Fox",
+    "displayName": "Porcupine",
+    "class": "Buffer",
     "hp": 6,
     "atk": 1,
     "abilities": [
         {
             "trigger": "OnBattleStart",
             "target": {
-                "type": "AllEnemies"
+                "type": "AllAllies"
             },
             "effect": {
-                "type": "Damage",
+                "type": "Buff",
                 "atk": 1
             }
         }
