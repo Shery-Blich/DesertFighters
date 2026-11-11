@@ -1,0 +1,18 @@
+{
+    "displayName": "Hyrax",
+    "class": "Healer",
+    "hp": 7,
+    "atk": 2,
+    "abilities": [
+        {
+            "trigger": "OnBattleStart",
+            "target": {
+                "type": "AllyAhead"
+            },
+            "effect": {
+                "type": "Buff",
+                "hp": 2
+            }
+        }
+    ]
+}

@@ -1,17 +1,17 @@
 {
     "displayName": "Karakal",
     "class": "Attacker",
-    "hp": 2,
+    "hp": 4,
     "atk": 3,
     "abilities": [
         {
-            "trigger": "OnDeath",
+            "trigger": "OnBattleStart",
             "target": {
-                "type": "FirstEnemy"
+                "type": "LastEnemy"
             },
             "effect": {
                 "type": "Damage",
-                "hp": 1
+                "hp": 3
             }
         }
     ]
