@@ -15,7 +15,7 @@ All agents implementing code in this repository must strictly adhere to these st
 - **Dependency Flow**: Editor → Presentation → Simulation → Data. Tests → Data + Simulation.
 - **Pure C# Layers**: `Data` and `Simulation` must NEVER reference `UnityEngine`.
 - **Presentation Layer**: Contains NO game logic. It only displays values carried by commands and handles UI/drag inputs.
-- **Folder Structure**: Under `Assets/_Project/Scripts/`, exactly one folder per assembly (`Data/`, `BattleLogic/Simulation/`, `BattleLogic/Presentation/`, `Editor/`), each with an optional `Enums/` subfolder and NO other subfolders. No folder may hold a single script.
+- **Folder Structure**: Under `Assets/_Project/Scripts/`, exactly one folder per assembly (`Data/`, `BattleLogic/Simulation/`, `BattleLogic/Presentation/`, `Editor/`), each with an optional `Enums/` subfolder, and a layer folder may group a feature into its own subfolder (e.g. `Data/Map/`, `BattleLogic/Presentation/Map/`). No folder may hold a single script.
 
 ---
 

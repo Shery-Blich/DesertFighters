@@ -686,14 +686,16 @@ Assets/
 │  ├─ Prefabs/                             UnitView.prefab (gray-box unit), CharacterCard.prefab (sidebar card), Map/ (MapOverlay, MapNodeView, MapConnectionLine, one visual per node type)
 │  ├─ Resources/Data/Characters/*.json     character data (edit these)
 │  ├─ Resources/Data/Maps/*.json           map data (nodes, links, enemies)
-│  ├─ Scripts/                             one folder per assembly; only an Enums/ subfolder allowed
-│  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, expedition, roster, owned character, map definition, loader, validator, run (MapRun), link.xml
+│  ├─ Scripts/                             one folder per assembly; feature subfolders (e.g. Map/) and an Enums/ subfolder allowed
+│  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, expedition, roster, owned character, link.xml
+│  │  │  ├─ Map/                            map definition, node definition, loader, validator, run (MapRun)
 │  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass, MapNodeType, MapNodeState
 │  │  ├─ Editor/                           Character Editor window, store, references, drawers (Editor only)
 │  │  └─ BattleLogic/
 │  │     ├─ Simulation/                    simulator, team, unit, commands, ability resolver, target selector
 │  │     │  └─ Enums/                      TeamTypeEnum, BattleResult
-│  │     └─ Presentation/                  battle controller, expedition controller (run manager), map controller, map node view, map connection line, setup changes, sidebar, card, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
+│  │     └─ Presentation/                  battle controller, expedition controller (run manager), setup changes, sidebar, card, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
+│  │        └─ Map/                          map controller, map node view, map connection line
 │  └─ Tests/EditMode/                      data and simulation tests + TestBattle helpers
 └─ Scenes/GameplayScene.unity
 ```

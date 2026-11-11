@@ -44,13 +44,13 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
 | Owned characters, bench, saved lineup, Win/Lose/Draw, is-over | `Data/OwnedCharacter.cs`, `Data/Roster.cs`, `Data/Expedition.cs` |
 | The run manager: expedition, starting list and draw, map and node clicks, battle result, save and resume, victory, `skipMap`, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
-| Map JSON fields, node types and their rules | `Data/MapDefinition.cs`, `MapNodeDefinition.cs`, `Enums/MapNodeTypeEnum.cs` |
-| Map parsing, id from file name, plain unknown-field messages | `Data/MapLoader.cs` |
-| Map validation rules and messages | `Data/MapValidator.cs` |
-| Where the player is on the map, node states, the saved run (`ActiveRun.json`) | `Data/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
-| Showing the map (node views, lines, states, node visuals list, the reward and victory popups shown over the battle) | `BattleLogic/Presentation/MapController.cs` |
-| One node on the map (position, state badges, visual) | `BattleLogic/Presentation/MapNodeView.cs` |
-| The line between two nodes | `BattleLogic/Presentation/MapConnectionLine.cs` |
+| Map JSON fields, node types and their rules | `Data/Map/MapDefinition.cs`, `Data/Map/MapNodeDefinition.cs`, `Enums/MapNodeTypeEnum.cs` |
+| Map parsing, id from file name, plain unknown-field messages | `Data/Map/MapLoader.cs` |
+| Map validation rules and messages | `Data/Map/MapValidator.cs` |
+| Where the player is on the map, node states, the saved run (`ActiveRun.json`) | `Data/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
+| Showing the map (node views, lines, states, node visuals list, the reward and victory popups shown over the battle) | `BattleLogic/Presentation/Map/MapController.cs` |
+| One node on the map (position, state badges, visual) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
+| The line between two nodes | `BattleLogic/Presentation/Map/MapConnectionLine.cs` |
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
 | Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/InventorySidebar.cs`, `CharacterCard.cs` |
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
@@ -79,7 +79,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 - **Commands are typed classes in `BattleCommands.cs`.** Don't turn them into a generic or flat event shape.
 
 **Folders**
-- **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, each with an optional `Enums/` subfolder and no other subfolders. No folder may hold a single script.
+- **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, and a layer folder may group a feature into its own subfolder (e.g. `Data/Map/`, `Presentation/Map/`). No folder may hold a single script.
 - **Enums go in their layer's `Enums/` folder, one enum per file** (`*Enum.cs`), inside the layer's namespace. Commands stay grouped in `BattleCommands.cs`.
 
 **Data and validation**

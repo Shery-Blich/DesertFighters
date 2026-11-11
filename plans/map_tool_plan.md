@@ -8,9 +8,9 @@ Authoring tool for creating and editing branching DAG maps directly inside Unity
 
 ## 2. Component Structure
 
-- **`MapConnectionLine.cs`** (`BattleLogic/Presentation/`):
+- **`MapConnectionLine.cs`** (`BattleLogic/Presentation/Map/`):
   Rotated uGUI `Image` connecting two `RectTransform` node anchors.
-- **`MapNodeView.cs` & `MapNodeView.prefab`** (`BattleLogic/Presentation/`):
+- **`MapNodeView.cs` & `MapNodeView.prefab`** (`BattleLogic/Presentation/Map/`):
   Code-owned shell holding persistent `RectTransform`, line anchors (`lineAnchor`), connections, button, and child `gfxContainer`.
   Exposes `ApplyVisual(GameObject visualPrefab)` to mount visual prefabs under `gfxContainer`.
 - **Visual GFX Prefabs** (Art-owned, under `_Project/Prefabs/Map/`):
@@ -92,9 +92,9 @@ Authoring tool for creating and editing branching DAG maps directly inside Unity
 
 ## 6. Implementation Checklist
 
-1. [ ] Implement `BattleLogic/Presentation/MapConnectionLine.cs`.
+1. [ ] Implement `BattleLogic/Presentation/Map/MapConnectionLine.cs`.
 2. [ ] Create placeholder visual prefabs (`BattleVisual.prefab`, `HardBattleVisual.prefab`, `BossVisual.prefab`, `ExtractionVisual.prefab`).
-3. [ ] Implement `BattleLogic/Presentation/MapNodeView.cs` and create `MapNodeView.prefab` (logic shell with GFX container and visual state preview).
+3. [ ] Implement `BattleLogic/Presentation/Map/MapNodeView.cs` and create `MapNodeView.prefab` (logic shell with GFX container and visual state preview).
 4. [ ] Implement `BattleLogic/Presentation/MapAuthoringTool.cs` (hierarchy containers and line rebuilding).
 5. [ ] Implement `Scripts/Editor/MapAuthoringToolEditor.cs` (`[+ Add Node]`, `[Rebuild Lines]`, `[Save]`, `[Load]`).
 6. [ ] Create `MapOverlay.prefab` (root canvas, containers, referencing `MapNodeView.prefab`).
