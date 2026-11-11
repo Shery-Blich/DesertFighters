@@ -500,7 +500,7 @@ classDiagram
     class UnitAnimation {
         +MoveTo / SetPosition / PlayLunge / PlayFlash
         +PlayPulse / PlayDeath
-        +SetLifted / SetPreview
+        +SetLifted / SetPreview / SetSelected
         +Tick(deltaTime)
     }
     class PopupLabel {
@@ -535,6 +535,9 @@ classDiagram
     UnitView o-- PopupLabel : pre-placed, reused
     UnitView --> UnitAnimation
     UnitAnimation *-- AnimationTimer
+    UnitAnimation *-- ClashMotion
+    UnitAnimation *-- SwayMotion
+    UnitAnimation *-- SelectSpring
     PopupLabel *-- AnimationTimer
 ```
 
@@ -585,7 +588,7 @@ classDiagram
 | Object | Owner | Notes |
 |---|---|---|
 | `UnitView` (root) | code | `UnitView` and `SortingGroup` |
-| `Visual` | code | Holds `UnitAnimation`: the code animations (slide, lunge, pop-in, pulse, death shrink, drag lift, copy transparency). Artists never change its transform. |
+| `Visual` | code | Holds `UnitAnimation`: the code animations (slide, lunge, pop-in, pulse, death shrink, drag lift, select spring, copy transparency). The lunge, the drag sway and the select spring are parts of their own (`ClashMotion`, `SwayMotion`, `SelectSpring`); the sway and select settings show nested under `UnitAnimation` in the prefab. Artists never change its transform. |
 | `GFX` | **art** | Root of everything a unit looks like. Code never writes it, so artists may move, scale or add to it (shadow, background, frame, Animator). Currently only `Body`. |
 | `Body` | code for its sprite, colour, flip and transform | Artists may change its material and sorting order only. |
 | Name, class, HP, ATK labels and popups | code | Code-owned UI, outside `GFX`. Big art may overlap them. |

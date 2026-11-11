@@ -2876,54 +2876,57 @@ MonoBehaviour:
     <SortingOrder>k__BackingField: -1
     <PoolSize>k__BackingField: 3
   referenceStepsPerSecond: 2
-  windupSeconds: 0.2
-  lungeSeconds: 0.1
-  shakeSeconds: 0.3
-  knockbackSeconds: 0.15
-  returnSeconds: 0.2
-  popupGapSeconds: 0.107
-  popupSeconds: 0.9
-  settleSeconds: 0.15
-  windupDistance: 1.2
-  windupTilt: 12
-  contactStandOff: 0.45
-  arcHeight: {x: -2, y: 2}
-  knockbackDistance: 0.8
-  knockbackTilt: 18
-  knockbackEase: 18
-  clashLungeEase: 17
-  killingBlow:
-    <ZoomOut>k__BackingField: 1.06
-    <ZoomIn>k__BackingField: 0.94
-    <ShakeDegrees>k__BackingField: 2
-    <ShakeCycles>k__BackingField: 3
-    <FreezeSeconds>k__BackingField: 0.1
-    <PauseAfterSeconds>k__BackingField: {x: 0, y: 0}
-  regular:
-    <ZoomOut>k__BackingField: 1.02
-    <ZoomIn>k__BackingField: 0.99
-    <ShakeDegrees>k__BackingField: 0.375
-    <ShakeCycles>k__BackingField: 3
-    <FreezeSeconds>k__BackingField: 0
-    <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.1}
   repeatSpeedUp: 1
   minRepeatScale: 0.4
-  deathSeconds: 0.5
-  deathArcHeight: {x: 3, y: 4}
-  deathTurns: {x: 1, y: 4}
-  deathRestTilt: -90
-  deathFlip: 1
-  deathRestOffset: {x: 0, y: 0.4, z: 0}
-  abilityWindupSeconds: 0.12
-  abilityLungeSeconds: 0.15
-  abilityHoldSeconds: 0.05
-  abilityReturnSeconds: 0.2
-  abilityWindupDistance: 0.8
-  abilityWindupTilt: 20
-  abilityStandOff: 1.2
-  abilityArcHeight: {x: 0.2, y: 0.6}
-  buffLungeEase: 18
-  buffReturnEase: 27
+  clash:
+    windupSeconds: 0.2
+    lungeSeconds: 0.1
+    shakeSeconds: 0.3
+    knockbackSeconds: 0.15
+    returnSeconds: 0.2
+    popupGapSeconds: 0.107
+    popupSeconds: 0.9
+    settleSeconds: 0.15
+    windupDistance: 1.2
+    windupTilt: 12
+    contactStandOff: 0.45
+    arcHeight: {x: -2, y: 2}
+    knockbackDistance: 0.8
+    knockbackTilt: 18
+    knockbackEase: 18
+    lungeEase: 17
+    killingBlow:
+      <ZoomOut>k__BackingField: 1.06
+      <ZoomIn>k__BackingField: 0.94
+      <ShakeDegrees>k__BackingField: 2
+      <ShakeCycles>k__BackingField: 3
+      <FreezeSeconds>k__BackingField: 0.1
+      <PauseAfterSeconds>k__BackingField: {x: 0, y: 0}
+    regular:
+      <ZoomOut>k__BackingField: 1.02
+      <ZoomIn>k__BackingField: 0.99
+      <ShakeDegrees>k__BackingField: 0.375
+      <ShakeCycles>k__BackingField: 3
+      <FreezeSeconds>k__BackingField: 0
+      <PauseAfterSeconds>k__BackingField: {x: 0.025, y: 0.1}
+  abilityLunge:
+    windupSeconds: 0.12
+    lungeSeconds: 0.15
+    holdSeconds: 0.05
+    returnSeconds: 0.2
+    windupDistance: 0.8
+    windupTilt: 20
+    standOff: 1.2
+    arcHeight: {x: 0.2, y: 0.6}
+    buffLungeEase: 18
+    buffReturnEase: 27
+  death:
+    seconds: 0.5
+    arcHeight: {x: 3, y: 4}
+    turns: {x: 1, y: 4}
+    restTilt: -90
+    flip: 1
+    restOffset: {x: 0, y: 0.4, z: 0}
 --- !u!4 &1014553248
 Transform:
   m_ObjectHideFlags: 0

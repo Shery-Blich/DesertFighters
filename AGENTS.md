@@ -50,7 +50,8 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Drag helpers: unit or slot under the pointer, drag preview (copy, sliding units, ghost card), what follows a card drag | `BattleLogic/Presentation/SlotHits.cs`, `SetupDragPreview.cs`, `CardLift.cs` |
 | Selecting a setup unit and showing its ability window | `BattleLogic/Presentation/UnitSelection.cs` |
 | Stat labels, sprite and fit on the body, popups | `BattleLogic/Presentation/UnitView.cs` |
-| Unit animations (move, lunge, flash, pulse, death, drag lift, select spring, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
+| Unit animations (move, lunge, flash, pulse, death, drag lift, select spring, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs`, with its parts `ClashMotion.cs`, `SwayMotion.cs`, `SelectSpring.cs` |
+| Battle juice: effect pools, speed scaling, holds (the board waits), and its parts: the clash (camera, trails, impact), ability lunges, deaths, the hit-stop | `BattleLogic/Presentation/BattleFeedback.cs`, `ClashFeedback.cs` (+ `ClashProfile.cs`, `ClashTrails.cs`), `AbilityLungeFeedback.cs`, `DeathFeedback.cs`, `HitStop.cs` |
 | Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/CharacterArtCatalog.cs` |
 | The Character Editor window (list, dirty, save, rename, delete, play) | `Editor/CharacterEditorWindow.cs` |
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |

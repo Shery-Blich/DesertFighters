@@ -265,11 +265,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.UnitAnimation
   sortingGroup: {fileID: 7244758230904159654}
   body: {fileID: 8324044357450012727}
-  swayPivotHeight: 1.5
-  swayDegreesPerSpeed: 4
-  swayMaxDegrees: 25
-  swayStiffness: 120
-  swayDamping: 9
+  sway:
+    pivotHeight: 1.5
+    degreesPerSpeed: 4
+    maxDegrees: 25
+    stiffness: 120
+    damping: 9
+  selectSpring:
+    selectedScale: 1.15
+    seconds: 0.5
+    wobbleDegrees: 10
+    wobbleSwings: 2
 --- !u!1 &1439502270664861826
 GameObject:
   m_ObjectHideFlags: 0
