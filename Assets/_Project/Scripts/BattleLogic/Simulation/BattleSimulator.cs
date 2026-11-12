@@ -176,7 +176,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Both front units hit each other for their atk, all in one step. Returns false when nobody can attack.</summary>
+        /// <summary>Both front units hit each other for their atk, all in one step. Right after, in a step of its own, each of them gets back the atk it lost to debuffs, so a debuff only counts for the unit's next attack. Returns false when nobody can attack.</summary>
         private bool RunAttackExchange()
         {
             var playerFront = playerTeam.FrontAlive();
@@ -207,7 +207,30 @@ namespace DesertFighters.Simulation
                 ChangeStats(enemyFront, playerFront, -enemyDamage, 0);
             }
 
+            RestoreDebuffedAtk(playerFront, enemyFront);
             return true;
+        }
+
+        private void RestoreDebuffedAtk(BattleUnit first, BattleUnit second)
+        {
+            if ((first.IsAlive && first.AtkLostToDebuffs > 0) || (second.IsAlive && second.AtkLostToDebuffs > 0))
+            {
+                script.BeginStep();
+            }
+
+            RestoreDebuffedAtk(first);
+            RestoreDebuffedAtk(second);
+        }
+
+        private void RestoreDebuffedAtk(BattleUnit unit)
+        {
+            var lost = unit.AtkLostToDebuffs;
+            unit.AtkLostToDebuffs = 0;
+
+            if (lost > 0)
+            {
+                ChangeStats(unit, unit, 0, lost);
+            }
         }
 
         /// <summary>Units that fainted with nothing pending die right away.</summary>
@@ -404,7 +427,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Changes hp/atk by the amounts (negative = damage), never below 0. A unit at 0 hp faints: its pending OnHurt and OnAttack are dropped, it queues OnDeath and dies once nothing of its own is pending. OnHurt is queued when another unit took hp from it.</summary>
+        /// <summary>Changes hp/atk by the amounts (negative = damage), never below 0. A unit at 0 hp faints: its pending OnHurt and OnAttack are dropped, it queues OnDeath and dies once nothing of its own is pending. OnHurt is queued when another unit took hp from it. The atk a unit actually loses is recorded on it and given back after its next attack; atk gains are never given back.</summary>
         internal void ChangeStats(BattleUnit source, BattleUnit target, int hpAmount, int atkAmount)
         {
             if (!target.IsAlive)
@@ -423,6 +446,11 @@ namespace DesertFighters.Simulation
             if (hpChange == 0 && atkChange == 0)
             {
                 return;
+            }
+
+            if (atkChange < 0)
+            {
+                target.AtkLostToDebuffs -= atkChange;
             }
 
             script.Add(new StatChangedCommand(target.Id, source.Id, hpChange, atkChange, target.Hp, target.Atk));
