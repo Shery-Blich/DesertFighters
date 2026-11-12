@@ -8,7 +8,7 @@ namespace DesertFighters.Tests
     {
         private static Expedition StartOfFive()
         {
-            return Expedition.Start(new[] { "Fox", "Karakal", "Fox", "CoolEitan", "QueenShery" }, new[] { 3, 0, 1 });
+            return Expedition.Start(new[] { "FennecFox", "Karakal", "FennecFox", "Eagle", "Hyena" }, new[] { 3, 0, 1 });
         }
 
         private static string[] Ids(System.Collections.Generic.IEnumerable<OwnedCharacter> entries)
@@ -21,8 +21,8 @@ namespace DesertFighters.Tests
         {
             var expedition = StartOfFive();
 
-            Assert.AreEqual(new[] { "CoolEitan", "Fox", "Karakal" }, Ids(expedition.Lineup));
-            Assert.AreEqual(new[] { "Fox", "QueenShery" }, Ids(expedition.Roster.Bench));
+            Assert.AreEqual(new[] { "Eagle", "FennecFox", "Karakal" }, Ids(expedition.Lineup));
+            Assert.AreEqual(new[] { "FennecFox", "Hyena" }, Ids(expedition.Roster.Bench));
         }
 
         [Test]
@@ -38,7 +38,7 @@ namespace DesertFighters.Tests
         [Test]
         public void Start_WithNoLineupIndices_PutsEverythingOnTheBench()
         {
-            var expedition = Expedition.Start(new[] { "Fox", "Karakal" }, new int[0]);
+            var expedition = Expedition.Start(new[] { "FennecFox", "Karakal" }, new int[0]);
 
             Assert.AreEqual(0, expedition.Lineup.Count);
             Assert.AreEqual(2, expedition.Roster.Bench.Count);
@@ -49,10 +49,10 @@ namespace DesertFighters.Tests
         public void Bench_IsSortedByCharacterId_ThenInstanceId()
         {
             var roster = new Roster();
-            var queen = roster.Create("QueenShery");
-            var fox1 = roster.Create("Fox");
-            var fox2 = roster.Create("Fox");
-            var cool = roster.Create("CoolEitan");
+            var queen = roster.Create("Hyena");
+            var fox1 = roster.Create("FennecFox");
+            var fox2 = roster.Create("FennecFox");
+            var cool = roster.Create("Eagle");
 
             roster.Add(queen);
             roster.Add(fox2);
@@ -66,9 +66,9 @@ namespace DesertFighters.Tests
         public void GetInsertIndex_MatchesWhereAddLands()
         {
             var roster = new Roster();
-            roster.Add(roster.Create("Fox"));
+            roster.Add(roster.Create("FennecFox"));
             roster.Add(roster.Create("Karakal"));
-            var entry = roster.Create("Fox");
+            var entry = roster.Create("FennecFox");
             var predicted = roster.GetInsertIndex(entry);
 
             roster.Add(entry);
@@ -80,10 +80,10 @@ namespace DesertFighters.Tests
         public void GetInsertIndex_CanIgnoreOneEntry()
         {
             var roster = new Roster();
-            var cool = roster.Create("CoolEitan");
+            var cool = roster.Create("Eagle");
             roster.Add(cool);
             roster.Add(roster.Create("Karakal"));
-            var entry = roster.Create("Fox");
+            var entry = roster.Create("FennecFox");
 
             Assert.AreEqual(1, roster.GetInsertIndex(entry));
             Assert.AreEqual(0, roster.GetInsertIndex(entry, cool.InstanceId));
@@ -93,8 +93,8 @@ namespace DesertFighters.Tests
         public void Take_RemovesByInstanceId_NotByCharacterId()
         {
             var roster = new Roster();
-            var first = roster.Create("Fox");
-            var second = roster.Create("Fox");
+            var first = roster.Create("FennecFox");
+            var second = roster.Create("FennecFox");
             roster.Add(first);
             roster.Add(second);
 
@@ -144,20 +144,20 @@ namespace DesertFighters.Tests
         [Test]
         public void Expedition_Restore_RestoresLineupAndBench()
         {
-            var expedition = Expedition.Restore(new[] { "Fox", "Karakal" }, new[] { "CoolEitan" });
+            var expedition = Expedition.Restore(new[] { "FennecFox", "Karakal" }, new[] { "Eagle" });
 
             Assert.AreEqual(2, expedition.Lineup.Count);
-            Assert.AreEqual("Fox", expedition.Lineup[0].CharacterId);
+            Assert.AreEqual("FennecFox", expedition.Lineup[0].CharacterId);
             Assert.AreEqual("Karakal", expedition.Lineup[1].CharacterId);
             Assert.AreEqual(1, expedition.Roster.Bench.Count);
-            Assert.AreEqual("CoolEitan", expedition.Roster.Bench[0].CharacterId);
+            Assert.AreEqual("Eagle", expedition.Roster.Bench[0].CharacterId);
             Assert.IsFalse(expedition.IsOver);
         }
 
         [Test]
         public void IsOver_WhenLostWithAnEmptyBench()
         {
-            var expedition = Expedition.Start(new[] { "Fox", "Karakal" }, new[] { 0, 1 });
+            var expedition = Expedition.Start(new[] { "FennecFox", "Karakal" }, new[] { 0, 1 });
 
             Assert.IsFalse(expedition.IsOver);
             expedition.Lose();
@@ -168,7 +168,7 @@ namespace DesertFighters.Tests
         [Test]
         public void IsOver_IsFalseWhileEitherListHasACharacter()
         {
-            var expedition = Expedition.Start(new[] { "Fox" }, new int[0]);
+            var expedition = Expedition.Start(new[] { "FennecFox" }, new int[0]);
 
             Assert.IsFalse(expedition.IsOver);
             expedition.Win(new string[0]);

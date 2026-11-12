@@ -17,6 +17,9 @@ namespace DesertFighters.Simulation
 
         public int Atk { get; internal set; }
 
+        /// <summary>The atk lost to debuffs since the unit's last attack. It is given back right after that attack.</summary>
+        internal int AtkLostToDebuffs { get; set; }
+
         /// <summary>A unit faints the moment its hp reaches 0. It stays on the board until its own pending abilities have resolved, then dies.</summary>
         public bool IsAlive => Hp > 0;
 

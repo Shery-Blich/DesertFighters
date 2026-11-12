@@ -216,8 +216,8 @@ The enums live in `Data/Enums/`, one per file:
 ```mermaid
 classDiagram
     class BattleSimulator {
-        +const int MAX_TURNS = 50
-        +const int MAX_STEPS = 300
+        +const int MAX_TURNS = 25
+        +const int MAX_STEPS = 60
         +Run(repository, playerLineup, enemyLineup, playerCapacity, enemyCapacity)$ BattleScript
         -CharacterRepository repository
         ~GetTeam(id) / GetOpponent(id)
@@ -393,12 +393,13 @@ Rules that matter:
 - **Everything else resolves one activation per step**, including the opening OnBattleStart triggers and everything caused by an ability, in the order it was caused. There is no coin flip and no randomness in ordering.
 - **A unit faints the moment its hp reaches 0.** From then on it can't be targeted and ignores new events. Its pending OnHurt and OnAttack are dropped, wherever they are queued. Its OnDeath still runs.
 - **A fainted unit dies as soon as nothing of its own is pending.** That is the step right after its last ability, or right after the killing step if it has none. Units that finish in the same step die together. They leave the team, and the team closes up, in that same step.
+- **Atk debuffs last for one attack.** The atk a unit loses to debuffs adds up and counts only for its next attack. Right after the attack exchange, in a step of its own, each front unit gets that atk back (a normal `StatChangedCommand`, so no OnHurt); OnAttack abilities resolve after it. A debuff on a unit that is not at the front waits until that unit attacks. Atk buffs are never given back.
 - **Hurt** fires only when hp actually drops and the damage came from a different unit.
 - **Triggers are only queued** for units that have an ability for them.
 - **Heal** restores hp up to the target's **max hp** and never lowers hp. Max hp starts as the hp the unit spawned with; every Buff that adds hp raises it by the same amount; damage never lowers it. Example: base hp 3, buffed +7 (hp 10, max 10), hit down to 3, healed 5 ends at 8. A heal on a unit at max hp changes nothing: `ChangeStats` sees a 0 change, so there is no `StatChangedCommand` and no OnHurt.
 - **Battle length caps** make sure every battle ends:
-  - `MAX_TURNS = 50`: after 50 attack exchanges with no result, the battle ends in a Draw.
-  - `MAX_STEPS = 300`: once the script reaches 300 steps, anywhere (also inside a trigger loop that needs no attacks, for example OnHurt damage that is outhealed), resolving stops, the pending triggers and the current moment are cleared, and the battle ends in a Draw. The script can end a step or two past the cap (a step already open, then the end step). `BattleEnded` is recorded as usual.
+  - `MAX_TURNS = 25`: after 25 attack exchanges with no result, the battle ends in a Draw.
+  - `MAX_STEPS = 60`: once the script reaches 60 steps, anywhere (also inside a trigger loop that needs no attacks, for example OnHurt damage that is outhealed), resolving stops, the pending triggers and the current moment are cleared, and the battle ends in a Draw. The script can end a step or two past the cap (a step already open, then the end step). `BattleEnded` is recorded as usual.
 
 ---
 

@@ -17,7 +17,7 @@
             "x": -160,
             "y": 230,
             "enemyLineup": [
-                "Fox"
+                "FennecFox"
             ],
             "nextNodeIds": [
                 "node_h1"
@@ -44,7 +44,7 @@
             "bonusHp": 2,
             "bonusAtk": 1,
             "enemyLineup": [
-                "Fox",
+                "FennecFox",
                 "Karakal"
             ],
             "nextNodeIds": [
@@ -63,9 +63,9 @@
             "x": 480,
             "y": 230,
             "enemyLineup": [
-                "Fox",
+                "FennecFox",
                 "Karakal",
-                "CoolEitan"
+                "Eagle"
             ]
         }
     ]
