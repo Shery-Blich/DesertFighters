@@ -11,8 +11,6 @@ namespace DesertFighters.Presentation
     public sealed class ExpeditionController : MonoBehaviour
     {
         private const string SAVE_FILE_NAME = "ActiveRun.json";
-        private const string EXTRACTED_MESSAGE = "Safely Extracted! Run Complete!";
-        private const string BOSS_DEFEATED_MESSAGE = "Boss Defeated! Victory - Run Complete!";
 
         [Header("Starting characters")]
         [Tooltip("Character JSON files from Resources/Data/Characters. All of them are owned at the start; as many as the player has slots are drawn at random into the lineup, the rest go on the bench.")]
@@ -179,7 +177,7 @@ namespace DesertFighters.Presentation
         {
             if (node.Type == MapNodeType.Extraction)
             {
-                EndRun(EXTRACTED_MESSAGE);
+                EndRun(RunEnd.Extracted);
                 return;
             }
 
@@ -211,7 +209,7 @@ namespace DesertFighters.Presentation
                 if (targetNode.Type == MapNodeType.Boss)
                 {
                     store.Delete();
-                    popups.ShowRunEnd(BOSS_DEFEATED_MESSAGE);
+                    popups.ShowRunEnd(RunEnd.BossDefeated);
                     return;
                 }
 
@@ -236,10 +234,10 @@ namespace DesertFighters.Presentation
             mapController.Show(run);
         }
 
-        private void EndRun(string message)
+        private void EndRun(RunEnd end)
         {
             store.Delete();
-            popups.ShowRunEnd(message);
+            popups.ShowRunEnd(end);
         }
 
         private void ApplyResult(BattleResult result, IReadOnlyList<string> enemyCharacterIds)

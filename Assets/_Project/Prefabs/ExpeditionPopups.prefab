@@ -340,6 +340,9 @@ MonoBehaviour:
   runEndPanel: {fileID: 4594381552378409824}
   runEndLabel: {fileID: 6909197564285429275}
   restartButton: {fileID: 6976191084312580995}
+  extractedMessage: Safely Extracted! Run Complete!
+  bossDefeatedMessage: Boss Defeated! Victory - Run Complete!
+  defeatedMessage: Expedition over. All your fighters are lost.
 --- !u!1 &2864578020024049790
 GameObject:
   m_ObjectHideFlags: 0

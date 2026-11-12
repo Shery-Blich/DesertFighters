@@ -24,7 +24,7 @@ Run this only after the user confirms the tech artist's scene work is merged.
 
 ## Merge the failure panel into the popups
 The failure ending ("Expedition over" after every character is lost) moves into `ExpeditionPopupsController`'s run-end popup. This is code plus scene, done in the same pass as the wiring.
-- **Show it as a run-end popup:** `ExpeditionController` shows the failure ending through `ExpeditionPopupsController.ShowRunEnd` with a failure message (like the Extraction and Boss messages), and the run end's Restart restarts the run.
+- **Show it as a run-end popup:** `ExpeditionController` shows the failure ending through `ExpeditionPopupsController.ShowRunEnd(RunEnd.Defeated)` (its message is a serialized field on the popups prefab, like the Extraction and Boss messages), and the run end's Restart restarts the run.
 - **Stop using the old panel:** `BattleController` no longer calls `hud.ShowExpeditionOver` (in `EnterSetup` and in `OnBattleEnded`).
 - **Remove from `BattleHud`:** `ShowExpeditionOver`, `expeditionOverPanel`, `restartButton` and `RestartClicked`.
 - **Remove from `ExpeditionController`:** the `hud.RestartClicked` subscription (and unsubscription).

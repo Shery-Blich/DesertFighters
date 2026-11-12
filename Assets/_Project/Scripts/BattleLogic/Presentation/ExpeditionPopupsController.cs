@@ -24,6 +24,14 @@ namespace DesertFighters.Presentation
         [SerializeField] private TMP_Text runEndLabel;
         [SerializeField] private Button restartButton;
 
+        [Header("Run end messages")]
+        [TextArea]
+        [SerializeField] private string extractedMessage = "Safely Extracted! Run Complete!";
+        [TextArea]
+        [SerializeField] private string bossDefeatedMessage = "Boss Defeated! Victory - Run Complete!";
+        [TextArea]
+        [SerializeField] private string defeatedMessage = "Expedition over. All your fighters are lost.";
+
         public event Action ContinueClicked;
 
         public event Action RestartClicked;
@@ -46,15 +54,28 @@ namespace DesertFighters.Presentation
             SetPanels(true, false);
         }
 
-        public void ShowRunEnd(string message)
+        public void ShowRunEnd(RunEnd end)
         {
-            runEndLabel.text = message;
+            runEndLabel.text = GetMessage(end);
             SetPanels(false, true);
         }
 
         public void Hide()
         {
             SetPanels(false, false);
+        }
+
+        private string GetMessage(RunEnd end)
+        {
+            switch (end)
+            {
+                case RunEnd.Extracted:
+                    return extractedMessage;
+                case RunEnd.BossDefeated:
+                    return bossDefeatedMessage;
+                default:
+                    return defeatedMessage;
+            }
         }
 
         private void SetPanels(bool reward, bool runEnd)
