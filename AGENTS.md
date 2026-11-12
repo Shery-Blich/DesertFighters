@@ -42,13 +42,14 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
 | One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
 | Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
-| Owned characters, bench, saved lineup, Win/Lose/Draw, is-over | `Data/OwnedCharacter.cs`, `Data/Roster.cs`, `Data/Expedition.cs` |
+| Owned characters, bench, saved lineup, Win/Lose, is-over | `Data/OwnedCharacter.cs`, `Data/Roster.cs`, `Data/Expedition.cs` |
 | The run manager: expedition, starting list and draw, map and node clicks, battle result, save and resume, victory, `skipMap`, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
 | Map JSON fields, node types and their rules | `Data/Map/MapDefinition.cs`, `Data/Map/MapNodeDefinition.cs`, `Enums/MapNodeTypeEnum.cs` |
 | Map parsing, id from file name, plain unknown-field messages | `Data/Map/MapLoader.cs` |
 | Map validation rules and messages | `Data/Map/MapValidator.cs` |
 | Where the player is on the map, node states, the saved run (`ActiveRun.json`) | `Data/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
-| Showing the map (node views, lines, states, node visuals list, the reward and victory popups shown over the battle) | `BattleLogic/Presentation/Map/MapController.cs` |
+| Showing the map (node views, lines, states, node visuals list) | `BattleLogic/Presentation/Map/MapController.cs` |
+| The reward and run-end popups (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
 | One node on the map (position, state badges, visual) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
 | The line between two nodes | `BattleLogic/Presentation/Map/MapConnectionLine.cs` |
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
@@ -62,7 +63,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
 | Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
-| Hint under empty lists, warning for entries that are not character files (starting list) | `Editor/BattleControllerEditor.cs`, `ExpeditionControllerEditor.cs` |
+| Hint under empty lists, warning for entries that are not character files (starting list) | `Editor/ExpeditionControllerEditor.cs` |
 
 ## Rules
 
@@ -94,6 +95,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 - No field + pass-through getter pairs. Use an auto-property with `private set`.
 - Inspector values that are exposed publicly are `[field: SerializeField]` auto-properties (with `[field: Header(...)]` / `[field: Tooltip(...)]` where needed). Fields used only inside the class stay `[SerializeField] private` fields.
 - **Exception:** a collection the class edits in place (Add/Remove/Insert) keeps a `private readonly List<T>` plus a read-only `IReadOnlyList<T>` getter.
+- **Update only for work that is truly continuous** (for example, following a finger while dragging). Anything with a start and an end (animations, timed sequences) runs as a UniTask method with a CancellationToken, cancelled on stop and on destroy. React to events instead of polling.
 
 ## Working with Unity
 
