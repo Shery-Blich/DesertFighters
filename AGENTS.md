@@ -47,10 +47,12 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Map JSON fields, node types and their rules | `Data/Map/MapDefinition.cs`, `Data/Map/MapNodeDefinition.cs`, `Enums/MapNodeTypeEnum.cs` |
 | Map parsing, id from file name, plain unknown-field messages | `Data/Map/MapLoader.cs` |
 | Map validation rules and messages | `Data/Map/MapValidator.cs` |
-| Where the player is on the map, node states, the saved run (`ActiveRun.json`) | `Data/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
-| Showing the map (node views, lines, states, node visuals list) | `BattleLogic/Presentation/Map/MapController.cs` |
-| The reward and run-end popups (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
-| One node on the map (position, state badges, visual) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
+| Where the player is on the map, node states, the run data (current node, cleared nodes, lineup, bench; data only) | `Data/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
+| Reading, writing and deleting the saved run file (`ActiveRun.json`) | `Data/Map/MapRunStore.cs` |
+| Showing the map (node views, lines, states, the list of node type to `MapNodeView` variant prefab) | `BattleLogic/Presentation/Map/MapController.cs` |
+| The reward and run-end popups and the editable run-end messages (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
+| Which run ending a popup shows (Extracted, BossDefeated, Defeated) | `BattleLogic/Presentation/Enums/RunEndEnum.cs` |
+| One node on the map (position, state badges, its type visual and player visual, set in the prefab variant) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
 | The line between two nodes | `BattleLogic/Presentation/Map/MapConnectionLine.cs` |
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
 | Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/InventorySidebar.cs`, `CharacterCard.cs` |
