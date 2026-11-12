@@ -279,20 +279,18 @@ MonoBehaviour:
   mapCanvas: {fileID: 7567447449846918646}
   nodesContainer: {fileID: 8547284897295347620}
   linesContainer: {fileID: 3678247676629540636}
-  nodeViewPrefab: {fileID: 6170567812028290123, guid: 8fec4554c713db441b1aae992581a89d, type: 3}
   linePrefab: {fileID: 601350113823349398, guid: 8fb9bb9459816d447ae608942e867bbd, type: 3}
-  nodeVisuals:
+  nodeViewPrefabs:
   - type: 0
-    prefab: {fileID: 7400960440831638574, guid: 4c9aa4366e8d14c43bf10d25943a6678, type: 3}
+    prefab: {fileID: 1299331512528756927, guid: 91176efdde263e94e8400fc3f22aafcf, type: 3}
   - type: 1
-    prefab: {fileID: 769887754787494633, guid: 72970a8b4b53f254d890168b407ccde1, type: 3}
+    prefab: {fileID: 283338648968931210, guid: 9a3560584d5d4b843a25c6f997b0d3f8, type: 3}
   - type: 2
-    prefab: {fileID: 5060303922474587384, guid: 1eb3d9d314c629d4d9bc672edc7d03d1, type: 3}
+    prefab: {fileID: 7829984330205483424, guid: af56a24e197560040adfb7807083d0c7, type: 3}
   - type: 3
-    prefab: {fileID: 3762296981095379239, guid: 3590fbeb158dad342b83a40e69cc9d98, type: 3}
+    prefab: {fileID: 6846861555876260905, guid: 9db045297046b99409e32ad5d18f3dd1, type: 3}
   - type: 4
-    prefab: {fileID: 8598775975310398497, guid: f04f271a15b26fc42a46cc9b386fcb14, type: 3}
-  playerVisual: {fileID: 769887754787494633, guid: f43f1f3887140034f85a4a06e9633f77, type: 3}
+    prefab: {fileID: 7163741642796925712, guid: 043bde1608e15ef43a60ca8fee3d824f, type: 3}
 --- !u!1 &8804937037787601019
 GameObject:
   m_ObjectHideFlags: 0

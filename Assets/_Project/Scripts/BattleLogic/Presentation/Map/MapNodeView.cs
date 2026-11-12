@@ -14,6 +14,10 @@ namespace DesertFighters.Presentation
         [field: SerializeField] public RectTransform LineAnchor { get; private set; }
         [SerializeField] private Button nodeButton;
         [SerializeField] private Transform gfxContainer;
+        [Tooltip("The look of this node type. Hidden while the player stands here.")]
+        [SerializeField] private GameObject typeVisual;
+        [Tooltip("Shown instead of the type look on the node where the player stands.")]
+        [SerializeField] private GameObject playerVisual;
 
         [Header("Badges & Highlights")]
         [SerializeField] private GameObject clearedBadge;
@@ -31,8 +35,6 @@ namespace DesertFighters.Presentation
         [SerializeField] private float glowAlpha = 0.55f;
         [SerializeField] private float glowPulseAlpha = 0.25f;
 
-        private GameObject typeVisual;
-        private GameObject playerVisual;
         private MapNodeState? lastState;
         private CancellationTokenSource animationSource;
 
@@ -74,17 +76,6 @@ namespace DesertFighters.Presentation
             {
                 PulseAsync(NewAnimationToken()).Forget();
             }
-        }
-
-        public void ApplyVisual(GameObject typePrefab, GameObject playerPrefab)
-        {
-            for (var i = gfxContainer.childCount - 1; i >= 0; i--)
-            {
-                Destroy(gfxContainer.GetChild(i).gameObject);
-            }
-
-            typeVisual = InstantiateVisual(typePrefab);
-            playerVisual = InstantiateVisual(playerPrefab);
         }
 
         private CancellationToken NewAnimationToken()
@@ -137,15 +128,6 @@ namespace DesertFighters.Presentation
                     return;
                 }
             }
-        }
-
-        private GameObject InstantiateVisual(GameObject prefab)
-        {
-            var visual = Instantiate(prefab, gfxContainer);
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = Vector3.one;
-            return visual;
         }
     }
 }

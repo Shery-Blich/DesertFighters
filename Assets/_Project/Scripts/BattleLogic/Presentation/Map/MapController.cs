@@ -9,10 +9,10 @@ namespace DesertFighters.Presentation
     public sealed class MapController : MonoBehaviour
     {
         [Serializable]
-        private struct NodeVisual
+        private struct NodeViewPrefab
         {
             public MapNodeType type;
-            public GameObject prefab;
+            public MapNodeView prefab;
         }
 
         [Header("Map")]
@@ -21,11 +21,9 @@ namespace DesertFighters.Presentation
         [SerializeField] private RectTransform linesContainer;
 
         [Header("Prefabs")]
-        [SerializeField] private MapNodeView nodeViewPrefab;
         [SerializeField] private MapConnectionLine linePrefab;
-        [SerializeField] private List<NodeVisual> nodeVisuals = new List<NodeVisual>();
-        [Tooltip("Shown instead of the type look on the node where the player stands.")]
-        [SerializeField] private GameObject playerVisual;
+        [Tooltip("One MapNodeView variant per node type, each with its own look.")]
+        [SerializeField] private List<NodeViewPrefab> nodeViewPrefabs = new List<NodeViewPrefab>();
 
         private readonly Dictionary<string, MapNodeView> nodeViews = new Dictionary<string, MapNodeView>();
         private readonly List<LinkedLine> lines = new List<LinkedLine>();
@@ -48,9 +46,16 @@ namespace DesertFighters.Presentation
 
             foreach (var node in map.Nodes)
             {
-                var view = Instantiate(nodeViewPrefab, nodesContainer);
+                var prefab = FindNodeViewPrefab(node.Type);
+
+                if (prefab == null)
+                {
+                    Debug.LogError($"MapController has no node view prefab for node type '{node.Type}'.");
+                    return;
+                }
+
+                var view = Instantiate(prefab, nodesContainer);
                 view.Initialize(node, OnNodeClicked);
-                ApplyVisual(view, node.Type);
                 nodeViews.Add(node.Id, view);
             }
 
@@ -86,18 +91,17 @@ namespace DesertFighters.Presentation
             mapCanvas.enabled = false;
         }
 
-        private void ApplyVisual(MapNodeView view, MapNodeType type)
+        private MapNodeView FindNodeViewPrefab(MapNodeType type)
         {
-            foreach (var visual in nodeVisuals)
+            foreach (var entry in nodeViewPrefabs)
             {
-                if (visual.type == type)
+                if (entry.type == type)
                 {
-                    view.ApplyVisual(visual.prefab, playerVisual);
-                    return;
+                    return entry.prefab;
                 }
             }
 
-            Debug.LogError($"MapController has no visual prefab for node type '{type}'.");
+            return null;
         }
 
         private MapLineState GetLineState(MapRun run, string fromId, string toId)
