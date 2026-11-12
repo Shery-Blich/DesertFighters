@@ -87,9 +87,5 @@ namespace DesertFighters.Data
         {
             lineup.Clear();
         }
-
-        public void Draw()
-        {
-        }
     }
 }

@@ -34,7 +34,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            Enemy = enemyIds.Count == 0 ? Roll(repository, enemySize) : enemyIds;
+            Enemy = enemyIds.Count == 0 ? Roll(repository, enemySize) : new List<string>(enemyIds);
             player.Clear();
             player.AddRange(expedition.Lineup);
             IsLoaded = true;

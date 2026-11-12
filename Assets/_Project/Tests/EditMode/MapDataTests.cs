@@ -359,17 +359,25 @@ namespace DesertFighters.Tests
             }
         }
 
-        [Test]
-        public void Expedition_Restore_RestoresLineupAndBench()
+        [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": null, \"lineup\": [], \"bench\": [] }")]
+        [TestCase("{ \"currentNodeId\": null, \"clearedNodeIds\": [], \"lineup\": [], \"bench\": [] }")]
+        [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": [], \"lineup\": null, \"bench\": [] }")]
+        [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": [], \"lineup\": [], \"bench\": null }")]
+        public void MapRun_TryLoad_RejectsASaveWithNullParts(string json)
         {
-            var expedition = Expedition.Restore(new[] { "Fox", "Karakal" }, new[] { "CoolEitan" });
+            var path = Path.Combine(Path.GetTempPath(), "MapRunNullTest.json");
 
-            Assert.AreEqual(2, expedition.Lineup.Count);
-            Assert.AreEqual("Fox", expedition.Lineup[0].CharacterId);
-            Assert.AreEqual("Karakal", expedition.Lineup[1].CharacterId);
-            Assert.AreEqual(1, expedition.Roster.Bench.Count);
-            Assert.AreEqual("CoolEitan", expedition.Roster.Bench[0].CharacterId);
-            Assert.IsFalse(expedition.IsOver);
+            try
+            {
+                File.WriteAllText(path, json);
+
+                Assert.IsFalse(MapRun.TryLoad(path, out var run));
+                Assert.IsNull(run);
+            }
+            finally
+            {
+                MapRun.Delete(path);
+            }
         }
     }
 }

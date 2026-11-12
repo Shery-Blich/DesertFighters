@@ -23,10 +23,8 @@ namespace DesertFighters.Presentation
 
         public int EnemyCapacity => board.GetAnchorCount(TeamTypeEnum.Enemy);
 
-        public bool IsInitialized { get; private set; }
-
         private readonly Lineups lineups = new Lineups();
-        private List<string> enemySnapshot = new List<string>();
+        private bool initialized;
         private Expedition expedition;
         private IReadOnlyList<string> enemyIds = new List<string>();
         private int enemyBonusHp;
@@ -68,13 +66,13 @@ namespace DesertFighters.Presentation
         /// <summary>Called once by the run manager before the first EnterSetup.</summary>
         public void Initialize()
         {
-            if (IsInitialized)
+            if (initialized)
             {
                 throw new InvalidOperationException("BattleController.Initialize was called twice.");
             }
 
             board.CreateViews();
-            IsInitialized = true;
+            initialized = true;
         }
 
         /// <summary>Shows the setup of a new battle for the expedition's lineup. Enemy units get the bonus stats. An empty enemy list rolls a random team.</summary>
@@ -132,7 +130,6 @@ namespace DesertFighters.Presentation
             Debug.Log($"Player: {string.Join(", ", lineups.Player)} vs Enemy: {string.Join(", ", lineups.Enemy)}");
             hud.ClearError();
             SetSetupInteractive(false);
-            enemySnapshot = lineups.Enemy.ToList();
             state = BattleState.Running;
             board.Play(script);
             RefreshHud();
@@ -208,7 +205,7 @@ namespace DesertFighters.Presentation
 
         private void RequireInitialized(string method)
         {
-            if (!IsInitialized)
+            if (!initialized)
             {
                 throw new InvalidOperationException($"BattleController.{method} was called before Initialize.");
             }
@@ -252,7 +249,7 @@ namespace DesertFighters.Presentation
         {
             hud.ShowResult(result);
             state = BattleState.Ended;
-            BattleFinished?.Invoke(result, enemySnapshot);
+            BattleFinished?.Invoke(result, lineups.Enemy);
             hud.ShowExpeditionOver(expedition.IsOver);
             RefreshHud();
         }

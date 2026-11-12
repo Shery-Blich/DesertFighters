@@ -74,7 +74,7 @@ namespace DesertFighters.Data
             File.WriteAllText(filePath, JsonConvert.SerializeObject(this, Formatting.Indented));
         }
 
-        /// <summary>A missing or unreadable file is not an error: there is just no run to resume.</summary>
+        /// <summary>A missing, unreadable or incomplete (null parts) file is not an error: there is just no run to resume.</summary>
         public static bool TryLoad(string filePath, out MapRun run)
         {
             try
@@ -82,6 +82,11 @@ namespace DesertFighters.Data
                 run = JsonConvert.DeserializeObject<MapRun>(File.ReadAllText(filePath));
             }
             catch (Exception)
+            {
+                run = null;
+            }
+
+            if (run != null && (run.CurrentNodeId == null || run.ClearedNodeIds == null || run.Lineup == null || run.Bench == null))
             {
                 run = null;
             }
