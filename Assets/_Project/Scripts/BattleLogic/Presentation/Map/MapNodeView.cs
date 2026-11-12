@@ -1,22 +1,14 @@
 using System;
-using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using DesertFighters.Data;
-using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    public sealed class MapNodeView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+    public sealed class MapNodeView : MonoBehaviour
     {
-        [Serializable]
-        private struct HoverText
-        {
-            public MapNodeType type;
-            public string text;
-        }
-
         [Header("References")]
         [SerializeField] private RectTransform rectTransform;
         [field: SerializeField] public RectTransform LineAnchor { get; private set; }
@@ -29,59 +21,26 @@ namespace DesertFighters.Presentation
         [SerializeField] private Image availableGlow;
         [SerializeField] private GameObject lockedOverlay;
 
-        [Header("Hover label")]
-        [SerializeField] private GameObject hoverLabel;
-        [SerializeField] private TMP_Text hoverLabelText;
-        [SerializeField] private List<HoverText> hoverTexts = new List<HoverText>();
-
         [Header("Player look")]
         [SerializeField] private float popDuration = 0.35f;
         [SerializeField] private float popStartScale = 0.5f;
 
-        [Header("Feedback")]
-        [SerializeField] private float hoverScale = 1.12f;
-        [SerializeField] private float pressScale = 0.94f;
-        [SerializeField] private float scaleSpeed = 14f;
+        [Header("Available pulse")]
         [SerializeField] private float pulseSpeed = 3f;
         [SerializeField] private float pulseScaleAmount = 0.06f;
         [SerializeField] private float glowAlpha = 0.55f;
         [SerializeField] private float glowPulseAlpha = 0.25f;
-        [SerializeField] private float glowHoverAlpha = 1f;
 
         private GameObject typeVisual;
         private GameObject playerVisual;
         private MapNodeState? lastState;
-        private float popTime = float.MaxValue;
-        private bool available;
-        private bool hovered;
-        private bool pressed;
+        private CancellationTokenSource animationSource;
 
         public MapNodeDefinition Definition { get; private set; }
 
-        private void Update()
+        private void OnDestroy()
         {
-            if (popTime < popDuration)
-            {
-                popTime += Time.unscaledDeltaTime;
-                var t = Mathf.Clamp01(popTime / popDuration);
-                var overshoot = 1f + 1.70158f * Mathf.Pow(t - 1f, 3f) + 1.70158f * Mathf.Pow(t - 1f, 2f);
-                gfxContainer.localScale = Vector3.one * Mathf.LerpUnclamped(popStartScale, 1f, overshoot);
-            }
-
-            if (!available)
-            {
-                return;
-            }
-
-            var wave = (Mathf.Sin(Time.unscaledTime * pulseSpeed) + 1f) * 0.5f;
-            var targetScale = pressed ? pressScale : hovered ? hoverScale : 1f;
-            var current = rectTransform.localScale.x;
-            rectTransform.localScale = Vector3.one * Mathf.Lerp(current, targetScale, 1f - Mathf.Exp(-scaleSpeed * Time.unscaledDeltaTime));
-
-            availableGlow.rectTransform.localScale = Vector3.one * (1f + wave * pulseScaleAmount);
-            var color = availableGlow.color;
-            color.a = hovered ? glowHoverAlpha : glowAlpha + wave * glowPulseAlpha;
-            availableGlow.color = color;
+            CancelAnimation();
         }
 
         public void Initialize(MapNodeDefinition definition, Action<MapNodeView> onClicked)
@@ -89,33 +48,32 @@ namespace DesertFighters.Presentation
             Definition = definition;
             rectTransform.anchoredPosition = new Vector2(definition.X, definition.Y);
             nodeButton.onClick.AddListener(() => onClicked(this));
-            SetHoverText(definition.Type);
         }
 
         public void SetState(MapNodeState state)
         {
-            if (state == MapNodeState.Current && lastState.HasValue && lastState != MapNodeState.Current)
-            {
-                popTime = 0f;
-            }
-            else if (state != MapNodeState.Current)
-            {
-                popTime = float.MaxValue;
-                gfxContainer.localScale = Vector3.one;
-            }
+            CancelAnimation();
+            gfxContainer.localScale = Vector3.one;
+            availableGlow.rectTransform.localScale = Vector3.one;
 
+            var available = state == MapNodeState.Available;
+            var becameCurrent = state == MapNodeState.Current && lastState.HasValue && lastState != MapNodeState.Current;
             lastState = state;
             typeVisual.SetActive(state != MapNodeState.Current);
             playerVisual.SetActive(state == MapNodeState.Current);
-            available = state == MapNodeState.Available;
-            hovered = false;
-            pressed = false;
-            rectTransform.localScale = Vector3.one;
             lockedOverlay.SetActive(state == MapNodeState.Locked);
             nodeButton.interactable = available;
             clearedBadge.SetActive(state == MapNodeState.Cleared);
             availableHighlight.SetActive(available);
-            hoverLabel.SetActive(false);
+
+            if (becameCurrent)
+            {
+                PopAsync(NewAnimationToken()).Forget();
+            }
+            else if (available)
+            {
+                PulseAsync(NewAnimationToken()).Forget();
+            }
         }
 
         public void ApplyVisual(GameObject typePrefab, GameObject playerPrefab)
@@ -129,33 +87,56 @@ namespace DesertFighters.Presentation
             playerVisual = InstantiateVisual(playerPrefab);
         }
 
-        public void OnPointerEnter(PointerEventData eventData)
+        private CancellationToken NewAnimationToken()
         {
-            if (!available)
+            animationSource = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+            return animationSource.Token;
+        }
+
+        private void CancelAnimation()
+        {
+            if (animationSource == null)
             {
                 return;
             }
 
-            hovered = true;
-            hoverLabel.SetActive(true);
-            transform.SetAsLastSibling();
+            animationSource.Cancel();
+            animationSource.Dispose();
+            animationSource = null;
         }
 
-        public void OnPointerExit(PointerEventData eventData)
+        private async UniTaskVoid PopAsync(CancellationToken token)
         {
-            hovered = false;
-            pressed = false;
-            hoverLabel.SetActive(false);
+            for (var time = 0f; time < popDuration; time += Time.unscaledDeltaTime)
+            {
+                var t = Mathf.Clamp01(time / popDuration);
+                var overshoot = 1f + 1.70158f * Mathf.Pow(t - 1f, 3f) + 1.70158f * Mathf.Pow(t - 1f, 2f);
+                gfxContainer.localScale = Vector3.one * Mathf.LerpUnclamped(popStartScale, 1f, overshoot);
+
+                if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
+                {
+                    return;
+                }
+            }
+
+            gfxContainer.localScale = Vector3.one;
         }
 
-        public void OnPointerDown(PointerEventData eventData)
+        private async UniTaskVoid PulseAsync(CancellationToken token)
         {
-            pressed = available;
-        }
+            while (true)
+            {
+                var wave = (Mathf.Sin(Time.unscaledTime * pulseSpeed) + 1f) * 0.5f;
+                availableGlow.rectTransform.localScale = Vector3.one * (1f + wave * pulseScaleAmount);
+                var color = availableGlow.color;
+                color.a = glowAlpha + wave * glowPulseAlpha;
+                availableGlow.color = color;
 
-        public void OnPointerUp(PointerEventData eventData)
-        {
-            pressed = false;
+                if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
+                {
+                    return;
+                }
+            }
         }
 
         private GameObject InstantiateVisual(GameObject prefab)
@@ -165,18 +146,6 @@ namespace DesertFighters.Presentation
             visual.transform.localRotation = Quaternion.identity;
             visual.transform.localScale = Vector3.one;
             return visual;
-        }
-
-        private void SetHoverText(MapNodeType type)
-        {
-            foreach (var entry in hoverTexts)
-            {
-                if (entry.type == type)
-                {
-                    hoverLabelText.text = entry.text;
-                    return;
-                }
-            }
         }
     }
 }

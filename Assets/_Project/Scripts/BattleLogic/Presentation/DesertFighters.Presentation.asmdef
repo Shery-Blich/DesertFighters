@@ -5,7 +5,8 @@
         "DesertFighters.Data",
         "DesertFighters.Simulation",
         "Unity.TextMeshPro",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "UniTask"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
