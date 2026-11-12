@@ -696,8 +696,11 @@ Assets/
 │  ├─ Resources/Data/Characters/*.json     character data (edit these)
 │  ├─ Resources/Data/Maps/*.json           map data (nodes, links, enemies)
 │  ├─ Scripts/                             one folder per assembly; feature subfolders (e.g. Map/) and an Enums/ subfolder allowed
-│  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, expedition, roster, owned character, link.xml
-│  │  │  ├─ Map/                            map definition, node definition, loader, validator, run (MapRun), saved run file (MapRunAccessor)
+│  │  ├─ Data/                             validators, enum converter, link.xml
+│  │  │  ├─ Entities/                      data classes: definitions, expedition, roster, owned character
+│  │  │  │  └─ Map/                         map definition, node definition, run (MapRun)
+│  │  │  ├─ Accessors/                     loading, parsing, writing, saving: character loader, writer, repository
+│  │  │  │  └─ Map/                         map loader, saved run file (MapRunAccessor)
 │  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass, MapNodeType, MapNodeState
 │  │  ├─ Editor/                           Character Editor window, store, references, drawers (Editor only)
 │  │  └─ BattleLogic/
