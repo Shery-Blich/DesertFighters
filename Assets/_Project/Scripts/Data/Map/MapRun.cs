@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 
@@ -67,36 +65,6 @@ namespace DesertFighters.Data
         {
             return map.Nodes.Any(node => node.Id == CurrentNodeId)
                 && ClearedNodeIds.All(id => map.Nodes.Any(node => node.Id == id));
-        }
-
-        public void Save(string filePath)
-        {
-            File.WriteAllText(filePath, JsonConvert.SerializeObject(this, Formatting.Indented));
-        }
-
-        /// <summary>A missing, unreadable or incomplete (null parts) file is not an error: there is just no run to resume.</summary>
-        public static bool TryLoad(string filePath, out MapRun run)
-        {
-            try
-            {
-                run = JsonConvert.DeserializeObject<MapRun>(File.ReadAllText(filePath));
-            }
-            catch (Exception)
-            {
-                run = null;
-            }
-
-            if (run != null && (run.CurrentNodeId == null || run.ClearedNodeIds == null || run.Lineup == null || run.Bench == null))
-            {
-                run = null;
-            }
-
-            return run != null;
-        }
-
-        public static void Delete(string filePath)
-        {
-            File.Delete(filePath);
         }
     }
 }
