@@ -8,10 +8,10 @@ namespace DesertFighters.Simulation
     public sealed class BattleSimulator
     {
         /// <summary>A battle with no result after this many ends in a Draw.</summary>
-        public const int MAX_TURNS = 50;
+        public const int MAX_TURNS = 25;
 
         /// <summary>Also cuts short a trigger loop that needs no attacks.</summary>
-        public const int MAX_STEPS = 300;
+        public const int MAX_STEPS = 60;
 
         /// <summary>Triggers waiting to resolve, each tagged with the step that caused it. Tags never decrease, so the list is in step order. A unit that faints drops its pending OnHurt and OnAttack.</summary>
         private readonly List<(BattleUnit Unit, TriggerType Trigger, int Step)> pending = new List<(BattleUnit Unit, TriggerType Trigger, int Step)>();
