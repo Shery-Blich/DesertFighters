@@ -77,7 +77,7 @@ namespace DesertFighters.Presentation
 
             foreach (var linked in lines)
             {
-                linked.line.SetState(GetLineState(run.GetState(map, linked.fromId), run.GetState(map, linked.toId)));
+                linked.line.SetState(GetLineState(run, linked.fromId, linked.toId));
             }
         }
 
@@ -100,16 +100,29 @@ namespace DesertFighters.Presentation
             Debug.LogError($"MapController has no visual prefab for node type '{type}'.");
         }
 
-        private static MapLineState GetLineState(MapNodeState from, MapNodeState to)
+        private MapLineState GetLineState(MapRun run, string fromId, string toId)
         {
-            if (from == MapNodeState.Current && to == MapNodeState.Available)
+            if (LeadsToNextPick(run, fromId, toId))
             {
                 return MapLineState.Highlighted;
             }
 
-            var fromReached = from == MapNodeState.Current || from == MapNodeState.Cleared;
-            var toReached = to == MapNodeState.Current || to == MapNodeState.Cleared;
-            return fromReached && toReached ? MapLineState.Traveled : MapLineState.Locked;
+            if (IsVisited(run, fromId) && IsVisited(run, toId))
+            {
+                return MapLineState.Traveled;
+            }
+
+            return MapLineState.Locked;
+        }
+
+        private bool LeadsToNextPick(MapRun run, string fromId, string toId)
+        {
+            return fromId == run.CurrentNodeId && !IsVisited(run, toId) && map.Nodes.Find(node => node.Id == fromId).NextNodeIds.Contains(toId);
+        }
+
+        private bool IsVisited(MapRun run, string nodeId)
+        {
+            return nodeId == run.CurrentNodeId || run.ClearedNodeIds.Contains(nodeId);
         }
 
         private void OnNodeClicked(MapNodeView view)
