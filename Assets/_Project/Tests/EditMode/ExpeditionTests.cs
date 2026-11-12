@@ -142,14 +142,16 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void Draw_ChangesNothing()
+        public void Expedition_Restore_RestoresLineupAndBench()
         {
-            var expedition = StartOfFive();
+            var expedition = Expedition.Restore(new[] { "Fox", "Karakal" }, new[] { "CoolEitan" });
 
-            expedition.Draw();
-
-            Assert.AreEqual(3, expedition.Lineup.Count);
-            Assert.AreEqual(2, expedition.Roster.Bench.Count);
+            Assert.AreEqual(2, expedition.Lineup.Count);
+            Assert.AreEqual("Fox", expedition.Lineup[0].CharacterId);
+            Assert.AreEqual("Karakal", expedition.Lineup[1].CharacterId);
+            Assert.AreEqual(1, expedition.Roster.Bench.Count);
+            Assert.AreEqual("CoolEitan", expedition.Roster.Bench[0].CharacterId);
+            Assert.IsFalse(expedition.IsOver);
         }
 
         [Test]

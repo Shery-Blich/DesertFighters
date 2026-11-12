@@ -34,13 +34,23 @@ namespace DesertFighters.Simulation
         private int attackStep = -1;
 
         private readonly CharacterRepository repository;
+        private readonly int enemyBonusHp;
+        private readonly int enemyBonusAtk;
 
-        private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, BattleScript script)
+        private BattleSimulator(
+            CharacterRepository repository,
+            IReadOnlyList<string> playerLineup,
+            IReadOnlyList<string> enemyLineup,
+            BattleScript script,
+            int enemyBonusHp,
+            int enemyBonusAtk)
         {
             this.repository = repository;
             this.playerLineup = playerLineup;
             this.enemyLineup = enemyLineup;
             this.script = script;
+            this.enemyBonusHp = enemyBonusHp;
+            this.enemyBonusAtk = enemyBonusAtk;
         }
 
         /// <summary>An invalid setup returns a script with an error and no commands.</summary>
@@ -49,7 +59,9 @@ namespace DesertFighters.Simulation
             IReadOnlyList<string> playerLineup,
             IReadOnlyList<string> enemyLineup,
             int playerCapacity,
-            int enemyCapacity)
+            int enemyCapacity,
+            int enemyBonusHp = 0,
+            int enemyBonusAtk = 0)
         {
             var error = ValidateLineup(TeamTypeEnum.Player, playerLineup, repository, playerCapacity) ?? ValidateLineup(TeamTypeEnum.Enemy, enemyLineup, repository, enemyCapacity);
 
@@ -59,7 +71,7 @@ namespace DesertFighters.Simulation
             }
 
             var script = new BattleScript();
-            new BattleSimulator(repository, playerLineup, enemyLineup, script).RunBattle();
+            new BattleSimulator(repository, playerLineup, enemyLineup, script, enemyBonusHp, enemyBonusAtk).RunBattle();
             return script;
         }
 
@@ -89,14 +101,22 @@ namespace DesertFighters.Simulation
         }
 
         /// <summary>The starting units of one team, front first, numbered from firstUnitId. The lineup must be valid.</summary>
-        public static List<StartingUnit> BuildStartingUnits(TeamTypeEnum team, IReadOnlyList<string> lineup, CharacterRepository repository, int firstUnitId)
+        public static List<StartingUnit> BuildStartingUnits(
+            TeamTypeEnum team,
+            IReadOnlyList<string> lineup,
+            CharacterRepository repository,
+            int firstUnitId,
+            int bonusHp = 0,
+            int bonusAtk = 0)
         {
             var units = new List<StartingUnit>();
 
             for (var i = 0; i < lineup.Count; i++)
             {
                 var definition = repository.Get(lineup[i]);
-                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, definition.Hp, definition.Atk));
+                var hp = Math.Max(1, definition.Hp + bonusHp);
+                var atk = Math.Max(0, definition.Atk + bonusAtk);
+                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, hp, atk));
             }
 
             return units;
@@ -116,7 +136,7 @@ namespace DesertFighters.Simulation
         {
             script.BeginStep();
             var startingUnits = BuildStartingUnits(TeamTypeEnum.Player, playerLineup, repository, 0);
-            startingUnits.AddRange(BuildStartingUnits(TeamTypeEnum.Enemy, enemyLineup, repository, playerLineup.Count));
+            startingUnits.AddRange(BuildStartingUnits(TeamTypeEnum.Enemy, enemyLineup, repository, playerLineup.Count, enemyBonusHp, enemyBonusAtk));
 
             foreach (var startingUnit in startingUnits)
             {

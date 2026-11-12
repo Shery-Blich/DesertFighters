@@ -43,6 +43,30 @@ namespace DesertFighters.Data
             return expedition;
         }
 
+        /// <summary>Restores an expedition from saved lineup and bench character ids.</summary>
+        public static Expedition Restore(IReadOnlyList<string> lineupCharacterIds, IReadOnlyList<string> benchCharacterIds)
+        {
+            var expedition = new Expedition();
+
+            if (lineupCharacterIds != null)
+            {
+                foreach (var id in lineupCharacterIds)
+                {
+                    expedition.lineup.Add(expedition.Roster.Create(id));
+                }
+            }
+
+            if (benchCharacterIds != null)
+            {
+                foreach (var id in benchCharacterIds)
+                {
+                    expedition.Roster.Add(expedition.Roster.Create(id));
+                }
+            }
+
+            return expedition;
+        }
+
         public void SetLineup(IReadOnlyList<OwnedCharacter> entries)
         {
             lineup.Clear();
@@ -62,10 +86,6 @@ namespace DesertFighters.Data
         public void Lose()
         {
             lineup.Clear();
-        }
-
-        public void Draw()
-        {
         }
     }
 }
