@@ -21,7 +21,7 @@ flowchart LR
         Defs["CharacterDefinition<br/>AbilityDefinition<br/>TargetDefinition<br/>EffectDefinition"]
         Writer["CharacterWriter"]
         Exp["Expedition, Roster, OwnedCharacter<br/>(lineup + bench, Win/Lose/Draw)"]
-        MapData["MapDefinition, MapLoader, MapValidator, MapRun, MapRunStore<br/>(map file, rules, saved run)"]
+        MapData["MapDefinition, MapLoader, MapValidator, MapRun, MapRunAccessor<br/>(map file, rules, saved run)"]
     end
 
     subgraph Sim["DesertFighters.Simulation (pure C#)"]
@@ -627,7 +627,7 @@ A win on any other node clears it and makes it the player's position, so its nex
 
 **Who controls what**
 
-- `ExpeditionController` is the run manager and the only class that connects the map to the battle. It owns the `Expedition` and the `MapRun`, loads and validates the map (the enemy capacity comes from `BattleController.EnemyCapacity`), listens to `MapController.NodeClicked`, to `ExpeditionPopupsController.ContinueClicked` and `RestartClicked` and to `BattleController.BattleFinished` and `ContinueClicked`, and is the only class that changes the expedition and the run after a battle. It owns the save path (`Application.persistentDataPath/ActiveRun.json`), because Presentation is the only layer that may use Unity, and hands it to a `MapRunStore`, the only class that touches the file. `SaveProgress()` captures the run, then gives it to the store.
+- `ExpeditionController` is the run manager and the only class that connects the map to the battle. It owns the `Expedition` and the `MapRun`, loads and validates the map (the enemy capacity comes from `BattleController.EnemyCapacity`), listens to `MapController.NodeClicked`, to `ExpeditionPopupsController.ContinueClicked` and `RestartClicked` and to `BattleController.BattleFinished` and `ContinueClicked`, and is the only class that changes the expedition and the run after a battle. It owns the save path (`Application.persistentDataPath/ActiveRun.json`), because Presentation is the only layer that may use Unity, and hands it to a `MapRunAccessor`, the only class that touches the file. `SaveProgress()` captures the run, then gives it to the accessor.
 - `BattleController` is standalone: it knows neither the map nor the run manager. `Initialize()` creates the unit views and must run once before anything else (`EnterSetup` and `StartBattle` throw otherwise); the run manager calls it first in its `Start`. `EnterSetup(expedition, enemyIds, bonusHp, bonusAtk)` starts a battle setup; the events `BattleFinished(result, enemyIds)` and `ContinueClicked` report back. Enemy units get the bonus stats on top of their character stats (`BattleSimulator` takes them as optional arguments).
 - `MapController` only displays: `Build(map)` creates the node views and lines, `Show(run)` shows the map (nodes, lines, states) and `Hide` hides it. It raises `NodeClicked` and holds no rules, no saving and no popups.
 - `ExpeditionPopupsController` only displays the popups: `ShowReward(ids)`, `ShowRunEnd(RunEnd)` and `Hide`, and raises `ContinueClicked` (reward) and `RestartClicked` (run end). The three run-end messages (`RunEnd` enum in `Presentation/Enums/RunEndEnum.cs`: Extracted, BossDefeated, Defeated) are serialized text fields on `ExpeditionPopups.prefab`, so a designer edits them there. It knows nothing of the map or the battle. Its canvas sorts above the map overlay and the battle HUD, with a click-blocking dimmer, so nothing under a popup can be used while it is open. The run manager hides it when the map shows and when a run restarts. The map is laid out for landscape on the 1920x1080 Canvas Scaler (match 0.5), which keeps it on screen from 4:3 to 21:9, so there is no extra fitting code.
@@ -636,7 +636,7 @@ A win on any other node clears it and makes it the player's position, so its nex
 
 **`MapRun`** (Data, no Unity, data only) is where the player stands: the current node id, the cleared node ids, and the lineup and bench ids to resume with. It is also the shape of the saved file, but it never touches the disk. `GetState(map, nodeId)` gives Current (the position), Cleared, Available (listed in the current node's `nextNodeIds`) or Locked. `Start(map)` puts the run on the Start node, which counts as cleared. `Clear(nodeId)` marks a node cleared and moves the position to it. `Capture(expedition)` copies the lineup and bench ids and `Matches(map)` checks the saved nodes exist.
 
-**`MapRunStore`** (Data, no Unity) owns the save file, like a repository between the run manager and the disk. It is a plain class created with the file path, with `Save(run)`, `TryLoad(out run)` and `Delete()`. `TryLoad` treats a missing, unreadable or incomplete file (null `currentNodeId`, `clearedNodeIds`, `lineup` or `bench`) as no run to resume. The run is saved after every battle that does not end the run. On load the run manager discards a save that names a node the map does not have, or whose lineup and bench are both empty, and starts fresh.
+**`MapRunAccessor`** (Data, no Unity) owns the save file, like a repository between the run manager and the disk. It is a plain class created with the file path, with `Save(run)`, `TryLoad(out run)` and `Delete()`. `TryLoad` treats a missing, unreadable or incomplete file (null `currentNodeId`, `clearedNodeIds`, `lineup` or `bench`) as no run to resume. The run is saved after every battle that does not end the run. On load the run manager discards a save that names a node the map does not have, or whose lineup and bench are both empty, and starts fresh.
 
 **Node types**
 
@@ -697,7 +697,7 @@ Assets/
 │  ├─ Resources/Data/Maps/*.json           map data (nodes, links, enemies)
 │  ├─ Scripts/                             one folder per assembly; feature subfolders (e.g. Map/) and an Enums/ subfolder allowed
 │  │  ├─ Data/                             definitions, loader, validator, repository, writer, enum converter, expedition, roster, owned character, link.xml
-│  │  │  ├─ Map/                            map definition, node definition, loader, validator, run (MapRun), saved run file (MapRunStore)
+│  │  │  ├─ Map/                            map definition, node definition, loader, validator, run (MapRun), saved run file (MapRunAccessor)
 │  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass, MapNodeType, MapNodeState
 │  │  ├─ Editor/                           Character Editor window, store, references, drawers (Editor only)
 │  │  └─ BattleLogic/

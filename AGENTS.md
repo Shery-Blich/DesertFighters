@@ -48,7 +48,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Map parsing, id from file name, plain unknown-field messages | `Data/Map/MapLoader.cs` |
 | Map validation rules and messages | `Data/Map/MapValidator.cs` |
 | Where the player is on the map, node states, the run data (current node, cleared nodes, lineup, bench; data only) | `Data/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
-| Reading, writing and deleting the saved run file (`ActiveRun.json`) | `Data/Map/MapRunStore.cs` |
+| Reading, writing and deleting the saved run file (`ActiveRun.json`) | `Data/Map/MapRunAccessor.cs` |
 | Showing the map (node views, lines, states, the list of node type to `MapNodeView` variant prefab) | `BattleLogic/Presentation/Map/MapController.cs` |
 | The reward and run-end popups and the editable run-end messages (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
 | Which run ending a popup shows (Extracted, BossDefeated, Defeated) | `BattleLogic/Presentation/Enums/RunEndEnum.cs` |

@@ -36,11 +36,11 @@ namespace DesertFighters.Presentation
         private MapRun run;
         private MapNodeDefinition targetNode;
 
-        private MapRunStore store;
+        private MapRunAccessor accessor;
 
         private void Awake()
         {
-            store = new MapRunStore(Path.Combine(Application.persistentDataPath, SAVE_FILE_NAME));
+            accessor = new MapRunAccessor(Path.Combine(Application.persistentDataPath, SAVE_FILE_NAME));
         }
 
         private void OnEnable()
@@ -104,7 +104,7 @@ namespace DesertFighters.Presentation
         public void Restart()
         {
             popups.Hide();
-            store.Delete();
+            accessor.Delete();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -136,7 +136,7 @@ namespace DesertFighters.Presentation
         /// <summary>A save that does not fit the map or holds no characters is discarded.</summary>
         private bool TryResume()
         {
-            if (!store.TryLoad(out var saved))
+            if (!accessor.TryLoad(out var saved))
             {
                 return false;
             }
@@ -145,7 +145,7 @@ namespace DesertFighters.Presentation
 
             if (restored == null || restored.IsOver)
             {
-                store.Delete();
+                accessor.Delete();
                 return false;
             }
 
@@ -198,7 +198,7 @@ namespace DesertFighters.Presentation
 
             if (expedition.IsOver)
             {
-                store.Delete();
+                accessor.Delete();
                 return;
             }
 
@@ -208,7 +208,7 @@ namespace DesertFighters.Presentation
 
                 if (targetNode.Type == MapNodeType.Boss)
                 {
-                    store.Delete();
+                    accessor.Delete();
                     popups.ShowRunEnd(RunEnd.BossDefeated);
                     return;
                 }
@@ -236,7 +236,7 @@ namespace DesertFighters.Presentation
 
         private void EndRun(RunEnd end)
         {
-            store.Delete();
+            accessor.Delete();
             popups.ShowRunEnd(end);
         }
 
@@ -255,7 +255,7 @@ namespace DesertFighters.Presentation
         private void SaveProgress()
         {
             run.Capture(expedition);
-            store.Save(run);
+            accessor.Save(run);
         }
 
         /// <summary>Distinct random positions, as many as fit in the lineup.</summary>

@@ -5,11 +5,11 @@ using Newtonsoft.Json;
 namespace DesertFighters.Data
 {
     /// <summary>Owns the saved run file, so MapRun stays data and nothing else touches the disk.</summary>
-    public sealed class MapRunStore
+    public sealed class MapRunAccessor
     {
         private readonly string filePath;
 
-        public MapRunStore(string filePath)
+        public MapRunAccessor(string filePath)
         {
             this.filePath = filePath;
         }

@@ -334,19 +334,19 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void MapRunStore_SaveAndLoad_RoundTrips()
+        public void MapRunAccessor_SaveAndLoad_RoundTrips()
         {
             var map = CreateValidMap();
             var run = MapRun.Start(map);
             run.Clear("battle_1");
             run.Capture(Expedition.Restore(new[] { "bee" }, new[] { "ant" }));
             var path = Path.Combine(Path.GetTempPath(), "MapRunTest.json");
-            var store = new MapRunStore(path);
+            var accessor = new MapRunAccessor(path);
 
             try
             {
-                store.Save(run);
-                var loaded = store.TryLoad(out var restored);
+                accessor.Save(run);
+                var loaded = accessor.TryLoad(out var restored);
 
                 Assert.IsTrue(loaded);
                 Assert.AreEqual("battle_1", restored.CurrentNodeId);
@@ -356,7 +356,7 @@ namespace DesertFighters.Tests
             }
             finally
             {
-                store.Delete();
+                accessor.Delete();
             }
         }
 
@@ -364,21 +364,21 @@ namespace DesertFighters.Tests
         [TestCase("{ \"currentNodeId\": null, \"clearedNodeIds\": [], \"lineup\": [], \"bench\": [] }")]
         [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": [], \"lineup\": null, \"bench\": [] }")]
         [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": [], \"lineup\": [], \"bench\": null }")]
-        public void MapRunStore_TryLoad_RejectsASaveWithNullParts(string json)
+        public void MapRunAccessor_TryLoad_RejectsASaveWithNullParts(string json)
         {
             var path = Path.Combine(Path.GetTempPath(), "MapRunNullTest.json");
-            var store = new MapRunStore(path);
+            var accessor = new MapRunAccessor(path);
 
             try
             {
                 File.WriteAllText(path, json);
 
-                Assert.IsFalse(store.TryLoad(out var run));
+                Assert.IsFalse(accessor.TryLoad(out var run));
                 Assert.IsNull(run);
             }
             finally
             {
-                store.Delete();
+                accessor.Delete();
             }
         }
     }
