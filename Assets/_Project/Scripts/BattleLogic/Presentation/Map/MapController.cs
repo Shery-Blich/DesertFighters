@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using DesertFighters.Data;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Only displays a map: nodes, lines, their states, and the reward and victory popups (which can also show over the battle). The rules live in ExpeditionController.</summary>
+    /// <summary>Only displays a map: nodes, lines and their states. The rules live in ExpeditionController.</summary>
     public sealed class MapController : MonoBehaviour
     {
         [Serializable]
@@ -21,8 +19,6 @@ namespace DesertFighters.Presentation
         [SerializeField] private Canvas mapCanvas;
         [SerializeField] private RectTransform nodesContainer;
         [SerializeField] private RectTransform linesContainer;
-        [SerializeField] private GameObject background;
-        [SerializeField] private GameObject title;
 
         [Header("Prefabs")]
         [SerializeField] private MapNodeView nodeViewPrefab;
@@ -30,16 +26,6 @@ namespace DesertFighters.Presentation
         [SerializeField] private List<NodeVisual> nodeVisuals = new List<NodeVisual>();
         [Tooltip("Shown instead of the type look on the node where the player stands.")]
         [SerializeField] private GameObject playerVisual;
-
-        [Header("Popups")]
-        [Tooltip("Full-screen dimmer behind the popups. It blocks clicks, so the battle HUD cannot be used while a popup is open.")]
-        [SerializeField] private GameObject popupBackdrop;
-        [SerializeField] private GameObject victoryPanel;
-        [SerializeField] private TMP_Text victoryLabel;
-        [SerializeField] private Button victoryRestartButton;
-        [SerializeField] private GameObject rewardPanel;
-        [SerializeField] private TMP_Text rewardLabel;
-        [SerializeField] private Button rewardOkButton;
 
         private readonly Dictionary<string, MapNodeView> nodeViews = new Dictionary<string, MapNodeView>();
         private readonly List<LinkedLine> lines = new List<LinkedLine>();
@@ -54,22 +40,6 @@ namespace DesertFighters.Presentation
         private MapDefinition map;
 
         public event Action<MapNodeDefinition> NodeClicked;
-
-        public event Action RestartClicked;
-
-        public event Action RewardContinueClicked;
-
-        private void OnEnable()
-        {
-            victoryRestartButton.onClick.AddListener(OnRestartClicked);
-            rewardOkButton.onClick.AddListener(OnRewardContinueClicked);
-        }
-
-        private void OnDisable()
-        {
-            victoryRestartButton.onClick.RemoveListener(OnRestartClicked);
-            rewardOkButton.onClick.RemoveListener(OnRewardContinueClicked);
-        }
 
         /// <summary>Creates the node views and lines of a valid map. Call once.</summary>
         public void Build(MapDefinition mapDefinition)
@@ -95,11 +65,9 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Shows the map alone, with no popup.</summary>
+        /// <summary>Shows the map.</summary>
         public void Show(MapRun run)
         {
-            SetMapVisible(true);
-            SetPopups(false, false);
             mapCanvas.enabled = true;
 
             foreach (var pair in nodeViews)
@@ -118,25 +86,6 @@ namespace DesertFighters.Presentation
             mapCanvas.enabled = false;
         }
 
-        /// <summary>Shows the run-complete panel. Over the battle there is no map behind it; from the map it keeps the map background.</summary>
-        public void ShowVictory(string message)
-        {
-            SetMapVisible(false);
-            background.SetActive(mapCanvas.enabled);
-            victoryLabel.text = message;
-            SetPopups(true, false);
-            mapCanvas.enabled = true;
-        }
-
-        /// <summary>Shows the recruited characters as a popup over whatever is behind the canvas (the battle), with no map.</summary>
-        public void ShowReward(IReadOnlyList<string> characterIds)
-        {
-            SetMapVisible(false);
-            rewardLabel.text = $"Recruited:\n{string.Join(", ", characterIds)}";
-            SetPopups(false, true);
-            mapCanvas.enabled = true;
-        }
-
         private void ApplyVisual(MapNodeView view, MapNodeType type)
         {
             foreach (var visual in nodeVisuals)
@@ -149,21 +98,6 @@ namespace DesertFighters.Presentation
             }
 
             Debug.LogError($"MapController has no visual prefab for node type '{type}'.");
-        }
-
-        private void SetMapVisible(bool visible)
-        {
-            background.SetActive(visible);
-            title.SetActive(visible);
-            nodesContainer.gameObject.SetActive(visible);
-            linesContainer.gameObject.SetActive(visible);
-        }
-
-        private void SetPopups(bool victory, bool reward)
-        {
-            popupBackdrop.SetActive(victory || reward);
-            victoryPanel.SetActive(victory);
-            rewardPanel.SetActive(reward);
         }
 
         private static MapLineState GetLineState(MapNodeState from, MapNodeState to)
@@ -181,16 +115,6 @@ namespace DesertFighters.Presentation
         private void OnNodeClicked(MapNodeView view)
         {
             NodeClicked?.Invoke(view.Definition);
-        }
-
-        private void OnRestartClicked()
-        {
-            RestartClicked?.Invoke();
-        }
-
-        private void OnRewardContinueClicked()
-        {
-            RewardContinueClicked?.Invoke();
         }
     }
 }

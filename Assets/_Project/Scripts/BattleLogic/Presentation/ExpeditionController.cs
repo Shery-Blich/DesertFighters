@@ -28,6 +28,7 @@ namespace DesertFighters.Presentation
         [Header("References")]
         [SerializeField] private BattleController battleController;
         [SerializeField] private MapController mapController;
+        [SerializeField] private ExpeditionPopupsController popups;
         [SerializeField] private BattleHud hud;
 
         private readonly System.Random random = new System.Random();
@@ -42,8 +43,8 @@ namespace DesertFighters.Presentation
         private void OnEnable()
         {
             hud.RestartClicked += Restart;
-            mapController.RestartClicked += Restart;
-            mapController.RewardContinueClicked += ReturnToMap;
+            popups.RestartClicked += Restart;
+            popups.ContinueClicked += ReturnToMap;
             mapController.NodeClicked += OnNodeClicked;
             battleController.BattleFinished += OnBattleFinished;
             battleController.ContinueClicked += ReturnToMap;
@@ -52,8 +53,8 @@ namespace DesertFighters.Presentation
         private void OnDisable()
         {
             hud.RestartClicked -= Restart;
-            mapController.RestartClicked -= Restart;
-            mapController.RewardContinueClicked -= ReturnToMap;
+            popups.RestartClicked -= Restart;
+            popups.ContinueClicked -= ReturnToMap;
             mapController.NodeClicked -= OnNodeClicked;
             battleController.BattleFinished -= OnBattleFinished;
             battleController.ContinueClicked -= ReturnToMap;
@@ -62,6 +63,7 @@ namespace DesertFighters.Presentation
         private void Start()
         {
             battleController.Initialize();
+            popups.Hide();
 
             if (skipMap)
             {
@@ -98,6 +100,7 @@ namespace DesertFighters.Presentation
         /// <summary>Forgets the saved run, so the reloaded scene starts a new one.</summary>
         public void Restart()
         {
+            popups.Hide();
             MapRun.Delete(SavePath);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
@@ -203,20 +206,21 @@ namespace DesertFighters.Presentation
                 if (targetNode.Type == MapNodeType.Boss)
                 {
                     MapRun.Delete(SavePath);
-                    mapController.ShowVictory(BOSS_DEFEATED_MESSAGE);
+                    popups.ShowRunEnd(BOSS_DEFEATED_MESSAGE);
                     return;
                 }
 
-                mapController.ShowReward(enemyCharacterIds);
+                popups.ShowReward(enemyCharacterIds);
             }
 
-            run.Capture(expedition);
-            run.Save(SavePath);
+            SaveProgress();
         }
 
         /// <summary>The HUD Continue after a draw or a loss, and the Continue on the reward popup after a win.</summary>
         private void ReturnToMap()
         {
+            popups.Hide();
+
             if (skipMap)
             {
                 battleController.EnterSetup(expedition, new List<string>(), 0, 0);
@@ -230,23 +234,25 @@ namespace DesertFighters.Presentation
         private void EndRun(string message)
         {
             MapRun.Delete(SavePath);
-            mapController.ShowVictory(message);
+            popups.ShowRunEnd(message);
         }
 
         private void ApplyResult(BattleResult result, IReadOnlyList<string> enemyCharacterIds)
         {
-            switch (result)
+            if (result == BattleResult.PlayerWins)
             {
-                case BattleResult.PlayerWins:
-                    expedition.Win(enemyCharacterIds);
-                    break;
-                case BattleResult.EnemyWins:
-                    expedition.Lose();
-                    break;
-                default:
-                    expedition.Draw();
-                    break;
+                expedition.Win(enemyCharacterIds);
             }
+            else if (result == BattleResult.EnemyWins)
+            {
+                expedition.Lose();
+            }
+        }
+
+        private void SaveProgress()
+        {
+            run.Capture(expedition);
+            run.Save(SavePath);
         }
 
         /// <summary>Distinct random positions, as many as fit in the lineup.</summary>
