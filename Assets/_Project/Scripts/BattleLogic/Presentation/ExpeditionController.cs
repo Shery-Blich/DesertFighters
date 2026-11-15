@@ -7,10 +7,11 @@ using UnityEngine.SceneManagement;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The run manager: owns the expedition and the map run, and is the only class that connects the map to the battle.</summary>
+    /// <summary>The run manager: owns the expedition and the map run, and their two saves, and is the only class that connects the map to the battle.</summary>
     public sealed class ExpeditionController : MonoBehaviour
     {
-        private const string SAVE_FILE_NAME = "ActiveRun.json";
+        private const string CHARACTERS_FILE_NAME = "Characters.json";
+        public const string PROGRESS_FILE_NAME = "MapProgress.json";
 
         [Header("Starting characters")]
         [Tooltip("Character JSON files from Resources/Data/Characters. All of them are owned at the start; as many as the player has slots are drawn at random into the lineup, the rest go on the bench.")]
@@ -27,7 +28,6 @@ namespace DesertFighters.Presentation
         [SerializeField] private BattleController battleController;
         [SerializeField] private MapController mapController;
         [SerializeField] private ExpeditionPopupsController popups;
-        [SerializeField] private BattleHud hud;
 
         private readonly System.Random random = new System.Random();
 
@@ -36,16 +36,17 @@ namespace DesertFighters.Presentation
         private MapRun run;
         private MapNodeDefinition targetNode;
 
-        private MapRunAccessor accessor;
+        private SavedCharactersAccessor charactersAccessor;
+        private MapRunAccessor progressAccessor;
 
         private void Awake()
         {
-            accessor = new MapRunAccessor(Path.Combine(Application.persistentDataPath, SAVE_FILE_NAME));
+            charactersAccessor = new SavedCharactersAccessor(Path.Combine(Application.persistentDataPath, CHARACTERS_FILE_NAME));
+            progressAccessor = new MapRunAccessor(Path.Combine(Application.persistentDataPath, PROGRESS_FILE_NAME));
         }
 
         private void OnEnable()
         {
-            hud.RestartClicked += Restart;
             popups.RestartClicked += Restart;
             popups.ContinueClicked += ReturnToMap;
             mapController.NodeClicked += OnNodeClicked;
@@ -55,7 +56,6 @@ namespace DesertFighters.Presentation
 
         private void OnDisable()
         {
-            hud.RestartClicked -= Restart;
             popups.RestartClicked -= Restart;
             popups.ContinueClicked -= ReturnToMap;
             mapController.NodeClicked -= OnNodeClicked;
@@ -74,7 +74,7 @@ namespace DesertFighters.Presentation
 
                 if (CreateExpedition())
                 {
-                    battleController.EnterSetup(expedition, new List<string>(), 0, 0);
+                    battleController.EnterSetup(expedition, new List<MapEnemyDefinition>());
                 }
 
                 return;
@@ -87,24 +87,27 @@ namespace DesertFighters.Presentation
 
             mapController.Build(map);
 
-            if (!TryResume())
-            {
-                if (!CreateExpedition())
-                {
-                    return;
-                }
+            var charactersLoaded = TryLoadCharacters();
 
+            if (!charactersLoaded && !CreateExpedition())
+            {
+                return;
+            }
+
+            if (!charactersLoaded || !TryResume())
+            {
                 run = MapRun.Start(map);
             }
 
             mapController.Show(run);
         }
 
-        /// <summary>Forgets the saved run, so the reloaded scene starts a new one.</summary>
+        /// <summary>Forgets both saves, so the reloaded scene starts a new run.</summary>
         public void Restart()
         {
             popups.Hide();
-            accessor.Delete();
+            charactersAccessor.Delete();
+            progressAccessor.Delete();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
@@ -123,7 +126,7 @@ namespace DesertFighters.Presentation
             }
 
             var errors = new List<string>();
-            MapValidator.Validate(map, BattleController.LoadCharacters(), battleController.EnemyCapacity, errors);
+            MapValidator.Validate(map, BattleController.LoadCharacters(), errors);
 
             foreach (var problem in errors)
             {
@@ -133,24 +136,41 @@ namespace DesertFighters.Presentation
             return errors.Count == 0;
         }
 
-        /// <summary>A save that does not fit the map or holds no characters is discarded.</summary>
-        private bool TryResume()
+        /// <summary>Saved characters that hold nobody are discarded.</summary>
+        private bool TryLoadCharacters()
         {
-            if (!accessor.TryLoad(out var saved))
+            if (!charactersAccessor.TryLoad(out var saved))
             {
                 return false;
             }
 
-            var restored = saved.Matches(map) ? Expedition.Restore(saved.Lineup, saved.Bench) : null;
+            var restored = Expedition.Restore(saved.Lineup, saved.Bench);
 
-            if (restored == null || restored.IsOver)
+            if (restored.IsOver)
             {
-                accessor.Delete();
+                charactersAccessor.Delete();
+                return false;
+            }
+
+            expedition = restored;
+            return true;
+        }
+
+        /// <summary>Only called with characters loaded from the save. Progress that does not fit the map is discarded.</summary>
+        private bool TryResume()
+        {
+            if (!progressAccessor.TryLoad(out var saved))
+            {
+                return false;
+            }
+
+            if (!saved.Matches(map))
+            {
+                progressAccessor.Delete();
                 return false;
             }
 
             run = saved;
-            expedition = restored;
             return true;
         }
 
@@ -183,7 +203,7 @@ namespace DesertFighters.Presentation
 
             targetNode = node;
             mapController.Hide();
-            battleController.EnterSetup(expedition, node.EnemyLineup, node.BonusHp, node.BonusAtk);
+            battleController.EnterSetup(expedition, node.EnemyLineup);
         }
 
         /// <summary>The only place a battle changes the expedition and the run. A win shows its popup over the battle; Continue on it is the way back to the map.</summary>
@@ -198,7 +218,9 @@ namespace DesertFighters.Presentation
 
             if (expedition.IsOver)
             {
-                accessor.Delete();
+                charactersAccessor.Delete();
+                progressAccessor.Delete();
+                popups.ShowRunEnd(RunEnd.Defeated);
                 return;
             }
 
@@ -208,15 +230,15 @@ namespace DesertFighters.Presentation
 
                 if (targetNode.Type == MapNodeType.Boss)
                 {
-                    accessor.Delete();
-                    popups.ShowRunEnd(RunEnd.BossDefeated);
+                    EndRun(RunEnd.BossDefeated);
                     return;
                 }
 
                 popups.ShowReward(enemyCharacterIds);
             }
 
-            SaveProgress();
+            SaveCharacters();
+            progressAccessor.Save(run);
         }
 
         /// <summary>The HUD Continue after a draw or a loss, and the Continue on the reward popup after a win.</summary>
@@ -226,7 +248,7 @@ namespace DesertFighters.Presentation
 
             if (skipMap)
             {
-                battleController.EnterSetup(expedition, new List<string>(), 0, 0);
+                battleController.EnterSetup(expedition, new List<MapEnemyDefinition>());
                 return;
             }
 
@@ -236,7 +258,8 @@ namespace DesertFighters.Presentation
 
         private void EndRun(RunEnd end)
         {
-            accessor.Delete();
+            SaveCharacters();
+            progressAccessor.Delete();
             popups.ShowRunEnd(end);
         }
 
@@ -252,10 +275,9 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void SaveProgress()
+        private void SaveCharacters()
         {
-            run.Capture(expedition);
-            accessor.Save(run);
+            charactersAccessor.Save(SavedCharacters.From(expedition));
         }
 
         /// <summary>Distinct random positions, as many as fit in the lineup.</summary>

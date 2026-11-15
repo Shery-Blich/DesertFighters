@@ -5,7 +5,7 @@ namespace DesertFighters.Data
 {
     public static class MapValidator
     {
-        public static void Validate(MapDefinition map, CharacterRepository repository, int enemyCapacity, List<string> errors)
+        public static void Validate(MapDefinition map, CharacterRepository repository, List<string> errors)
         {
             if (string.IsNullOrWhiteSpace(map.Id))
             {
@@ -15,6 +15,11 @@ namespace DesertFighters.Data
             if (string.IsNullOrWhiteSpace(map.DisplayName))
             {
                 errors.Add("'displayName' must not be empty.");
+            }
+
+            if (map.MaxEnemies < 1)
+            {
+                errors.Add("'maxEnemies' must be at least 1.");
             }
 
             if (map.Nodes.Count == 0)
@@ -60,7 +65,7 @@ namespace DesertFighters.Data
                 }
 
                 ValidateConnections(i, node, nodeById, errors);
-                ValidateEnemies(i, node, repository, enemyCapacity, errors);
+                ValidateEnemies(i, node, map.MaxEnemies, repository, errors);
             }
 
             if (startNodes.Count == 1 && !string.IsNullOrWhiteSpace(startNodes[0].Id) && !ReachesEnd(startNodes[0].Id, nodeById))
@@ -86,23 +91,13 @@ namespace DesertFighters.Data
             }
         }
 
-        private static void ValidateEnemies(int index, MapNodeDefinition node, CharacterRepository repository, int enemyCapacity, List<string> errors)
+        private static void ValidateEnemies(int index, MapNodeDefinition node, int enemyCapacity, CharacterRepository repository, List<string> errors)
         {
             if (node.Type == MapNodeType.Start || node.Type == MapNodeType.Extraction)
             {
                 if (node.EnemyLineup.Count > 0)
                 {
                     errors.Add($"nodes[{index}].enemyLineup: node of type '{node.Type}' must have no enemies.");
-                }
-
-                if (node.BonusHp != 0)
-                {
-                    errors.Add($"nodes[{index}].bonusHp: node of type '{node.Type}' must have no bonus stats.");
-                }
-
-                if (node.BonusAtk != 0)
-                {
-                    errors.Add($"nodes[{index}].bonusAtk: node of type '{node.Type}' must have no bonus stats.");
                 }
 
                 return;
@@ -119,11 +114,11 @@ namespace DesertFighters.Data
 
             for (var k = 0; k < node.EnemyLineup.Count; k++)
             {
-                var characterId = node.EnemyLineup[k];
+                var characterId = node.EnemyLineup[k]?.CharacterId;
 
-                if (characterId == null || !repository.Contains(characterId))
+                if (string.IsNullOrEmpty(characterId) || !repository.Contains(characterId))
                 {
-                    errors.Add($"nodes[{index}].enemyLineup[{k}]: unknown character id '{characterId}'.");
+                    errors.Add($"nodes[{index}].enemyLineup[{k}].character: unknown character id '{characterId}'.");
                 }
             }
         }

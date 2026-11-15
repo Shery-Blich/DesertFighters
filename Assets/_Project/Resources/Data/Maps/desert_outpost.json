@@ -1,71 +1,89 @@
 {
     "displayName": "Desert Outpost",
+    "maxEnemies": 3,
     "nodes": [
         {
-            "id": "node_start",
+            "id": "start",
             "type": "Start",
             "x": -480,
             "y": 0,
             "nextNodeIds": [
-                "node_b1",
-                "node_b2"
+                "b1",
+                "b2"
             ]
         },
         {
-            "id": "node_b1",
+            "id": "b1",
             "type": "Battle",
             "x": -160,
             "y": 230,
             "enemyLineup": [
-                "FennecFox"
+                {
+                    "character": "FennecFox"
+                }
             ],
             "nextNodeIds": [
-                "node_h1"
+                "h1",
+                "boss"
             ]
         },
         {
-            "id": "node_b2",
+            "id": "b2",
             "type": "Battle",
             "x": -160,
             "y": -230,
             "enemyLineup": [
-                "Karakal"
+                {
+                    "character": "Karakal"
+                }
             ],
             "nextNodeIds": [
-                "node_h1",
-                "node_extract"
+                "h1",
+                "extract"
             ]
         },
         {
-            "id": "node_h1",
+            "id": "h1",
             "type": "HardBattle",
             "x": 160,
             "y": 0,
-            "bonusHp": 2,
-            "bonusAtk": 1,
             "enemyLineup": [
-                "FennecFox",
-                "Karakal"
+                {
+                    "character": "FennecFox",
+                    "bonusAtk": 1,
+                    "bonusHp": 2
+                },
+                {
+                    "character": "Karakal",
+                    "bonusAtk": 1,
+                    "bonusHp": 2
+                }
             ],
             "nextNodeIds": [
-                "node_boss"
+                "boss"
             ]
         },
         {
-            "id": "node_extract",
+            "id": "extract",
             "type": "Extraction",
             "x": 160,
             "y": -330
         },
         {
-            "id": "node_boss",
+            "id": "boss",
             "type": "Boss",
             "x": 480,
             "y": 230,
             "enemyLineup": [
-                "FennecFox",
-                "Karakal",
-                "Eagle"
+                {
+                    "character": "FennecFox"
+                },
+                {
+                    "character": "Karakal"
+                },
+                {
+                    "character": "Eagle"
+                }
             ]
         }
     ]

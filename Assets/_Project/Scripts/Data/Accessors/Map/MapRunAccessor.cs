@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 
 namespace DesertFighters.Data
 {
-    /// <summary>Owns the saved run file, so MapRun stays data and nothing else touches the disk.</summary>
+    /// <summary>Owns the map progress file (MapProgress.json), so MapRun stays data and nothing else touches the disk.</summary>
     public sealed class MapRunAccessor
     {
         private readonly string filePath;
@@ -19,7 +19,7 @@ namespace DesertFighters.Data
             File.WriteAllText(filePath, JsonConvert.SerializeObject(run, Formatting.Indented));
         }
 
-        /// <summary>A missing, unreadable or incomplete (null parts) file is not an error: there is just no run to resume.</summary>
+        /// <summary>A missing, unreadable or incomplete (null parts) file is not an error: there is just no progress to resume.</summary>
         public bool TryLoad(out MapRun run)
         {
             try
@@ -31,7 +31,7 @@ namespace DesertFighters.Data
                 run = null;
             }
 
-            if (run != null && (run.CurrentNodeId == null || run.ClearedNodeIds == null || run.Lineup == null || run.Bench == null))
+            if (run != null && (run.MapId == null || run.CurrentNodeId == null || run.ClearedNodeIds == null))
             {
                 run = null;
             }

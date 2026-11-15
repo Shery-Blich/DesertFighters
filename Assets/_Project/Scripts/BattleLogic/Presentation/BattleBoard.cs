@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -50,6 +52,8 @@ namespace DesertFighters.Presentation
         private int nextCommand;
         private int nextStep;
         private float stepProgress;
+        private CancellationTokenSource animationSource;
+        private CancellationTokenSource playbackSource;
 
         public event Action<BattleResult> BattleEnded;
 
@@ -63,19 +67,16 @@ namespace DesertFighters.Presentation
             set => stepsPerSecond = Mathf.Clamp(value, MIN_STEPS_PER_SECOND, MAX_STEPS_PER_SECOND);
         }
 
-        private void Update()
+        private void OnEnable()
         {
-            if (IsPaused)
-            {
-                return;
-            }
+            animationSource = new CancellationTokenSource();
+            AnimateAsync(animationSource.Token).Forget();
+        }
 
-            if (script != null)
-            {
-                AdvanceSteps(Time.deltaTime);
-            }
-
-            Tick(Time.deltaTime);
+        private void OnDisable()
+        {
+            CancelSource(ref animationSource);
+            CancelSource(ref playbackSource);
         }
 
         private void OnDrawGizmos()
@@ -134,10 +135,14 @@ namespace DesertFighters.Presentation
             nextStep = 0;
             stepProgress = 1f;
             IsPaused = false;
+            CancelSource(ref playbackSource);
+            playbackSource = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+            PlayAsync(playbackSource.Token).Forget();
         }
 
         public void Stop()
         {
+            CancelSource(ref playbackSource);
             HideAll();
             script = null;
         }
@@ -145,6 +150,7 @@ namespace DesertFighters.Presentation
         /// <summary>Animations run, even if a battle was paused.</summary>
         public void ShowSetup(IReadOnlyList<StartingUnit> startingUnits)
         {
+            CancelSource(ref playbackSource);
             script = null;
             IsPaused = false;
             ShowLineups(startingUnits);
@@ -233,6 +239,64 @@ namespace DesertFighters.Presentation
             }
         }
 
+        /// <summary>Runs for as long as the board is enabled: setup slides and drags animate too. A pause freezes it.</summary>
+        private async UniTaskVoid AnimateAsync(CancellationToken token)
+        {
+            while (!token.IsCancellationRequested)
+            {
+                if (!IsPaused)
+                {
+                    Tick(Time.deltaTime);
+                }
+
+                if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
+                {
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Plays the script's steps and ends after the last one. Cancelled by Stop, ShowSetup, a new Play and destroy.</summary>
+        private async UniTaskVoid PlayAsync(CancellationToken token)
+        {
+            if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
+            {
+                return;
+            }
+
+            while (nextStep < script.StepCount)
+            {
+                if (!IsPaused)
+                {
+                    stepProgress = Mathf.Min(stepProgress + Time.deltaTime * stepsPerSecond, 1f);
+
+                    if (stepProgress >= 1f)
+                    {
+                        stepProgress = 0f;
+                        PlayStep(nextStep);
+                        nextStep++;
+                    }
+                }
+
+                if (token.IsCancellationRequested || await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
+                {
+                    return;
+                }
+            }
+        }
+
+        private static void CancelSource(ref CancellationTokenSource source)
+        {
+            if (source == null)
+            {
+                return;
+            }
+
+            source.Cancel();
+            source.Dispose();
+            source = null;
+        }
+
         private void Tick(float deltaTime)
         {
             foreach (var view in allViews)
@@ -248,23 +312,6 @@ namespace DesertFighters.Presentation
                 {
                     view.gameObject.SetActive(false);
                 }
-            }
-        }
-
-        private void AdvanceSteps(float deltaTime)
-        {
-            if (nextStep >= script.StepCount)
-            {
-                return;
-            }
-
-            stepProgress = Mathf.Min(stepProgress + deltaTime * stepsPerSecond, 1f);
-
-            if (stepProgress >= 1f)
-            {
-                stepProgress = 0f;
-                PlayStep(nextStep);
-                nextStep++;
             }
         }
 

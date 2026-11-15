@@ -27,8 +27,7 @@ namespace DesertFighters.Presentation
         private bool initialized;
         private Expedition expedition;
         private IReadOnlyList<string> enemyIds = new List<string>();
-        private int enemyBonusHp;
-        private int enemyBonusAtk;
+        private IReadOnlyList<MapEnemyDefinition> enemies = new List<MapEnemyDefinition>();
         private BattleState state = BattleState.Setup;
 
         /// <summary>Playback reached the result. The enemy ids are the characters a win gains. The expedition may change during the event.</summary>
@@ -75,14 +74,13 @@ namespace DesertFighters.Presentation
             initialized = true;
         }
 
-        /// <summary>Shows the setup of a new battle for the expedition's lineup. Enemy units get the bonus stats. An empty enemy list rolls a random team.</summary>
-        public bool EnterSetup(Expedition currentExpedition, IReadOnlyList<string> enemyLineup, int bonusHp, int bonusAtk)
+        /// <summary>Shows the setup of a new battle for the expedition's lineup. Each enemy gets its own bonus stats. An empty enemy list rolls a random team.</summary>
+        public bool EnterSetup(Expedition currentExpedition, IReadOnlyList<MapEnemyDefinition> enemyLineup)
         {
             RequireInitialized(nameof(EnterSetup));
             expedition = currentExpedition;
-            enemyIds = enemyLineup;
-            enemyBonusHp = bonusHp;
-            enemyBonusAtk = bonusAtk;
+            enemies = enemyLineup;
+            enemyIds = enemyLineup.Select(enemy => enemy.CharacterId).ToList();
             lineups.Reset();
             var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
@@ -102,11 +100,10 @@ namespace DesertFighters.Presentation
             }
 
             var startingUnits = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Player, lineups.Player, repository, 0);
-            startingUnits.AddRange(BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, lineups.Enemy, repository, lineups.Player.Count, enemyBonusHp, enemyBonusAtk));
+            startingUnits.AddRange(BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, lineups.Enemy, repository, lineups.Player.Count, enemies));
 
             hud.ClearResult();
             hud.ClearError();
-            hud.ShowExpeditionOver(false);
             state = BattleState.Setup;
             board.ShowSetup(startingUnits);
             changes.Begin(lineups, expedition, repository);
@@ -158,7 +155,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
-            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, playerCapacity, enemyCapacity, enemyBonusHp, enemyBonusAtk);
+            var script = BattleSimulator.Run(repository, lineups.Player, lineups.Enemy, playerCapacity, enemyCapacity, enemies);
 
             if (script.HasError)
             {
@@ -250,7 +247,6 @@ namespace DesertFighters.Presentation
             hud.ShowResult(result);
             state = BattleState.Ended;
             BattleFinished?.Invoke(result, lineups.Enemy);
-            hud.ShowExpeditionOver(expedition.IsOver);
             RefreshHud();
         }
 
