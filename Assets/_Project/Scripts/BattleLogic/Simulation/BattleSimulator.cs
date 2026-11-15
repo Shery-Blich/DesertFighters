@@ -96,8 +96,7 @@ namespace DesertFighters.Simulation
             for (var i = 0; i < lineup.Count; i++)
             {
                 var definition = repository.Get(lineup[i]);
-                var descriptions = definition.Abilities.Select(ability => ability.Description).Where(text => !string.IsNullOrEmpty(text)).ToList();
-                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, definition.Hp, definition.Atk, descriptions));
+                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, definition.Hp, definition.Atk));
             }
 
             return units;
@@ -364,9 +363,9 @@ namespace DesertFighters.Simulation
             return null;
         }
 
-        internal void RecordAbility(BattleUnit source, AbilityDefinition ability)
+        internal void RecordAbility(BattleUnit source, TriggerType trigger)
         {
-            script.Add(new AbilityTriggeredCommand(source.Id, ability.Trigger, ability.Description));
+            script.Add(new AbilityTriggeredCommand(source.Id, trigger));
         }
 
         private void End(BattleResult result)

@@ -91,12 +91,8 @@ namespace DesertFighters.Simulation
 
         public int Atk { get; }
 
-        /// <summary>The descriptions of the unit's abilities that have one, in order. Only shown, never used by the simulation.</summary>
-        public IReadOnlyList<string> AbilityDescriptions { get; }
-
-        public StartingUnit(int unitId, string characterId, string displayName, CharacterClass? characterClass, TeamTypeEnum team, int slot, int hp, int atk, IReadOnlyList<string> abilityDescriptions)
+        public StartingUnit(int unitId, string characterId, string displayName, CharacterClass? characterClass, TeamTypeEnum team, int slot, int hp, int atk)
         {
-            AbilityDescriptions = abilityDescriptions;
             UnitId = unitId;
             CharacterId = characterId;
             DisplayName = displayName;
@@ -119,14 +115,10 @@ namespace DesertFighters.Simulation
 
         public TriggerType Trigger { get; }
 
-        /// <summary>The ability's designer-written text, or null when it has none. Only shown, never used by the simulation.</summary>
-        public string Description { get; }
-
-        public AbilityTriggeredCommand(int sourceId, TriggerType trigger, string description)
+        public AbilityTriggeredCommand(int sourceId, TriggerType trigger)
         {
             SourceId = sourceId;
             Trigger = trigger;
-            Description = description;
         }
     }
 

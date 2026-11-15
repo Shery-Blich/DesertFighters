@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DesertFighters.Data;
 using DesertFighters.Simulation;
 using TMPro;
 using UnityEngine;
@@ -30,6 +31,8 @@ namespace DesertFighters.Presentation
         private Vector3 placeholderScale;
         private bool placeholderKnown;
         private int nextPopup;
+        private readonly List<string> abilityDescriptions = new List<string>();
+        private readonly List<TriggerType> abilityTriggers = new List<TriggerType>();
 
         public int UnitId { get; private set; }
 
@@ -45,15 +48,15 @@ namespace DesertFighters.Presentation
 
         public int Atk { get; private set; }
 
-        /// <summary>The designer-written texts of the unit's abilities, shown in its ability window when it is selected.</summary>
-        public IReadOnlyList<string> AbilityDescriptions { get; private set; }
+        /// <summary>The designer-written texts of the unit's abilities that have one, in order, shown in its ability window when it is selected.</summary>
+        public IReadOnlyList<string> AbilityDescriptions => abilityDescriptions;
 
         /// <summary>Clears everything left from its previous use. Without a sprite the body is the placeholder square in the team color; with one it is untinted and faces right (left for enemies).</summary>
-        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk, IReadOnlyList<string> abilityDescriptions)
+        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk, IReadOnlyList<AbilityDefinition> abilities)
         {
             UnitId = unitId;
             Team = team;
-            AbilityDescriptions = abilityDescriptions;
+            SetAbilities(abilities);
             ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             nameLabel.text = displayName;
             classLabel.text = className;
@@ -69,6 +72,43 @@ namespace DesertFighters.Presentation
             for (var i = 0; i < popups.Length; i++)
             {
                 popups[i].Hide();
+            }
+        }
+
+        /// <summary>The descriptions of the unit's abilities with this trigger, one per line, or null when none has one. The battle shows it when the unit's ability fires.</summary>
+        public string GetAbilityDescription(TriggerType trigger)
+        {
+            string text = null;
+
+            for (var i = 0; i < abilityDescriptions.Count; i++)
+            {
+                if (abilityTriggers[i] == trigger)
+                {
+                    text = text == null ? abilityDescriptions[i] : text + "\n" + abilityDescriptions[i];
+                }
+            }
+
+            return text;
+        }
+
+        /// <summary>Keeps the text of each ability that has one, with its trigger. The descriptions are presentation only: the simulation never sees them.</summary>
+        private void SetAbilities(IReadOnlyList<AbilityDefinition> abilities)
+        {
+            abilityDescriptions.Clear();
+            abilityTriggers.Clear();
+
+            if (abilities == null)
+            {
+                return;
+            }
+
+            foreach (var ability in abilities)
+            {
+                if (!string.IsNullOrEmpty(ability.Description))
+                {
+                    abilityDescriptions.Add(ability.Description);
+                    abilityTriggers.Add(ability.Trigger);
+                }
             }
         }
 

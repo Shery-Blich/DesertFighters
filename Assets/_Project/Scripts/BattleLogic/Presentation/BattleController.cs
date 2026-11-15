@@ -77,7 +77,7 @@ namespace DesertFighters.Presentation
         public bool StartBattle()
         {
             hud.ClearResult();
-            var script = Simulate();
+            var script = Simulate(out var repository);
 
             if (script == null)
             {
@@ -89,7 +89,7 @@ namespace DesertFighters.Presentation
             SetSetupInteractive(false);
             enemySnapshot = lineups.Enemy.ToList();
             state = BattleState.Running;
-            board.Play(script);
+            board.Play(script, repository);
             RefreshHud();
             return true;
         }
@@ -119,16 +119,16 @@ namespace DesertFighters.Presentation
 
             hud.ClearError();
             state = BattleState.Setup;
-            board.ShowSetup(startingUnits);
+            board.ShowSetup(startingUnits, repository);
             changes.Begin(lineups, expeditionController.Expedition, repository);
             SetSetupInteractive(true);
             RefreshHud();
             return true;
         }
 
-        private BattleScript Simulate()
+        private BattleScript Simulate(out CharacterRepository repository)
         {
-            var repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
+            repository = PrepareLineups(out var playerCapacity, out var enemyCapacity);
 
             if (repository == null)
             {

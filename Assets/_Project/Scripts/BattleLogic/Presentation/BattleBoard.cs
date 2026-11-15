@@ -78,6 +78,9 @@ namespace DesertFighters.Presentation
 
         private UnitViewsController views;
         private BattleScript script;
+
+        /// <summary>The characters on the board, for what only the presentation shows (ability descriptions).</summary>
+        private CharacterRepository characters;
         private int nextCommand;
         private int nextStep;
         private float stepProgress;
@@ -165,8 +168,9 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Its battle start redraws both lineups, which looks the same as the setup that may be showing.</summary>
-        public void Play(BattleScript battleScript)
+        public void Play(BattleScript battleScript, CharacterRepository repository)
         {
+            characters = repository;
             script = battleScript;
             nextCommand = 0;
             nextStep = 0;
@@ -183,8 +187,9 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Animations run, even if a battle was paused.</summary>
-        public void ShowSetup(IReadOnlyList<StartingUnit> startingUnits)
+        public void ShowSetup(IReadOnlyList<StartingUnit> startingUnits, CharacterRepository repository)
         {
+            characters = repository;
             script = null;
             IsPaused = false;
             ShowLineups(startingUnits);
@@ -391,7 +396,7 @@ namespace DesertFighters.Presentation
             var art = FindArt(unit.CharacterId);
             view.transform.position = GetSlotPosition(team, slot);
             view.gameObject.SetActive(true);
-            view.Initialize(unitId, unit.DisplayName, FormatClass(unit.Class), team, team == TeamTypeEnum.Player ? playerColor : enemyColor, art, art != null ? artCatalog.UnitHeight : 0f, unit.Hp, unit.Atk, unit.AbilityDescriptions);
+            view.Initialize(unitId, unit.DisplayName, FormatClass(unit.Class), team, team == TeamTypeEnum.Player ? playerColor : enemyColor, art, art != null ? artCatalog.UnitHeight : 0f, unit.Hp, unit.Atk, FindAbilities(unit.CharacterId));
         }
 
         /// <summary>View i is slot i at the battle start; during the battle units are found by unit id, since deaths move units between slots.</summary>
@@ -424,13 +429,14 @@ namespace DesertFighters.Presentation
             feedback.ResetRepeats();
 
             abilityDelay = 0f;
+            var description = view != null ? view.GetAbilityDescription(command.Trigger) : null;
 
-            if (!string.IsNullOrEmpty(command.Description) && TryGetSlot(command.SourceId, out var team, out var slot))
+            if (!string.IsNullOrEmpty(description) && TryGetSlot(command.SourceId, out var team, out var slot))
             {
                 // A unit that already showed an ability this battle reads faster.
                 var repeat = !unitsShownAbility.Add(command.SourceId);
-                abilityDelay = feedback.HoldFor(callouts.GetReadSeconds(command.Description, repeat), stepsPerSecond);
-                callouts.Show(team, slot, command.Description, abilityDelay);
+                abilityDelay = feedback.HoldFor(callouts.GetReadSeconds(description, repeat), stepsPerSecond);
+                callouts.Show(team, slot, description, abilityDelay);
             }
 
             QueueAbilityLunges(command);
@@ -642,6 +648,12 @@ namespace DesertFighters.Presentation
                     Gizmos.DrawWireSphere(anchor.position, 0.5f);
                 }
             }
+        }
+
+        /// <summary>Null when the board has no characters yet or does not know this one.</summary>
+        private IReadOnlyList<AbilityDefinition> FindAbilities(string characterId)
+        {
+            return characters != null && characters.Contains(characterId) ? characters.Get(characterId).Abilities : null;
         }
 
         private CharacterArtCatalog.Entry FindArt(string characterId)

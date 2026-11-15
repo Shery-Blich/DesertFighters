@@ -192,7 +192,7 @@ The enums live in `Data/Enums/`, one per file:
 **Validation rules:**
 - `displayName`, `hp` and `atk` are required, and the name must not be blank.
 - `class` is optional (Attacker, Buffer or Healer). A missing `class` means no class.
-- An ability's `description` is optional free text written by the designer. It is what the ability window shows (in battle when the ability fires, and in setup when the unit is selected); an ability without one shows no window. The simulation never reads it.
+- An ability's `description` is optional free text written by the designer. It is what the ability window shows (in battle when the ability fires, and in setup when the unit is selected); an ability without one shows no window. It is presentation only: the simulation and its commands never carry it. `BattleBoard` gets the characters from `BattleController` (`ShowSetup`, `Play`) and gives each `UnitView` its abilities; when an ability fires, the window shows the unit's descriptions for that trigger (`UnitView.GetAbilityDescription`).
 - Unknown fields are errors, reported in plain words with the file and the path, e.g. `a.json: abilities[0]: 'atack' is not a known field.`
 - `target` and `effect` cannot be null. `abilities: null` means the character has no abilities.
 - `hp` and `atk` must be at least 1.
@@ -306,10 +306,10 @@ classDiagram
     }
     class StartingUnit {
         +UnitId, CharacterId, DisplayName, Class
-        +Team, Slot, Hp, Atk, AbilityDescriptions
+        +Team, Slot, Hp, Atk
     }
     class AbilityTriggeredCommand {
-        +SourceId, Trigger, Description
+        +SourceId, Trigger
     }
     class AttackCommand {
         +AttackerId, TargetId

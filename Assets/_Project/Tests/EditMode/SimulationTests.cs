@@ -572,23 +572,5 @@ namespace DesertFighters.Tests
             Assert.IsTrue(script.HasError);
             Assert.IsNull(script.Result);
         }
-
-        [Test, Timeout(TIMEOUT_MS)]
-        public void AbilityDescription_ReachesTheTriggerCommandAndTheStartingUnit()
-        {
-            var described = "{ \"trigger\": \"OnBattleStart\", \"target\": { \"type\": \"Self\" }, \"effect\": " + TestBattle.BuffEffect(1) + ", \"description\": \"Battle start: +1 HP.\" }";
-            var repository = TestBattle.Repository(
-                TestBattle.Character("pinger", 5, 1, described),
-                TestBattle.Character("plain", 5, 1, TestBattle.Ability("OnBattleStart", "Self", TestBattle.BuffEffect(1))));
-
-            var script = TestBattle.Run(repository, new[] { "pinger" }, new[] { "plain" });
-            var triggered = TestBattle.Commands<AbilityTriggeredCommand>(script);
-            var started = TestBattle.Commands<BattleStartedCommand>(script).Single();
-
-            Assert.AreEqual("Battle start: +1 HP.", triggered.Single(command => command.SourceId == 0).Description);
-            Assert.IsNull(triggered.Single(command => command.SourceId == 1).Description, "an ability without a description carries none");
-            Assert.AreEqual(new[] { "Battle start: +1 HP." }, started.Units.Single(unit => unit.UnitId == 0).AbilityDescriptions.ToArray());
-            Assert.IsEmpty(started.Units.Single(unit => unit.UnitId == 1).AbilityDescriptions);
-        }
     }
 }
