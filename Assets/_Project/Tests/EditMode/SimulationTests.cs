@@ -564,6 +564,70 @@ namespace DesertFighters.Tests
             Assert.IsInstanceOf<BattleEndedCommand>(script.Commands.Last());
         }
 
+        [Test, Timeout(TIMEOUT_MS)]
+        public void UnitsThatDebuffEachOthersAtk_GetItBackAfterAttacking_AndTheBattleEnds()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("strong", 5, 2, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 2))),
+                TestBattle.Character("weak", 3, 2, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 2))));
+
+            var script = TestBattle.Run(repository, new[] { "strong" }, new[] { "weak" });
+
+            Assert.AreEqual(BattleResult.PlayerWins, script.Result);
+            Assert.Less(TestBattle.Commands<AttackCommand>(script).Count, BattleSimulator.MAX_TURNS * 2);
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void AtkGainedAfterADebuff_SurvivesTheRestore()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("debuffer", 100, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 3))),
+                TestBattle.Character("target", 100, 5, TestBattle.Ability("OnBattleStart", "Self", TestBattle.BuffEffect(0, 2))));
+
+            var script = TestBattle.Run(repository, new[] { "debuffer" }, new[] { "target" });
+            var changes = TestBattle.Commands<StatChangedCommand>(script);
+            var firstHit = changes.First(command => command.TargetId == 0 && command.HpAmount < 0);
+            var restore = changes.First(command => command.TargetId == 1 && command.AtkAmount > 0 && command.Step > firstHit.Step);
+
+            Assert.AreEqual(-4, firstHit.HpAmount, "5 - 3 + 2 = 4");
+            Assert.AreEqual(3, restore.AtkAmount);
+            Assert.AreEqual(7, restore.ResultAtk);
+            Assert.Greater(restore.Step, firstHit.Step, "the atk comes back in a step after the hit");
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void StackedDebuffs_AreAllRestoredAfterOneAttack()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("debuffer", 100, 1,
+                    TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 3)),
+                    TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 3))),
+                TestBattle.Character("target", 100, 7));
+
+            var script = TestBattle.Run(repository, new[] { "debuffer" }, new[] { "target" });
+            var restores = TestBattle.Commands<StatChangedCommand>(script).Where(command => command.TargetId == 1 && command.AtkAmount > 0).ToList();
+
+            Assert.AreEqual(1, restores.Count);
+            Assert.AreEqual(6, restores[0].AtkAmount);
+            Assert.AreEqual(7, restores[0].ResultAtk);
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void DebuffOnABackUnit_WaitsUntilItAttacks()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("wall", 100, 1),
+                TestBattle.Character("fragile", 1, 1),
+                TestBattle.Character("reserve", 100, 5),
+                TestBattle.Character("debuffer", 100, 1, TestBattle.Ability("OnBattleStart", "AllEnemies", TestBattle.DamageEffect(0, 3))));
+
+            var waiting = TestBattle.Run(repository, new[] { "wall", "reserve" }, new[] { "debuffer" });
+            var reachingFront = TestBattle.Run(repository, new[] { "fragile", "reserve" }, new[] { "debuffer" });
+
+            Assert.IsFalse(TestBattle.Commands<StatChangedCommand>(waiting).Any(command => command.TargetId == 1 && command.AtkAmount > 0), "the reserve never attacks");
+            Assert.IsTrue(TestBattle.Commands<StatChangedCommand>(reachingFront).Any(command => command.TargetId == 1 && command.AtkAmount == 3 && command.ResultAtk == 5), "the reserve gets its atk back after its first attack");
+        }
+
         [Test]
         public void FailedScript_HasNoResult()
         {

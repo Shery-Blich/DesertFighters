@@ -9,6 +9,8 @@ This file tells you where things are so you don't need to read the whole repo. F
 | What | Where |
 |---|---|
 | Character data (JSON, one file per character) | `Assets/_Project/Resources/Data/Characters/` |
+| Map data (JSON, one file per map) | `Assets/_Project/Resources/Data/Maps/` |
+| Map prefabs (overlay, node shell, line, one visual per node type) | `Assets/_Project/Prefabs/Map/` |
 | Data definitions, enums, JSON loading and validation | `Assets/_Project/Scripts/Data/` |
 | Battle simulation (pure C#) | `Assets/_Project/Scripts/BattleLogic/Simulation/` |
 | Visuals, playback, UI (MonoBehaviours) | `Assets/_Project/Scripts/BattleLogic/Presentation/` |
@@ -23,14 +25,14 @@ This file tells you where things are so you don't need to read the whole repo. F
 
 | Task | File |
 |---|---|
-| JSON fields of a character, ability, target or effect | `Data/CharacterDefinition.cs`, `AbilityDefinition.cs`, `TargetDefinition.cs`, `EffectDefinition.cs` |
-| Enums (trigger, target, effect types) | `Data/Enums/` |
+| JSON fields of a character, ability, target or effect | `Data/Entities/CharacterDefinition.cs`, `Data/Entities/AbilityDefinition.cs`, `Data/Entities/TargetDefinition.cs`, `Data/Entities/EffectDefinition.cs` |
+| Enums (trigger, target, effect types, map node type, map node state) | `Data/Enums/` |
 | Enums (team, battle result) | `BattleLogic/Simulation/Enums/` |
-| Parsing, id from file name, plain unknown-field messages | `Data/CharacterLoader.cs` |
+| Parsing, id from file name, plain unknown-field messages | `Data/Accessors/CharacterLoader.cs` |
 | Reading enums by name, with the plain "not a valid ..." message | `Data/NamedEnumConverter.cs` |
-| Writing a character back to JSON | `Data/CharacterWriter.cs` (the written shape is declared on the definition classes) |
+| Writing a character back to JSON | `Data/Accessors/CharacterWriter.cs` (the written shape is declared on the definition classes) |
 | Per-character validation rules and messages | `Data/CharacterValidator.cs` |
-| Battle loop, attacks, damage, trigger order, stat changes, battle start | `BattleLogic/Simulation/BattleSimulator.cs` |
+| Battle loop, attacks, damage, trigger order, stat changes, battle start, enemy bonus stats | `BattleLogic/Simulation/BattleSimulator.cs` |
 | What an effect does (Damage, Buff, Heal) | `BattleLogic/Simulation/AbilityResolver.cs` |
 | Who an ability targets | `BattleLogic/Simulation/TargetSelector.cs` |
 | Battle length caps (`MAX_TURNS`, `MAX_STEPS`) | `BattleLogic/Simulation/BattleSimulator.cs` |
@@ -38,10 +40,20 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Team order and slots | `BattleLogic/Simulation/BattleTeam.cs` |
 | Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
 | The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
-| Loading, setup phase, start, the Setup/Running/Ended state | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
-| Lineups (player lineup from the expedition, enemy files or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
-| Owned characters, bench, saved lineup, Win/Lose/Draw, is-over | `Data/OwnedCharacter.cs`, `Data/Roster.cs`, `Data/Expedition.cs` |
-| The expedition holder, starting list and draw, result mapping, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
+| One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
+| Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
+| Owned characters, bench, saved lineup, Win/Lose, is-over | `Data/Entities/OwnedCharacter.cs`, `Data/Entities/Roster.cs`, `Data/Entities/Expedition.cs` |
+| The run manager: expedition, starting list and draw, map and node clicks, battle result, save and resume, victory, `skipMap`, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
+| Map JSON fields, node types and their rules | `Data/Entities/Map/MapDefinition.cs`, `Data/Entities/Map/MapNodeDefinition.cs`, `Enums/MapNodeTypeEnum.cs` |
+| Map parsing, id from file name, plain unknown-field messages | `Data/Accessors/Map/MapLoader.cs` |
+| Map validation rules and messages | `Data/MapValidator.cs` |
+| Where the player is on the map, node states, the run data (current node, cleared nodes, lineup, bench; data only) | `Data/Entities/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
+| Reading, writing and deleting the saved run file (`ActiveRun.json`) | `Data/Accessors/Map/MapRunAccessor.cs` |
+| Showing the map (node views, lines, states, the list of node type to `MapNodeView` variant prefab) | `BattleLogic/Presentation/Map/MapController.cs` |
+| The reward and run-end popups and the editable run-end messages (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
+| Which run ending a popup shows (Extracted, BossDefeated, Defeated) | `BattleLogic/Presentation/Enums/RunEndEnum.cs` |
+| One node on the map (position, state badges, its type visual and player visual, set in the prefab variant) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
+| The line between two nodes | `BattleLogic/Presentation/Map/MapConnectionLine.cs` |
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
 | Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/InventorySidebar.cs`, `CharacterCard.cs` |
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
@@ -57,7 +69,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
 | Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
-| Hint under empty lists, warning for entries that are not character files (enemy list, starting list) | `Editor/BattleControllerEditor.cs`, `ExpeditionControllerEditor.cs` |
+| Hint under empty lists, warning for entries that are not character files (starting list) | `Editor/ExpeditionControllerEditor.cs` |
 
 ## Rules
 
@@ -70,11 +82,11 @@ This file tells you where things are so you don't need to read the whole repo. F
 - **Presentation has no game logic.** It only displays the values the commands carry. Damage, targets and winners are decided in Simulation.
 - **Unit prefab layout:** `UnitView` (root) > `Visual` (holds `UnitAnimation`, the code animations) > `GFX` (art-owned) > `Body` (sprite renderer written by code). Never add art or change transforms outside `GFX` by hand; code never writes `GFX`. See `ARCHITECTURE.md` "Unit prefab layout".
 - **One unit type, behavior from data.** No per-character classes. A new target or effect is one enum value plus one `case` (in `TargetSelector` or `AbilityResolver`).
-- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController` and the enemy roll in `Lineups`. Never iterate a dictionary or hash set in a way that affects gameplay order.
+- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController` and, in `skipMap` mode, the enemy roll in `Lineups`. Never iterate a dictionary or hash set in a way that affects gameplay order.
 - **Commands are typed classes in `BattleCommands.cs`.** Don't turn them into a generic or flat event shape.
 
 **Folders**
-- **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, each with an optional `Enums/` subfolder and no other subfolders. No folder may hold a single script.
+- **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, and a layer folder may group a feature into its own subfolder (e.g. `Presentation/Map/`). `Data/` is split into `Data/Entities/` (data classes) and `Accessors/` (loading, parsing, writing and saving data); each may group a feature like `Map/` (e.g. `Data/Entities/Map/`, `Data/Accessors/Map/`). The validators, `NamedEnumConverter` and `Enums/` stay at the Data root. No folder may hold a single script.
 - **Enums go in their layer's `Enums/` folder, one enum per file** (`*Enum.cs`), inside the layer's namespace. Commands stay grouped in `BattleCommands.cs`.
 
 **Data and validation**
@@ -89,6 +101,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 - No field + pass-through getter pairs. Use an auto-property with `private set`.
 - Inspector values that are exposed publicly are `[field: SerializeField]` auto-properties (with `[field: Header(...)]` / `[field: Tooltip(...)]` where needed). Fields used only inside the class stay `[SerializeField] private` fields.
 - **Exception:** a collection the class edits in place (Add/Remove/Insert) keeps a `private readonly List<T>` plus a read-only `IReadOnlyList<T>` getter.
+- **Update only for work that is truly continuous** (for example, following a finger while dragging). Anything with a start and an end (animations, timed sequences) runs as a UniTask method with a CancellationToken, cancelled on stop and on destroy. React to events instead of polling.
 
 ## Working with Unity
 

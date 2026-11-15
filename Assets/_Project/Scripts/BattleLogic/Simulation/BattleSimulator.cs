@@ -8,10 +8,10 @@ namespace DesertFighters.Simulation
     public sealed class BattleSimulator
     {
         /// <summary>A battle with no result after this many ends in a Draw.</summary>
-        public const int MAX_TURNS = 50;
+        public const int MAX_TURNS = 25;
 
         /// <summary>Also cuts short a trigger loop that needs no attacks.</summary>
-        public const int MAX_STEPS = 300;
+        public const int MAX_STEPS = 60;
 
         /// <summary>Triggers waiting to resolve, each tagged with the step that caused it. Tags never decrease, so the list is in step order. A unit that faints drops its pending OnHurt and OnAttack.</summary>
         private readonly List<(BattleUnit Unit, TriggerType Trigger, int Step)> pending = new List<(BattleUnit Unit, TriggerType Trigger, int Step)>();
@@ -34,13 +34,23 @@ namespace DesertFighters.Simulation
         private int attackStep = -1;
 
         private readonly CharacterRepository repository;
+        private readonly int enemyBonusHp;
+        private readonly int enemyBonusAtk;
 
-        private BattleSimulator(CharacterRepository repository, IReadOnlyList<string> playerLineup, IReadOnlyList<string> enemyLineup, BattleScript script)
+        private BattleSimulator(
+            CharacterRepository repository,
+            IReadOnlyList<string> playerLineup,
+            IReadOnlyList<string> enemyLineup,
+            BattleScript script,
+            int enemyBonusHp,
+            int enemyBonusAtk)
         {
             this.repository = repository;
             this.playerLineup = playerLineup;
             this.enemyLineup = enemyLineup;
             this.script = script;
+            this.enemyBonusHp = enemyBonusHp;
+            this.enemyBonusAtk = enemyBonusAtk;
         }
 
         /// <summary>An invalid setup returns a script with an error and no commands.</summary>
@@ -49,7 +59,9 @@ namespace DesertFighters.Simulation
             IReadOnlyList<string> playerLineup,
             IReadOnlyList<string> enemyLineup,
             int playerCapacity,
-            int enemyCapacity)
+            int enemyCapacity,
+            int enemyBonusHp = 0,
+            int enemyBonusAtk = 0)
         {
             var error = ValidateLineup(TeamTypeEnum.Player, playerLineup, repository, playerCapacity) ?? ValidateLineup(TeamTypeEnum.Enemy, enemyLineup, repository, enemyCapacity);
 
@@ -59,7 +71,7 @@ namespace DesertFighters.Simulation
             }
 
             var script = new BattleScript();
-            new BattleSimulator(repository, playerLineup, enemyLineup, script).RunBattle();
+            new BattleSimulator(repository, playerLineup, enemyLineup, script, enemyBonusHp, enemyBonusAtk).RunBattle();
             return script;
         }
 
@@ -89,14 +101,22 @@ namespace DesertFighters.Simulation
         }
 
         /// <summary>The starting units of one team, front first, numbered from firstUnitId. The lineup must be valid.</summary>
-        public static List<StartingUnit> BuildStartingUnits(TeamTypeEnum team, IReadOnlyList<string> lineup, CharacterRepository repository, int firstUnitId)
+        public static List<StartingUnit> BuildStartingUnits(
+            TeamTypeEnum team,
+            IReadOnlyList<string> lineup,
+            CharacterRepository repository,
+            int firstUnitId,
+            int bonusHp = 0,
+            int bonusAtk = 0)
         {
             var units = new List<StartingUnit>();
 
             for (var i = 0; i < lineup.Count; i++)
             {
                 var definition = repository.Get(lineup[i]);
-                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, definition.Hp, definition.Atk));
+                var hp = Math.Max(1, definition.Hp + bonusHp);
+                var atk = Math.Max(0, definition.Atk + bonusAtk);
+                units.Add(new StartingUnit(firstUnitId + i, definition.Id, definition.DisplayName, definition.Class, team, i, hp, atk));
             }
 
             return units;
@@ -116,7 +136,7 @@ namespace DesertFighters.Simulation
         {
             script.BeginStep();
             var startingUnits = BuildStartingUnits(TeamTypeEnum.Player, playerLineup, repository, 0);
-            startingUnits.AddRange(BuildStartingUnits(TeamTypeEnum.Enemy, enemyLineup, repository, playerLineup.Count));
+            startingUnits.AddRange(BuildStartingUnits(TeamTypeEnum.Enemy, enemyLineup, repository, playerLineup.Count, enemyBonusHp, enemyBonusAtk));
 
             foreach (var startingUnit in startingUnits)
             {
@@ -156,7 +176,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Both front units hit each other for their atk, all in one step. Returns false when nobody can attack.</summary>
+        /// <summary>Both front units hit each other for their atk, all in one step. Right after, in a step of its own, each of them gets back the atk it lost to debuffs, so a debuff only counts for the unit's next attack. Returns false when nobody can attack.</summary>
         private bool RunAttackExchange()
         {
             var playerFront = playerTeam.FrontAlive();
@@ -187,7 +207,30 @@ namespace DesertFighters.Simulation
                 ChangeStats(enemyFront, playerFront, -enemyDamage, 0);
             }
 
+            RestoreDebuffedAtk(playerFront, enemyFront);
             return true;
+        }
+
+        private void RestoreDebuffedAtk(BattleUnit first, BattleUnit second)
+        {
+            if ((first.IsAlive && first.AtkLostToDebuffs > 0) || (second.IsAlive && second.AtkLostToDebuffs > 0))
+            {
+                script.BeginStep();
+            }
+
+            RestoreDebuffedAtk(first);
+            RestoreDebuffedAtk(second);
+        }
+
+        private void RestoreDebuffedAtk(BattleUnit unit)
+        {
+            var lost = unit.AtkLostToDebuffs;
+            unit.AtkLostToDebuffs = 0;
+
+            if (lost > 0)
+            {
+                ChangeStats(unit, unit, 0, lost);
+            }
         }
 
         /// <summary>Units that fainted with nothing pending die right away.</summary>
@@ -384,7 +427,7 @@ namespace DesertFighters.Simulation
             }
         }
 
-        /// <summary>Changes hp/atk by the amounts (negative = damage), never below 0. A unit at 0 hp faints: its pending OnHurt and OnAttack are dropped, it queues OnDeath and dies once nothing of its own is pending. OnHurt is queued when another unit took hp from it.</summary>
+        /// <summary>Changes hp/atk by the amounts (negative = damage), never below 0. A unit at 0 hp faints: its pending OnHurt and OnAttack are dropped, it queues OnDeath and dies once nothing of its own is pending. OnHurt is queued when another unit took hp from it. The atk a unit actually loses is recorded on it and given back after its next attack; atk gains are never given back.</summary>
         internal void ChangeStats(BattleUnit source, BattleUnit target, int hpAmount, int atkAmount)
         {
             if (!target.IsAlive)
@@ -403,6 +446,11 @@ namespace DesertFighters.Simulation
             if (hpChange == 0 && atkChange == 0)
             {
                 return;
+            }
+
+            if (atkChange < 0)
+            {
+                target.AtkLostToDebuffs -= atkChange;
             }
 
             script.Add(new StatChangedCommand(target.Id, source.Id, hpChange, atkChange, target.Hp, target.Atk));

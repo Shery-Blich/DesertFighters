@@ -193,8 +193,8 @@ In games with reactive triggers (e.g., Unit A deals damage when hurt, Unit B hea
 
 | Safety Cap | Limit | What Happens When Hit |
 |---|---|---|
-| **`MAX_TURNS`** | **50 turns** | If 50 attack exchanges pass without either team being eliminated (e.g. perpetual high healing vs low attack), the simulation immediately halts and records a **Draw**. |
-| **`MAX_STEPS`** | **300 steps** | If an ability trigger cascade loops recursively (without needing new attack turns), resolving halts immediately at step 300, clears all pending triggers, and records a **Draw**. |
+| **`MAX_TURNS`** | **25 turns** | If 25 attack exchanges pass without either team being eliminated (e.g. perpetual high healing vs low attack), the simulation immediately halts and records a **Draw**. |
+| **`MAX_STEPS`** | **60 steps** | If an ability trigger cascade loops recursively (without needing new attack turns), resolving halts immediately at step 60, clears all pending triggers, and records a **Draw**. |
 
 ---
 
