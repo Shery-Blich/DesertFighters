@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>VFX and camera juice, on the board's clock, so it stops with the battle. It holds the effect pools and the timing shared by its parts: the clash (ClashFeedback), ability lunges (AbilityLungeFeedback), deaths (DeathFeedback) and the hit-stop (HitStop). Its random choices are looks only; they never touch the simulation.</summary>
-    public sealed class BattleFeedback : MonoBehaviour
+    /// <summary>VFX and camera juice; its tweens and delays target it, so Stop drops them all. It holds the effect pools and the timing shared by its parts: the clash (ClashFeedbackAnimation), ability lunges (AbilityLungeFeedbackAnimation), deaths (DeathFeedbackAnimation) and the hit-stop (FreezeFrameOnImpact). Its random choices are looks only; they never touch the simulation.</summary>
+    public sealed class BattleFeedbackController : MonoBehaviour
     {
         private const float MIN_SPEED_SCALE = 0.1f;
 
@@ -23,19 +23,19 @@ namespace DesertFighters.Presentation
         [Tooltip("Draw order of every impact effect: above the units.")]
         [SerializeField] private int effectSortingOrder = 20;
         [Tooltip("At the clash point when the front units meet.")]
-        [SerializeField] private ImpactEffect clashImpact = new ImpactEffect();
+        [SerializeField] private PooledParticleEffect clashImpact = new PooledParticleEffect();
         [Tooltip("Over the clash point, or over the target of an ability hit, when the hit kills.")]
-        [SerializeField] private ImpactEffect killingBlowImpact = new ImpactEffect();
+        [SerializeField] private PooledParticleEffect killingBlowImpact = new PooledParticleEffect();
         [Tooltip("On a unit when its ability triggers.")]
-        [SerializeField] private ImpactEffect abilityTriggerEffect = new ImpactEffect();
+        [SerializeField] private PooledParticleEffect abilityTriggerEffect = new PooledParticleEffect();
         [Tooltip("On the target when an ability takes hp from it.")]
-        [SerializeField] private ImpactEffect hpLossEffect = new ImpactEffect();
+        [SerializeField] private PooledParticleEffect hpLossEffect = new PooledParticleEffect();
         [Tooltip("On the target when an ability takes atk from it.")]
-        [SerializeField] private ImpactEffect atkLossEffect = new ImpactEffect();
+        [SerializeField] private PooledParticleEffect atkLossEffect = new PooledParticleEffect();
 
         [Header("Lunge dust (pooled under VfxRoot)")]
         [Tooltip("Kicked up behind a unit as it lunges (clash and ability lunges). A prefab drawn for a unit lunging right, placed at the unit's centre; it is mirrored for a unit lunging left.")]
-        [SerializeField] private ImpactEffect lungeDust = new ImpactEffect();
+        [SerializeField] private PooledParticleEffect lungeDust = new PooledParticleEffect();
         [Tooltip("Draw order of the dust: below 0 is behind the units.")]
         [SerializeField] private int dustSortingOrder = -1;
 
@@ -48,12 +48,12 @@ namespace DesertFighters.Presentation
         [SerializeField, Range(0.1f, 1f)] private float minRepeatScale = 0.4f;
 
         [Header("Parts")]
-        [SerializeField] private ClashFeedback clash = new ClashFeedback();
-        [SerializeField] private AbilityLungeFeedback abilityLunge = new AbilityLungeFeedback();
-        [SerializeField] private DeathFeedback death = new DeathFeedback();
+        [SerializeField] private ClashFeedbackAnimation clash = new ClashFeedbackAnimation();
+        [SerializeField] private AbilityLungeFeedbackAnimation abilityLunge = new AbilityLungeFeedbackAnimation();
+        [SerializeField] private DeathFeedbackAnimation death = new DeathFeedbackAnimation();
 
-        private readonly List<ImpactEffect> effects = new List<ImpactEffect>();
-        private readonly HitStop hitStop = new HitStop();
+        private readonly List<PooledParticleEffect> effects = new List<PooledParticleEffect>();
+        private readonly FreezeFrameOnImpact hitStop = new FreezeFrameOnImpact();
 
         /// <summary>A plain wait the next step must sit out (death flight, ability lunges, reading a callout).</summary>
         private Tween holdTween;
@@ -61,7 +61,7 @@ namespace DesertFighters.Presentation
         private float repeatScale = 1f;
 
         /// <summary>True during a clash (until the last popup, the zoom back and the pause after end) and during a hold (death flight, ability lunges, a callout). The board holds its next step until then.</summary>
-        public bool IsBusy => clash.IsRunning || BoardClock.IsRunning(holdTween);
+        public bool IsBusy => clash.IsRunning || (holdTween != null && holdTween.IsActive() && !holdTween.IsComplete());
 
         private void Awake()
         {
@@ -126,16 +126,16 @@ namespace DesertFighters.Presentation
         /// <summary>Shows a hit from the clash once the units are home: the enemy's first, then the player's.</summary>
         public void PlayAfterClash(UnitView view, Action show)
         {
-            BoardClock.After(clash.GetHitDelay(view), () => show(), this);
+            DOVirtual.DelayedCall(clash.GetHitDelay(view), () => show(), false).SetTarget(this);
         }
 
         /// <summary>Runs action the moment the clash's units meet.</summary>
         public void PlayAtClashImpact(Action action)
         {
-            BoardClock.After(clash.ImpactTime, () => action(), this);
+            DOVirtual.DelayedCall(clash.ImpactTime, () => action(), false).SetTarget(this);
         }
 
-        /// <summary>Runs action after seconds on the board's clock (seconds already scaled to the speed). It is dropped with the battle.</summary>
+        /// <summary>Runs action after seconds of game time (already scaled to the speed; the hit-stop holds it). It is dropped with the battle.</summary>
         public void PlayAfter(float seconds, Action action)
         {
             if (seconds <= 0f)
@@ -144,7 +144,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            BoardClock.After(seconds, () => action(), this);
+            DOVirtual.DelayedCall(seconds, () => action(), false).SetTarget(this);
         }
 
         /// <summary>The effect on a unit whose ability triggers.</summary>
@@ -153,7 +153,7 @@ namespace DesertFighters.Presentation
             abilityTriggerEffect.Play(source.Animation.transform.position, 1f / GetSpeedScale(stepsPerSecond));
         }
 
-        /// <summary>The source's lunge number order at the target, after delay (seconds already scaled); hit runs as it lands. The next step waits until the source is back. See AbilityLungeFeedback.</summary>
+        /// <summary>The source's lunge number order at the target, after delay (seconds already scaled); hit runs as it lands. The next step waits until the source is back. See AbilityLungeFeedbackAnimation.</summary>
         public void PlayAbilityLunge(UnitView source, UnitView target, int order, StatChangedCommand changed, float delay, float stepsPerSecond, Action hit)
         {
             Hold(abilityLunge.Play(this, source, target, order, changed, delay, GetSpeedScale(stepsPerSecond), hit));
@@ -210,16 +210,6 @@ namespace DesertFighters.Presentation
             return death.GetDeadPosition(slotPosition);
         }
 
-        public void SetPaused(bool paused)
-        {
-            foreach (var effect in effects)
-            {
-                effect.SetPaused(paused);
-            }
-
-            clash.SetPaused(paused);
-        }
-
         /// <summary>Drops anything in progress and puts the camera and time back.</summary>
         public void Stop()
         {
@@ -246,13 +236,13 @@ namespace DesertFighters.Presentation
         /// <summary>Keeps the board's next step waiting at least this long from now.</summary>
         private void Hold(float seconds)
         {
-            if (BoardClock.IsRunning(holdTween) && holdTween.Duration() - holdTween.Elapsed() >= seconds)
+            if ((holdTween != null && holdTween.IsActive() && !holdTween.IsComplete()) && holdTween.Duration() - holdTween.Elapsed() >= seconds)
             {
                 return;
             }
 
             holdTween?.Kill();
-            holdTween = BoardClock.After(seconds, () => { }, this);
+            holdTween = DOVirtual.DelayedCall(seconds, () => { }, false).SetTarget(this);
         }
     }
 }

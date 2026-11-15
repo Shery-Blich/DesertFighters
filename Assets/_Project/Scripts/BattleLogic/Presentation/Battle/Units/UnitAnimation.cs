@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Code animations on the Visual object. Each one writes a value that Apply combines every tick. The bigger ones are parts of their own: the clash lunge (ClashMotion), the drag sway (SwayMotion, a spring that follows the pointer) and the select spring (SelectSpring). Slides, flashes, the pulse and the death flight stay here. All tweens are on the board's clock (see BoardClock) and belong to this component.</summary>
+    /// <summary>Code animations on the Visual object. Each one writes a value that Apply combines every tick. The bigger ones are parts of their own: the clash lunge (UnitClashAnimation), the drag sway (UnitDragSwayAnimation, a spring that follows the pointer) and the select spring (UnitSelectedAnimation). Slides, flashes, the pulse and the death flight stay here. Its tweens target this component, so killing it drops them.</summary>
     public sealed class UnitAnimation : MonoBehaviour
     {
         private const float PULSE_SCALE = 0.25f;
@@ -20,12 +20,12 @@ namespace DesertFighters.Presentation
         [SerializeField] private SpriteRenderer body;
 
         [Header("Drag sway")]
-        [SerializeField] private SwayMotion sway = new SwayMotion();
+        [SerializeField] private UnitDragSwayAnimation sway = new UnitDragSwayAnimation();
 
         [Header("Select")]
-        [SerializeField] private SelectSpring selectSpring = new SelectSpring();
+        [SerializeField] private UnitSelectedAnimation selectSpring = new UnitSelectedAnimation();
 
-        private readonly ClashMotion clash = new ClashMotion();
+        private readonly UnitClashAnimation clash = new UnitClashAnimation();
         private Color baseColor = Color.white;
         private Color tint = Color.white;
         private float hitFlashAmount;
@@ -101,7 +101,7 @@ namespace DesertFighters.Presentation
         public void MoveTo(Vector3 position, float duration)
         {
             moveTween?.Kill();
-            moveTween = Unit.DOMove(position, duration).SetEase(Ease.InOutSine).OnBoardClock(this);
+            moveTween = Unit.DOMove(position, duration).SetEase(Ease.InOutSine).SetTarget(this);
         }
 
         /// <summary>Winds up away from the contact point (tilting), lunges to it along a sideways arc, holds there, and springs back. arc is how far the lunge bows (its sign picks the side). Times are in seconds. The eases default to the attack's: an elastic lunge and an expo return.</summary>
@@ -121,7 +121,7 @@ namespace DesertFighters.Presentation
         {
             flashTween?.Kill();
             tint = color;
-            flashTween = DOTween.To(() => tint, value => tint = value, baseColor, duration).OnBoardClock(this);
+            flashTween = DOTween.To(() => tint, value => tint = value, baseColor, duration).SetTarget(this);
         }
 
         /// <summary>Fills the whole sprite with the colour, then fades back. PlayFlash only tints it.</summary>
@@ -134,7 +134,7 @@ namespace DesertFighters.Presentation
 
             hitFlashTween?.Kill();
             hitFlashAmount = 1f;
-            hitFlashTween = DOTween.To(() => hitFlashAmount, value => hitFlashAmount = value, 0f, duration).SetEase(Ease.InCubic).OnBoardClock(this);
+            hitFlashTween = DOTween.To(() => hitFlashAmount, value => hitFlashAmount = value, 0f, duration).SetEase(Ease.InCubic).SetTarget(this);
         }
 
         /// <summary>Swells and settles back.</summary>
@@ -145,7 +145,7 @@ namespace DesertFighters.Presentation
             pulseTween = DOTween.To(() => pulse, value => pulse = value, PULSE_SCALE, duration * 0.5f)
                 .SetEase(Ease.OutSine)
                 .SetLoops(2, LoopType.Yoyo)
-                .OnBoardClock(this);
+                .SetTarget(this);
         }
 
         /// <summary>Jumps along an upward arc of the given height to restPosition, spinning fast and easing into restTilt (degrees), where it stays on its side. turns are extra full spins on the way; flip mirrors it on the way.</summary>
@@ -154,7 +154,7 @@ namespace DesertFighters.Presentation
             var spin = restTilt + 360f * turns * (restTilt < 0f ? -1f : 1f);
 
             moveTween?.Kill();
-            moveTween = Unit.DOJump(restPosition, arcHeight, 1, duration).SetEase(Ease.OutCubic).OnBoardClock(this);
+            moveTween = Unit.DOJump(restPosition, arcHeight, 1, duration).SetEase(Ease.OutCubic).SetTarget(this);
 
             deathTween?.Kill();
             deathTilt = 0f;
@@ -163,7 +163,7 @@ namespace DesertFighters.Presentation
                 .Insert(0f, DOTween.To(() => deathTilt, value => deathTilt = value, spin, duration).SetEase(Ease.OutCubic))
                 .Insert(0f, DOTween.To(() => flipScale, value => flipScale = value, flip ? -1f : 1f, duration).SetEase(Ease.OutCubic))
                 .AppendCallback(() => deathTilt = restTilt)
-                .OnBoardClock(this);
+                .SetTarget(this);
         }
 
         /// <summary>Called after the board advanced the tweens.</summary>

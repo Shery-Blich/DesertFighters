@@ -36,7 +36,7 @@ flowchart LR
         ExpCtrl["ExpeditionController<br/>(run manager: expedition, map run, results)"]
         MapCtrl["MapController + MapNodeView<br/>(display only)"]
         PopupsCtrl["ExpeditionPopupsController<br/>(reward and run-end popups)"]
-        Setup["SetupChanges + InventorySidebar<br/>(setup edits, bench cards)"]
+        Setup["LineupChangeApplier + InventorySidebar<br/>(setup edits, bench cards)"]
         Board["BattleBoard<br/>(playback + visuals)"]
         ViewSet["UnitViewsController"]
         Views[UnitView]
@@ -413,9 +413,9 @@ The scene is built in the Unity Editor. Nothing is created by script at start-up
 classDiagram
     class BattleController {
         -BattleBoard board
-        -LineupArranger arranger
+        -LineupDragInput arranger
         -BattleHud hud
-        -SetupChanges changes
+        -LineupChangeApplier changes
         -InventorySidebar sidebar
         -BattleState state
         +Initialize()
@@ -450,7 +450,7 @@ classDiagram
         +SetState(state)
         +ApplyVisual(prefab)
     }
-    class SetupChanges {
+    class LineupChangeApplier {
         +event Changed
         +Begin(lineups, expedition, repository)
         +Reorder / Replace / Bench / Append
@@ -486,7 +486,7 @@ classDiagram
         +MovePlayerUnit / ReplacePlayerUnit
         +RemovePlayerUnit / AppendPlayerUnit
     }
-    class LineupArranger {
+    class LineupDragInput {
         -float liftOffset, liftScale, hysteresisMargin, copyAlpha
     }
     class BattleBoard {
@@ -543,20 +543,20 @@ classDiagram
 
     BattleController --> BattleBoard
     BattleController --> BattleHud
-    BattleController --> LineupArranger
+    BattleController --> LineupDragInput
     BattleController *-- Lineups
     BattleController *-- BattleState
-    LineupArranger --> BattleBoard
-    LineupArranger --> SetupChanges
-    LineupArranger --> InventorySidebar
-    LineupArranger --> UnitSelection
+    LineupDragInput --> BattleBoard
+    LineupDragInput --> LineupChangeApplier
+    LineupDragInput --> InventorySidebar
+    LineupDragInput --> UnitSelectionInput
     ExpeditionController --> BattleController
     ExpeditionController --> MapController
     ExpeditionController --> ExpeditionPopupsController
     MapController *-- MapNodeView
-    BattleController --> SetupChanges
-    SetupChanges --> BattleBoard
-    SetupChanges --> InventorySidebar
+    BattleController --> LineupChangeApplier
+    LineupChangeApplier --> BattleBoard
+    LineupChangeApplier --> InventorySidebar
     InventorySidebar *-- CharacterCard
     InventorySidebar --> OrthographicWidthFitter
     BattleBoard *-- UnitViewsController
@@ -564,21 +564,21 @@ classDiagram
     UnitView o-- PopupLabel : pre-placed, reused
     UnitView --> UnitAnimation
     UnitAnimation *-- AnimationTimer
-    UnitAnimation *-- ClashMotion
-    UnitAnimation *-- SwayMotion
-    UnitAnimation *-- SelectSpring
+    UnitAnimation *-- UnitClashAnimation
+    UnitAnimation *-- UnitDragSwayAnimation
+    UnitAnimation *-- UnitSelectedAnimation
     PopupLabel *-- AnimationTimer
 ```
 
 - **Loading:** `BattleController` reads every `.json` in `Resources/Data/Characters` on each start, sorted by name, and hands the text to the Data layer. Data and setup errors go to the error label and the console.
-- **Playback clock:** `BattleBoard` advances `stepsPerSecond` steps per second; the Inspector slider is limited to a valid range. Each step's commands go through a `switch` on the command type. Animation durations scale with the step length (capped at 0.6 s). Pausing stops both the clock and every in-flight animation. The board's DOTween tweens (clash, lunges, deaths, popups, ability windows) are grouped by `BoardClock`: they run on DOTween's normal update, `BoardClock.SetPaused` pauses and resumes the whole group by id, and the hit-stop freezes them through `Time.timeScale`.
+- **Playback clock:** `BattleBoard` advances `stepsPerSecond` steps per second; the Inspector slider is limited to a valid range. Each step's commands go through a `switch` on the command type. Animation durations scale with the step length (capped at 0.6 s). Pause only stops the board from starting the next step: whatever the current step started (a clash, a lunge, a popup) plays to its end, then the battle waits until Pause is pressed again. The board's DOTween tweens (clash, lunges, deaths, popups, ability windows) run on DOTween's normal update and each one targets the class that started it (`SetTarget`), so `DOTween.Kill(owner)` drops them when a battle stops. The killing-blow freeze (`FreezeFrameOnImpact`) holds them, and every delayed call, through `Time.timeScale`; it is separate from Pause.
 - **No create or destroy during a battle:**
   - The scene holds no unit views. `BattleBoard` holds the `UnitView` prefab, and `BattleController` calls `CreateViews()` once in its `Start`, before the first setup (`ExpeditionController` runs later, see its execution order). `UnitViewsController` then creates one view per anchor on each side plus one more (the setup drag copy, `CopyView`), all disabled, and never creates another, not on Start, Restart or Continue. Showing a unit is one path in the board: hide every view, then fill the view of the unit's team with the unit's slot number (`PlayerViews[slot]`, `EnemyViews[slot]`). The setup and the battle start both use it, so the battle start redraws the setup as it stands. Views a lineup does not use stay disabled.
   - During a battle a unit's view is found by unit id, not by slot, because deaths move units to other slots. A view is hidden (disabled) once its death animation and popups finish.
   - Each unit view has pre-placed popup labels that take turns, so a burst of hits overwrites the oldest.
 - **Slots:** each team has an array of position anchors on `BattleBoard` (`playerAnchors`, `enemyAnchors`, under the `Layout` header). Slot *n* is at `anchors[n].position`, so the layout can be any shape. Gizmos draw a marker at each anchor. The anchor count is the team size: it is the limit passed to `BattleSimulator.Run` for that team, the size of a rolled random team and the number of unit views created. A lineup with more characters than its team has anchors is reported by the simulation (for example `Player team has 4 characters but the limit is 3.`), and an empty anchor by `BattleBoard.ValidateLayout`; either way `BattleController` stays in setup and logs an error. The board also refuses (and logs) a unit or copy for a slot with no anchor.
 - **Scene objects:**
-  - `BattleSystem` holds `BattleController`, `ExpeditionController` (starting list, map file, `skipMap`) and `SetupChanges`.
+  - `BattleSystem` holds `BattleController`, `ExpeditionController` (starting list, map file, `skipMap`) and `LineupChangeApplier`.
   - `MapOverlay` (instance of `Prefabs/Map/MapOverlay.prefab`) holds `MapController`, the node and line containers, on its own canvas.
   - `ExpeditionPopups` (instance of `Prefabs/ExpeditionPopups.prefab`) holds `ExpeditionPopupsController`, the dimmer and the reward and run-end panels, on its own canvas that sorts above the map overlay and the HUD.
   - On the HUD canvas: `InventorySidebar` (panel with a scroll view of cards, plus the hide/show button) and the inactive `ExpeditionOverPanel` (label and Restart button). `CharacterCard.prefab` is the card.
@@ -590,19 +590,19 @@ classDiagram
   - `Expedition` (Data, no Unity) is the saved player state: a saved lineup of `OwnedCharacter` entries (instance id + character id) and a `Roster` (the bench, sorted by character id then instance id, plus the instance id counter). Duplicates are allowed, so edits always identify entries by instance id. `Win(ids)` adds new instances to the bench, `Lose()` empties the lineup (a draw changes nothing), and `IsOver` means the lineup and the bench are both empty.
   - `ExpeditionController` (the run manager, see 6.2) holds the instance. At the start of a new run it creates it from its starting list (all owned; as many as the player has anchors are drawn at random into the lineup, the rest go on the bench); a resumed run restores it from the save. It also maps a battle result to Win or Lose (a draw changes nothing) and reloads the scene on Restart.
   - A battle changes the expedition only when playback reaches the result (`BattleEnded`): `BattleController` raises `BattleFinished` with the result and the battle's enemy lineup, and `ExpeditionController` applies it. Restarting mid-battle changes nothing. After a loss that leaves the lineup and bench empty, the placeholder "Expedition over" panel (on `BattleHud`) shows with a Restart button.
-  - `SetupChanges` applies one setup edit (reorder, replace, bench, append) to `Lineups`, the roster, the board and the sidebar, then writes the lineup back to the expedition and raises `Changed` (the controller clears the error label).
+  - `LineupChangeApplier` applies one setup edit (reorder, replace, bench, append) to `Lineups`, the roster, the board and the sidebar, then writes the lineup back to the expedition and raises `Changed` (the controller clears the error label).
   - `InventorySidebar` (uGUI, left edge) shows the bench as `CharacterCard`s in a scroll view, with a hide/show button. In setup it tells `OrthographicWidthFitter` to leave room on the left (the camera viewport animates into the area right of it and the board is refitted); hidden or during a battle the camera uses the full width. A vertical drag on a card scrolls the list; a sideways drag starts a card drag.
 - **Setup phase:**
   - Every time `EnterSetup` is called (by the run manager) the controller reloads and validates the data and lineups, then checks each lineup with `BattleSimulator.ValidateLineup` (no battle is simulated), builds the starting units with `BattleSimulator.BuildStartingUnits` (the same call `Run` uses, with the same unit ids) and passes them to `BattleBoard.ShowSetup`. Starting a battle takes the same load and lineups, then simulates, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
   - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The battle-start command does not create or animate anything: each unit is matched by team and slot to the setup view already standing there, which takes the unit id and stats (a mismatch is logged as an error). The controller keeps one `BattleState` (Setup, Running, Ended) and tells `BattleHud` to show it. The Start button reads "Start" in setup and "Restart" while a battle runs. When the battle ends the board stays on the final state with the result showing, the pause button is not interactable and the button reads "Continue"; pressing it raises `ContinueClicked`, and the run manager decides what comes next (the map, the victory panel, or in `skipMap` mode a new setup). Nothing returns to setup automatically.
-- **`LineupArranger`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It is the single owner of every setup drag. It receives EventSystem drag events for units (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time), and sidebar cards forward theirs to it. It is enabled only during setup. It keeps only the drag flow; three helpers do the rest: `SlotHits` (which unit or slot is under the pointer, shared with `UnitSelection`), `SetupDragPreview` (the copy, the sliding units and the ghost card) and `CardLift` (what follows the pointer in a card drag).
+- **`LineupDragInput`:** sits on `PlayerDropArea`, a `BoxCollider2D` over the player's half. It is the single owner of every setup drag. It receives EventSystem drag events for units (a `Physics2DRaycaster` on the camera; mouse and touch, one pointer at a time), and sidebar cards forward theirs to it. It is enabled only during setup. It keeps only the drag flow; three helpers do the rest: `PointerSlotFinder` (which unit or slot is under the pointer, shared with `UnitSelectionInput`), `LineupDragPreview` (the copy, the sliding units and the ghost card) and `CardDragVisual` (what follows the pointer in a card drag).
   - The unit nearest the press, by 2D distance (within half the smallest distance between neighbouring player anchors), is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
   - A semi-transparent copy (`BattleBoard.ShowCopy`, the `CopyView`) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
-  - Unit to another slot: reorders (insert and shift) through `SetupChanges.Reorder`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Unit to the sidebar: benches it (`SetupChanges.Bench`); the preview shows a transparent card at its sorted place in the list and the units behind it slide forward. Card to a slot: replaces (`SetupChanges.Replace`); the preview shows the incoming character as the copy, the displaced unit is hidden (`BattleBoard.PreviewHidden`) while the card hovers its slot and reappears if the target changes or the drag is cancelled, and a transparent card marks where it lands on the bench. Card past the last unit (while under capacity): appends. Dropping elsewhere, or an interrupted drag, snaps everything back and removes the previews. Enemy units are not draggable.
-  - Card drag (`CardLift`): inside the sidebar a lifted copy of the card follows the pointer (`BeginProxy`); the list is never reordered, and dropping there changes nothing. Once the pointer leaves the sidebar the copy is replaced by the character (`BattleBoard.ShowLifted`, the `LiftView`), lifted and swaying like a dragged unit, kept right of the sidebar edge (`sidebarEdgeMargin`). Sideways drags pick a card up; vertical ones scroll the list.
-- **`UnitSelection`:** a separate component on `PlayerDropArea`, turned on and off by `LineupArranger` with the setup. A press and release without a drag on any setup unit, player or enemy, selects it (`UnitAnimation.SetSelected`: a scale and wobble spring to the selected scale) and opens its ability window with the unit's own ability descriptions (`UnitView.AbilityDescriptions`), held until closed (`UnitView.ShowAbilities` / `HideAbilities`). A press anywhere else, or on the UI, closes it; so does clicking it again or starting a drag. Presses are read from the Input System pointer, so enemy units need no collider.
+  - Unit to another slot: reorders (insert and shift) through `LineupChangeApplier.Reorder`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Unit to the sidebar: benches it (`LineupChangeApplier.Bench`); the preview shows a transparent card at its sorted place in the list and the units behind it slide forward. Card to a slot: replaces (`LineupChangeApplier.Replace`); the preview shows the incoming character as the copy, the displaced unit is hidden (`BattleBoard.PreviewHidden`) while the card hovers its slot and reappears if the target changes or the drag is cancelled, and a transparent card marks where it lands on the bench. Card past the last unit (while under capacity): appends. Dropping elsewhere, or an interrupted drag, snaps everything back and removes the previews. Enemy units are not draggable.
+  - Card drag (`CardDragVisual`): inside the sidebar a lifted copy of the card follows the pointer (`BeginProxy`); the list is never reordered, and dropping there changes nothing. Once the pointer leaves the sidebar the copy is replaced by the character (`BattleBoard.ShowLifted`, the `LiftView`), lifted and swaying like a dragged unit, kept right of the sidebar edge (`sidebarEdgeMargin`). Sideways drags pick a card up; vertical ones scroll the list.
+- **`UnitSelectionInput`:** a separate component on `PlayerDropArea`, turned on and off by `LineupDragInput` with the setup. A press and release without a drag on any setup unit, player or enemy, selects it (`UnitAnimation.SetSelected`: a scale and wobble spring to the selected scale) and opens its ability window with the unit's own ability descriptions (`UnitView.AbilityDescriptions`), held until closed (`UnitView.ShowAbilities` / `HideAbilities`). A press anywhere else, or on the UI, closes it; so does clicking it again or starting a drag. Presses are read from the Input System pointer, so enemy units need no collider.
   - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
-- **Editing:** the starting characters, the map file and `skipMap` are Inspector fields on `ExpeditionController`; the node visuals are on `MapController`; lift and hysteresis tuning is on `LineupArranger`. Playback speed is on `BattleBoard`.
+- **Editing:** the starting characters, the map file and `skipMap` are Inspector fields on `ExpeditionController`; the node visuals are on `MapController`; lift and hysteresis tuning is on `LineupDragInput`. Playback speed is on `BattleBoard`.
 
 ### 6.1 Sprite as data and the unit prefab layout
 
@@ -618,11 +618,11 @@ classDiagram
 | Object | Owner | Notes |
 |---|---|---|
 | `UnitView` (root) | code | `UnitView` and `SortingGroup` |
-| `Visual` | code | Holds `UnitAnimation`: the code animations (slide, lunge, pop-in, pulse, death shrink, drag lift, select spring, copy transparency). The lunge, the drag sway and the select spring are parts of their own (`ClashMotion`, `SwayMotion`, `SelectSpring`); the sway and select settings show nested under `UnitAnimation` in the prefab. Artists never change its transform. |
+| `Visual` | code | Holds `UnitAnimation`: the code animations (slide, lunge, pop-in, pulse, death shrink, drag lift, select spring, copy transparency). The lunge, the drag sway and the select spring are parts of their own (`UnitClashAnimation`, `UnitDragSwayAnimation`, `UnitSelectedAnimation`); the sway and select settings show nested under `UnitAnimation` in the prefab. Artists never change its transform. |
 | `GFX` | **art** | Root of everything a unit looks like. Code never writes it, so artists may move, scale or add to it (shadow, background, frame, Animator). Currently only `Body`. |
 | `Body` | code for its sprite, colour, flip and transform | Artists may change its material and sorting order only. |
 | Name, class, HP, ATK labels and popups | code | Code-owned UI, outside `GFX`. Big art may overlap them. |
-| `AbilityWindow` | code | The unit's ability window (`AbilityCallout`): a world-space canvas under the root, so it does not sway with `Visual`, placed above the unit. Its own `SortingGroup` sorts at the root (`sortAtRoot`), so it draws above every unit. When it opens it is pushed back inside the camera's view. It also holds the reading time the fight waits per word. Inactive until shown. |
+| `AbilityWindow` | code | The unit's ability window (`UnitAbilityWindow`): a world-space canvas under the root, so it does not sway with `Visual`, placed above the unit. Its own `SortingGroup` sorts at the root (`sortAtRoot`), so it draws above every unit. When it opens it is pushed back inside the camera's view. It also holds the reading time the fight waits per word. Inactive until shown. |
 
 `UnitView` points at `UnitAnimation` and `Body`; `UnitAnimation` points at the root `SortingGroup` and `Body`. Flip is on `Body` only, so asymmetric decoration in `GFX` does not mirror for enemies.
 

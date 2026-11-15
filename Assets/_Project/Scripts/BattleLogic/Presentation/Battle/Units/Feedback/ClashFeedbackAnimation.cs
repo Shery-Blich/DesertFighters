@@ -6,9 +6,9 @@ using Random = UnityEngine.Random;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The clash of the two front units: both wind up, lunge along an arc, meet, are knocked back and return, while the camera zooms and shakes and trails and the impact play. Part of BattleFeedback, which binds it to the camera, the effects and the hit-stop. Its random choices are looks only.</summary>
+    /// <summary>The clash of the two front units: both wind up, lunge along an arc, meet, are knocked back and return, while the camera zooms and shakes and trails and the impact play. Part of BattleFeedbackController, which binds it to the camera, the effects and the hit-stop. Its random choices are looks only.</summary>
     [Serializable]
-    public sealed class ClashFeedback
+    public sealed class ClashFeedbackAnimation
     {
         [Header("Timing (seconds at x1 speed; they shorten at higher speeds)")]
         [SerializeField, Min(0.01f)] private float windupSeconds = 0.32f;
@@ -44,25 +44,24 @@ namespace DesertFighters.Presentation
 
         [Header("Camera")]
         [Tooltip("For a clash after which at least one unit dies.")]
-        [SerializeField] private ClashProfile killingBlow = new ClashProfile(1.08f, 0.94f, 1.5f, 0.08f, Vector2.zero);
+        [SerializeField] private ClashCameraFeedbackSettings killingBlow = new ClashCameraFeedbackSettings(1.08f, 0.94f, 1.5f, 0.08f, Vector2.zero);
         [Tooltip("For every other clash.")]
-        [SerializeField] private ClashProfile regular = new ClashProfile(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.025f, 0.175f));
+        [SerializeField] private ClashCameraFeedbackSettings regular = new ClashCameraFeedbackSettings(1.04f, 0.97f, 0.75f, 0f, new Vector2(0.025f, 0.175f));
 
-        private BattleFeedback owner;
+        private BattleFeedbackController owner;
         private Transform cameraRig;
         private OrthographicWidthFitter cameraFitter;
-        private HitStop hitStop;
+        private FreezeFrameOnImpact hitStop;
         private Tween sequence;
-        private ClashProfile profile;
+        private ClashCameraFeedbackSettings profile;
         private UnitView attacker;
         private UnitView target;
         private Vector3 clashPoint;
         private bool killing;
-        private bool impactPlayed;
         private float returnEnd;
 
         /// <summary>True from the wind-up until the zoom back and the pause after end.</summary>
-        public bool IsRunning => BoardClock.IsRunning(sequence);
+        public bool IsRunning => (sequence != null && sequence.IsActive() && !sequence.IsComplete());
 
         /// <summary>The share of the x1 times this clash plays at (speed and repeats).</summary>
         public float SpeedScale { get; private set; } = 1f;
@@ -72,7 +71,7 @@ namespace DesertFighters.Presentation
 
         public float PopupSeconds => popupSeconds;
 
-        public void Bind(BattleFeedback feedback, Transform rig, OrthographicWidthFitter fitter, HitStop stop)
+        public void Bind(BattleFeedbackController feedback, Transform rig, OrthographicWidthFitter fitter, FreezeFrameOnImpact stop)
         {
             owner = feedback;
             cameraRig = rig;
@@ -89,7 +88,6 @@ namespace DesertFighters.Presentation
             profile = killing ? killingBlow : regular;
             clashPoint = (attacker.transform.position + target.transform.position) * 0.5f;
             SpeedScale = speedScale;
-            impactPlayed = false;
 
             var windup = windupSeconds * speedScale;
             var lunge = lungeSeconds * speedScale;
@@ -110,12 +108,12 @@ namespace DesertFighters.Presentation
                 .Insert(lungeEnd, DOVirtual.Float(0f, 1f, shake, ApplyShake))
                 .Insert(shakeEnd, DOVirtual.Float(profile.ZoomIn, 1f, zoomEnd - shakeEnd, cameraFitter.SetZoom).SetEase(Ease.InOutCubic))
                 .AppendInterval(pauseAfter)
-                .OnBoardClock(owner);
+                .SetTarget(owner);
 
             StartMove(attacker, windup, lunge);
             StartMove(target, windup, lunge);
-            ClashTrails.SetSpeed(attacker, 1f / speedScale);
-            ClashTrails.SetSpeed(target, 1f / speedScale);
+            ClashTrailVFX.SetSpeed(attacker, 1f / speedScale);
+            ClashTrailVFX.SetSpeed(target, 1f / speedScale);
         }
 
         /// <summary>When a unit's hit shows, in seconds from the start of the clash: once the units are home, the enemy's first, then the player's.</summary>
@@ -124,18 +122,12 @@ namespace DesertFighters.Presentation
             return view.Team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * SpeedScale;
         }
 
-        public void SetPaused(bool paused)
-        {
-            ClashTrails.SetPaused(attacker, paused, impactPlayed);
-            ClashTrails.SetPaused(target, paused, impactPlayed);
-        }
-
         /// <summary>Its tweens are the owner's and are killed with it; this stops the trails and puts the camera back.</summary>
         public void Stop()
         {
             sequence = null;
-            ClashTrails.SetEmitting(attacker, false);
-            ClashTrails.SetEmitting(target, false);
+            ClashTrailVFX.SetEmitting(attacker, false);
+            ClashTrailVFX.SetEmitting(target, false);
             attacker = null;
             target = null;
             cameraFitter.SetZoom(1f);
@@ -145,8 +137,8 @@ namespace DesertFighters.Presentation
         /// <summary>The wind-up ends: trails start and both units kick up dust behind them.</summary>
         private void StartLunge()
         {
-            ClashTrails.SetEmitting(attacker, true);
-            ClashTrails.SetEmitting(target, true);
+            ClashTrailVFX.SetEmitting(attacker, true);
+            ClashTrailVFX.SetEmitting(target, true);
             owner.KickDust(attacker, clashPoint.x >= attacker.transform.position.x, SpeedScale);
             owner.KickDust(target, clashPoint.x >= target.transform.position.x, SpeedScale);
         }
@@ -164,9 +156,8 @@ namespace DesertFighters.Presentation
         /// <summary>The units meet: the trails stop, the impact plays (with the killing-blow effect on top when the clash kills), and a killing blow freezes the frame.</summary>
         private void PlayImpact()
         {
-            impactPlayed = true;
-            ClashTrails.SetEmitting(attacker, false);
-            ClashTrails.SetEmitting(target, false);
+            ClashTrailVFX.SetEmitting(attacker, false);
+            ClashTrailVFX.SetEmitting(target, false);
             owner.PlayClashImpact(clashPoint, 1f / SpeedScale, killing);
             hitStop.Start(profile.FreezeSeconds * SpeedScale);
         }

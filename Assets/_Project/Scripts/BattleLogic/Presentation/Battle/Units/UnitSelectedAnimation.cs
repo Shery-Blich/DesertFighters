@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The select spring of a unit: up to the selected scale with a wobble, or back down to 1. Part of UnitAnimation; its tween is on the board's clock and belongs to the animation.</summary>
+    /// <summary>The select spring of a unit: up to the selected scale with a wobble, or back down to 1. Part of UnitAnimation; its tween targets the animation and stops with it.</summary>
     [Serializable]
-    public sealed class SelectSpring
+    public sealed class UnitSelectedAnimation
     {
         [Tooltip("Scale a selected unit settles at.")]
         [SerializeField, Min(1f)] private float selectedScale = 1.15f;
@@ -45,7 +45,7 @@ namespace DesertFighters.Presentation
                     var decay = (1f - t) * (1f - t);
                     Tilt = startTilt * decay + wobble * Mathf.Sin(t * swings * 2f * Mathf.PI) * decay;
                 }).SetEase(Ease.Linear))
-                .OnBoardClock(owner);
+                .SetTarget(owner);
         }
     }
 }

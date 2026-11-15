@@ -3,12 +3,12 @@ using DesertFighters.Data;
 namespace DesertFighters.Presentation
 {
     /// <summary>What a setup drag shows before the drop: the semi-transparent copy at the target slot, the other units sliding to make room, and the ghost card in the sidebar. It only redraws when the target or the area under the pointer changes, so slides are not restarted on every drag event.</summary>
-    public sealed class SetupDragPreview
+    public sealed class LineupDragPreview
     {
         private const float SETUP_SLIDE_SECONDS = 0.15f;
 
         private readonly BattleBoard board;
-        private readonly SetupChanges changes;
+        private readonly LineupChangeApplier changes;
         private readonly InventorySidebar sidebar;
         private readonly float copyAlpha;
 
@@ -20,7 +20,7 @@ namespace DesertFighters.Presentation
         private bool appliedOverSidebar;
         private bool appliedOverBoard;
 
-        public SetupDragPreview(BattleBoard battleBoard, SetupChanges setupChanges, InventorySidebar inventorySidebar, float alpha)
+        public LineupDragPreview(BattleBoard battleBoard, LineupChangeApplier setupChanges, InventorySidebar inventorySidebar, float alpha)
         {
             board = battleBoard;
             changes = setupChanges;

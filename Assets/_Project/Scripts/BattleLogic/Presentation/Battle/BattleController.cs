@@ -14,9 +14,9 @@ namespace DesertFighters.Presentation
 
         [Header("References")]
         [SerializeField] private BattleBoard board;
-        [SerializeField] private LineupArranger arranger;
+        [SerializeField] private LineupDragInput arranger;
         [SerializeField] private BattleHud hud;
-        [SerializeField] private SetupChanges changes;
+        [SerializeField] private LineupChangeApplier changes;
         [SerializeField] private InventorySidebar sidebar;
 
         public int PlayerCapacity => board.GetAnchorCount(TeamTypeEnum.Player);

@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Which setup unit is under the pointer: screen to board, nearest slot, and the touch area around each unit. Shared by the drags (LineupArranger) and the selection (UnitSelection).</summary>
-    public sealed class SlotHits
+    /// <summary>Which setup unit is under the pointer: screen to board, nearest slot, and the touch area around each unit. Shared by the drags (LineupDragInput) and the selection (UnitSelectionInput).</summary>
+    public sealed class PointerSlotFinder
     {
         private const float TOUCH_RADIUS_FRACTION = 0.5f;
         private const float SINGLE_UNIT_TOUCH_RADIUS = 1f;
@@ -13,7 +13,7 @@ namespace DesertFighters.Presentation
         private readonly BattleBoard board;
         private readonly Camera worldCamera;
 
-        public SlotHits(BattleBoard battleBoard, Camera camera)
+        public PointerSlotFinder(BattleBoard battleBoard, Camera camera)
         {
             board = battleBoard;
             worldCamera = camera;

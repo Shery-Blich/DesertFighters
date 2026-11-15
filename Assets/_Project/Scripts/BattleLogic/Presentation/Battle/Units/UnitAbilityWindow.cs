@@ -5,8 +5,8 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>A unit's ability window, a world-space canvas under its UnitView: pops in, holds its text, fades out, on the board's clock (so it pauses with the battle). It opens above the unit, pushed sideways and down to stay inside the camera's view.</summary>
-    public sealed class AbilityCallout : MonoBehaviour
+    /// <summary>A unit's ability window, a world-space canvas under its UnitView: pops in, holds its text, fades out; its tweens target it, so they stop with the battle. It opens above the unit, pushed sideways and down to stay inside the camera's view.</summary>
+    public sealed class UnitAbilityWindow : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private TMP_Text label;
@@ -54,7 +54,7 @@ namespace DesertFighters.Presentation
                 .Insert(0f, transform.DOScale(homeScale, fade).SetEase(Ease.OutBack))
                 .Insert(seconds - fade, DOTween.To(() => group.alpha, value => group.alpha = value, 0f, fade))
                 .OnComplete(Hide)
-                .OnBoardClock(this);
+                .SetTarget(this);
         }
 
         /// <summary>Pops in and stays until Hide (a selected unit's window).</summary>
@@ -64,7 +64,7 @@ namespace DesertFighters.Presentation
             tween = DOTween.Sequence()
                 .Insert(0f, DOTween.To(() => group.alpha, value => group.alpha = value, 1f, fadeSeconds))
                 .Insert(0f, transform.DOScale(homeScale, fadeSeconds).SetEase(Ease.OutBack))
-                .OnBoardClock(this);
+                .SetTarget(this);
         }
 
         public void Hide()

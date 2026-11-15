@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 namespace DesertFighters.Presentation
 {
     /// <summary>A UI press spring: on pointer down the object springs to Pressed Scale with a wobble, on pointer up it springs back. Runs on unscaled time, so it works during the hit-stop and while the battle is paused. It only animates; whatever the press does is up to the Button or the script beside it.</summary>
-    public sealed class PressSpring : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    public sealed class UIPressAnimation : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
         [Header("Spring")]
         [Tooltip("Scale while held. Below 1 pushes in (a button), above 1 lifts (a card).")]

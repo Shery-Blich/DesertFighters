@@ -21,7 +21,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private Button toggleButton;
         [SerializeField] private TMP_Text toggleLabel;
         [SerializeField] private OrthographicWidthFitter cameraFitter;
-        [SerializeField] private LineupArranger arranger;
+        [SerializeField] private LineupDragInput arranger;
 
         private readonly List<CharacterCard> cards = new List<CharacterCard>();
         private Roster roster;

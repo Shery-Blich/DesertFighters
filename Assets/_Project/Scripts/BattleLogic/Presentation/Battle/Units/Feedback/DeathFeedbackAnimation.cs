@@ -5,9 +5,9 @@ using Random = UnityEngine.Random;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>A unit's death: it tumbles up and over to its place at the back of its team and stays there on its side. Part of BattleFeedback. Its random choices are looks only.</summary>
+    /// <summary>A unit's death: it tumbles up and over to its place at the back of its team and stays there on its side. Part of BattleFeedbackController. Its random choices are looks only.</summary>
     [Serializable]
-    public sealed class DeathFeedback
+    public sealed class DeathFeedbackAnimation
     {
         [Tooltip("The flight from the slot to its place at the back, in seconds at x1 speed. The next step waits for it.")]
         [SerializeField, Min(0.01f)] private float seconds = 0.45f;

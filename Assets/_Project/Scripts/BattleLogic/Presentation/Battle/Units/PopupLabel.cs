@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>A number that rises and fades out, on the board's clock.</summary>
+    /// <summary>A number that rises and fades out.</summary>
     public sealed class PopupLabel : MonoBehaviour
     {
         private const float RISE = 1f;
@@ -15,7 +15,7 @@ namespace DesertFighters.Presentation
         private Tween tween;
         private Vector3 startPosition;
 
-        public bool IsActive => BoardClock.IsRunning(tween);
+        public bool IsActive => (tween != null && tween.IsActive() && !tween.IsComplete());
 
         private void Awake()
         {
@@ -41,7 +41,7 @@ namespace DesertFighters.Presentation
                 .Insert(0f, transform.DOLocalMove(startPosition + Vector3.up * RISE, duration).SetEase(Ease.Linear))
                 .Insert(0f, DOTween.To(() => label.alpha, value => label.alpha = value, 0f, duration).SetEase(Ease.InQuad))
                 .OnComplete(Hide)
-                .OnBoardClock(this);
+                .SetTarget(this);
         }
 
         public void Hide()

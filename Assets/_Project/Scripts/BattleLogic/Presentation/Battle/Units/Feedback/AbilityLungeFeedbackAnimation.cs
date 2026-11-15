@@ -6,9 +6,9 @@ using Random = UnityEngine.Random;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>A unit whose ability reaches other units lunges at each in turn; each one's hit shows as its lunge lands. Part of BattleFeedback. Its random choices are looks only.</summary>
+    /// <summary>A unit whose ability reaches other units lunges at each in turn; each one's hit shows as its lunge lands. Part of BattleFeedbackController. Its random choices are looks only.</summary>
     [Serializable]
-    public sealed class AbilityLungeFeedback
+    public sealed class AbilityLungeFeedbackAnimation
     {
         [Tooltip("Seconds at x1 speed.")]
         [SerializeField, Min(0.01f)] private float windupSeconds = 0.12f;
@@ -31,7 +31,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private Ease buffReturnEase = Ease.OutBack;
 
         /// <summary>The source's lunge number order (0 first) at the target, starting after delay (seconds already scaled): lunges play one after another, and hit runs as this one lands, with the hit effects of changed. A lunge that only gives hp or atk is a buff and eases differently. Returns when the source is back, in seconds from now.</summary>
-        public float Play(BattleFeedback owner, UnitView source, UnitView target, int order, StatChangedCommand changed, float delay, float speedScale, Action hit)
+        public float Play(BattleFeedbackController owner, UnitView source, UnitView target, int order, StatChangedCommand changed, float delay, float speedScale, Action hit)
         {
             var windup = windupSeconds * speedScale;
             var lunge = lungeSeconds * speedScale;
@@ -40,18 +40,18 @@ namespace DesertFighters.Presentation
             var start = delay + order * (windup + lunge + hold + back);
             var buff = changed.HpAmount >= 0 && changed.AtkAmount >= 0;
 
-            BoardClock.After(start, () => StartLunge(owner, source, target, windup, lunge, hold, back, buff, speedScale), owner);
-            BoardClock.After(start + windup + lunge, () =>
+            DOVirtual.DelayedCall(start, () => StartLunge(owner, source, target, windup, lunge, hold, back, buff, speedScale), false).SetTarget(owner);
+            DOVirtual.DelayedCall(start + windup + lunge, () =>
             {
                 owner.PlayHitEffects(target, changed, speedScale);
                 hit();
-            }, owner);
+            }, false).SetTarget(owner);
 
             return start + windup + lunge + hold + back;
         }
 
         /// <summary>Aims from where both units are when this lunge starts. A buff eases to the ally and bounces back; the dust kicks up as the lunge leaves.</summary>
-        private void StartLunge(BattleFeedback owner, UnitView source, UnitView target, float windup, float lunge, float hold, float back, bool buff, float speedScale)
+        private void StartLunge(BattleFeedbackController owner, UnitView source, UnitView target, float windup, float lunge, float hold, float back, bool buff, float speedScale)
         {
             var from = source.transform.position;
             var to = target.transform.position;
@@ -69,7 +69,7 @@ namespace DesertFighters.Presentation
                 source.Animation.PlayClash(contact, windupDistance, tilt, arc, windup, lunge, hold, back);
             }
 
-            BoardClock.After(windup, () => owner.KickDust(source, toTarget.x >= 0f, speedScale), owner);
+            DOVirtual.DelayedCall(windup, () => owner.KickDust(source, toTarget.x >= 0f, speedScale), false).SetTarget(owner);
         }
     }
 }

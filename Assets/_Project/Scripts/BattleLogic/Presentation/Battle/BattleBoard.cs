@@ -43,7 +43,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private Color abilityColor = new Color(1f, 0.9f, 0.4f);
 
         [Header("Feedback")]
-        [SerializeField] private BattleFeedback feedback;
+        [SerializeField] private BattleFeedbackController feedback;
 
         private readonly List<UnitView> allViews = new List<UnitView>();
         private float stepsPerSecond = 2f;
@@ -100,12 +100,8 @@ namespace DesertFighters.Presentation
 
         private void Update()
         {
-            if (IsPaused)
-            {
-                return;
-            }
-
-            if (script != null)
+            // Pause only stops the next step from starting; what is already playing finishes.
+            if (script != null && !IsPaused)
             {
                 AdvanceSteps(Time.deltaTime);
             }
@@ -172,7 +168,6 @@ namespace DesertFighters.Presentation
             stepProgress = 1f;
             clashStep = -1;
             IsPaused = false;
-            BoardClock.SetPaused(false);
         }
 
         public void Stop()
@@ -188,7 +183,6 @@ namespace DesertFighters.Presentation
             characters = repository;
             script = null;
             IsPaused = false;
-            BoardClock.SetPaused(false);
             ShowLineups(startingUnits);
         }
 
@@ -273,12 +267,10 @@ namespace DesertFighters.Presentation
             views.LiftView.gameObject.SetActive(false);
         }
 
-        /// <summary>Ignored when no script is playing (setup).</summary>
+        /// <summary>Paused, the board starts no new step: the animations of the current one finish, then the battle waits. Ignored when no script is playing (setup).</summary>
         public void SetPaused(bool paused)
         {
             IsPaused = paused && script != null;
-            feedback.SetPaused(IsPaused);
-            BoardClock.SetPaused(IsPaused);
         }
 
         private void HideAll()

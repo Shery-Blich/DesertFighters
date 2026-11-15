@@ -20,7 +20,7 @@ namespace DesertFighters.Presentation
 
         [field: Tooltip("The unit's ability window: a world-space canvas under the root, above the unit, so it does not sway with it.")]
         [field: SerializeField]
-        public AbilityCallout AbilityWindow { get; private set; }
+        public UnitAbilityWindow AbilityWindow { get; private set; }
 
         [Tooltip("Body: sprite, colour, flip and transform are set by code. Artists may change its material and sorting order only.")]
         [SerializeField] private SpriteRenderer body;

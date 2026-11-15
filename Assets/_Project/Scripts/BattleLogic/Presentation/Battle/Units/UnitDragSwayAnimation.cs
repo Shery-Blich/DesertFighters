@@ -5,7 +5,7 @@ namespace DesertFighters.Presentation
 {
     /// <summary>The drag sway of a lifted unit: a damped spring toward a lean set by its sideways speed, as if held from a point above it. Moving right, the bottom trails left. Put down, it swings to rest. Part of UnitAnimation.</summary>
     [Serializable]
-    public sealed class SwayMotion
+    public sealed class UnitDragSwayAnimation
     {
         [Tooltip("Height of the point the dragged unit hangs from, above the unit's centre, in world units.")]
         [SerializeField] private float pivotHeight = 1.5f;

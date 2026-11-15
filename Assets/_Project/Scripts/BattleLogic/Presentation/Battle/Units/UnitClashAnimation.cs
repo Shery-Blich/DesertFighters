@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The lunge of a unit at a contact point: a wind-up away from it (tilting), a lunge along a sideways arc, then either a hold and a spring back, or a knockback and a return. It writes an offset and a tilt that UnitAnimation adds to the unit. Its tweens are on the board's clock and belong to the animation.</summary>
-    public sealed class ClashMotion
+    /// <summary>The lunge of a unit at a contact point: a wind-up away from it (tilting), a lunge along a sideways arc, then either a hold and a spring back, or a knockback and a return. It writes an offset and a tilt that UnitAnimation adds to the unit. Its tweens target the animation and stop with it.</summary>
+    public sealed class UnitClashAnimation
     {
         private Tween tween;
 
@@ -26,7 +26,7 @@ namespace DesertFighters.Presentation
             tween = StartLunge(unitPosition, contactPoint, windupDistance, tilt, arc, windupSeconds, lungeSeconds, lungeEase, out _)
                 .AppendInterval(holdSeconds)
                 .Append(DOTween.To(() => Offset, value => Offset = value, Vector3.zero, returnSeconds).SetEase(returnEase))
-                .OnBoardClock(owner);
+                .SetTarget(owner);
         }
 
         /// <summary>Like Play, but with no hold: the impact knocks the unit back knockbackDistance against the way it arrived (the end of its arc), rotating it back by knockbackTilt degrees (leaning away from the hit), then it returns upright to its slot.</summary>
@@ -40,7 +40,7 @@ namespace DesertFighters.Presentation
                 .Join(DOTween.To(() => Tilt, value => Tilt = value, knockbackTilt, knockbackSeconds).SetEase(knockbackEase))
                 .Append(DOTween.To(() => Offset, value => Offset = value, Vector3.zero, returnSeconds).SetEase(Ease.OutExpo))
                 .Join(DOTween.To(() => Tilt, value => Tilt = value, 0f, returnSeconds).SetEase(Ease.OutExpo))
-                .OnBoardClock(owner);
+                .SetTarget(owner);
         }
 
         /// <summary>The wind-up and the lunge to the contact point; ends with the unit at contact. arrival is the direction it is moving as it gets there.</summary>

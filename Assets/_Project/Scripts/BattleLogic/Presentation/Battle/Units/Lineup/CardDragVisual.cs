@@ -4,17 +4,17 @@ using UnityEngine;
 namespace DesertFighters.Presentation
 {
     /// <summary>What follows the pointer during a sidebar card drag: inside the sidebar a lifted copy of the card, past it the character itself (the board's lift view), held above the pointer and swaying like a dragged unit, never left of the sidebar's right edge.</summary>
-    public sealed class CardLift
+    public sealed class CardDragVisual
     {
         private readonly BattleBoard board;
-        private readonly SetupChanges changes;
+        private readonly LineupChangeApplier changes;
         private readonly InventorySidebar sidebar;
-        private readonly SlotHits hits;
+        private readonly PointerSlotFinder hits;
 
         private UnitView liftView;
         private bool proxyShown;
 
-        public CardLift(BattleBoard battleBoard, SetupChanges setupChanges, InventorySidebar inventorySidebar, SlotHits slotHits)
+        public CardDragVisual(BattleBoard battleBoard, LineupChangeApplier setupChanges, InventorySidebar inventorySidebar, PointerSlotFinder slotHits)
         {
             board = battleBoard;
             changes = setupChanges;

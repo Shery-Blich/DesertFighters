@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The hit-stop of a killing blow: Time.timeScale 0 for a moment, which also stops the board's clock. Timed by a DOTween delay on unscaled time, so it ends while the game is stopped; no Update loop.</summary>
-    public sealed class HitStop
+    /// <summary>The hit-stop of a killing blow: Time.timeScale 0 for a moment, which also holds every battle tween and delay. Timed by a DOTween delay on unscaled time, so it ends while the game is stopped; no Update loop.</summary>
+    public sealed class FreezeFrameOnImpact
     {
         private Tween timer;
         private float timeScaleBefore = 1f;

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace DesertFighters.Presentation
 {
     /// <summary>Applies one setup edit to the lineup, the bench, the board and the sidebar together, then writes it to the expedition.</summary>
-    public sealed class SetupChanges : MonoBehaviour
+    public sealed class LineupChangeApplier : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private BattleBoard board;

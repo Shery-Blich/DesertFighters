@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>One kind of one-shot particle effect (a prefab), pooled under the VFX root. A copy is placed by its root object, so a prefab can offset its systems from the point it is played at. Its copies play in real time so they run through the hit-stop, and pause with the battle.</summary>
+    /// <summary>One kind of one-shot particle effect (a prefab), pooled under the VFX root. A copy is placed by its root object, so a prefab can offset its systems from the point it is played at. Its copies play in real time so they run through the hit-stop, and are stopped with it.</summary>
     [Serializable]
-    public sealed class ImpactEffect
+    public sealed class PooledParticleEffect
     {
         [field: Tooltip("A particle effect prefab. Empty plays nothing.")]
         [field: SerializeField]
@@ -21,7 +21,6 @@ namespace DesertFighters.Presentation
         public int PoolSize { get; private set; } = 2;
 
         private readonly List<ParticleSystem> roots = new List<ParticleSystem>();
-        private readonly List<ParticleSystem> systems = new List<ParticleSystem>();
         private readonly List<Transform> copies = new List<Transform>();
         private readonly List<bool> mirroredCopies = new List<bool>();
         private int next;
@@ -59,7 +58,6 @@ namespace DesertFighters.Presentation
                     main.playOnAwake = false;
                     main.scalingMode = ParticleSystemScalingMode.Hierarchy;
                     system.GetComponent<ParticleSystemRenderer>().sortingOrder = sortingOrder;
-                    systems.Add(system);
                 }
             }
         }
@@ -98,21 +96,6 @@ namespace DesertFighters.Presentation
                 var flip = renderer.flip;
                 flip.x = mirrored ? 1f : 0f;
                 renderer.flip = flip;
-            }
-        }
-
-        public void SetPaused(bool paused)
-        {
-            foreach (var system in systems)
-            {
-                if (paused && system.isPlaying)
-                {
-                    system.Pause(false);
-                }
-                else if (!paused && system.isPaused)
-                {
-                    system.Play(false);
-                }
             }
         }
 

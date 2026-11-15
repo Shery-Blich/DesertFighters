@@ -22,9 +22,9 @@ namespace DesertFighters.Presentation
         [SerializeField] private TMP_Text atkLabel;
         [SerializeField] private CanvasGroup group;
         [Tooltip("Springs the card up while it is held.")]
-        [SerializeField] private PressSpring spring;
+        [SerializeField] private UIPressAnimation spring;
 
-        private LineupArranger arranger;
+        private LineupDragInput arranger;
         private ScrollRect scroll;
         private bool scrolling;
         private bool forwarding;
@@ -32,7 +32,7 @@ namespace DesertFighters.Presentation
         /// <summary>Null for a preview card that is not a real entry.</summary>
         public OwnedCharacter Entry { get; private set; }
 
-        public void Initialize(LineupArranger lineupArranger, ScrollRect scrollRect)
+        public void Initialize(LineupDragInput lineupArranger, ScrollRect scrollRect)
         {
             arranger = lineupArranger;
             scroll = scrollRect;

@@ -7,8 +7,8 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Selecting a setup unit, player or enemy: a press and release on it without dragging springs it up and opens its ability window, showing the unit's own ability descriptions. A press anywhere else closes it. LineupArranger turns it on and off with the setup.</summary>
-    public sealed class UnitSelection : MonoBehaviour
+    /// <summary>Selecting a setup unit, player or enemy: a press and release on it without dragging springs it up and opens its ability window, showing the unit's own ability descriptions. A press anywhere else closes it. LineupDragInput turns it on and off with the setup.</summary>
+    public sealed class UnitSelectionInput : MonoBehaviour
     {
         [Header("References")]
         [SerializeField] private BattleBoard board;
@@ -16,7 +16,7 @@ namespace DesertFighters.Presentation
 
         private readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
         private PointerEventData raycastPointer;
-        private SlotHits hits;
+        private PointerSlotFinder hits;
         private UnitView selectedView;
         private TeamTypeEnum selectedTeam;
         private int selectedSlot = -1;
@@ -26,7 +26,7 @@ namespace DesertFighters.Presentation
 
         private void Awake()
         {
-            hits = new SlotHits(board, worldCamera);
+            hits = new PointerSlotFinder(board, worldCamera);
         }
 
         private void OnDisable()

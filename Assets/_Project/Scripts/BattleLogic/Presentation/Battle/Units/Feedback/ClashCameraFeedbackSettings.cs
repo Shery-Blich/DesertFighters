@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>How strongly the camera reacts to one clash. ClashFeedback has one for killing blows and one for the rest.</summary>
+    /// <summary>How strongly the camera reacts to one clash. ClashFeedbackAnimation has one for killing blows and one for the rest.</summary>
     [Serializable]
-    public sealed class ClashProfile
+    public sealed class ClashCameraFeedbackSettings
     {
         [field: Tooltip("Multiplies the camera size at the end of the wind-up. Above 1 is zoomed out.")]
         [field: SerializeField]
@@ -31,11 +31,11 @@ namespace DesertFighters.Presentation
         [field: SerializeField]
         public Vector2 PauseAfterSeconds { get; private set; }
 
-        public ClashProfile()
+        public ClashCameraFeedbackSettings()
         {
         }
 
-        public ClashProfile(float zoomOut, float zoomIn, float shakeDegrees, float freezeSeconds, Vector2 pauseAfterSeconds)
+        public ClashCameraFeedbackSettings(float zoomOut, float zoomIn, float shakeDegrees, float freezeSeconds, Vector2 pauseAfterSeconds)
         {
             ZoomOut = zoomOut;
             ZoomIn = zoomIn;

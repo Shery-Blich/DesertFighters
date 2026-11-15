@@ -5,20 +5,20 @@ using UnityEngine.EventSystems;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The single owner of every setup drag: a unit to another slot (reorder) or to the sidebar (bench), a sidebar card to a slot (replace) or past the last unit (append). The preview is drawn by SetupDragPreview, a card's floating copy or character by CardLift; selecting a unit is UnitSelection's, which this turns on and off with the setup.</summary>
+    /// <summary>The single owner of every setup drag: a unit to another slot (reorder) or to the sidebar (bench), a sidebar card to a slot (replace) or past the last unit (append). The preview is drawn by LineupDragPreview, a card's floating copy or character by CardDragVisual; selecting a unit is UnitSelectionInput's, which this turns on and off with the setup.</summary>
     [RequireComponent(typeof(Collider2D))]
-    public sealed class LineupArranger : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed class LineupDragInput : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         private const float REFERENCE_DPI = 160f;
         private const float SETUP_SLIDE_SECONDS = 0.15f;
 
         [Header("References")]
         [SerializeField] private BattleBoard board;
-        [SerializeField] private SetupChanges changes;
+        [SerializeField] private LineupChangeApplier changes;
         [SerializeField] private InventorySidebar sidebar;
         [SerializeField] private Camera worldCamera;
         [Tooltip("Selecting units to read their abilities. On only while the setup is.")]
-        [SerializeField] private UnitSelection selection;
+        [SerializeField] private UnitSelectionInput selection;
 
         [Header("Lift")]
         [Tooltip("How far above the pointer the dragged unit is held, in world units, so the finger does not hide it.")]
@@ -37,9 +37,9 @@ namespace DesertFighters.Presentation
         [SerializeField, Min(0f)] private float sidebarEdgeMargin = 0.75f;
 
         private Collider2D dropArea;
-        private SlotHits hits;
-        private SetupDragPreview preview;
-        private CardLift cardLift;
+        private PointerSlotFinder hits;
+        private LineupDragPreview preview;
+        private CardDragVisual cardLift;
         private UnitView dragView;
         private OwnedCharacter dragEntry;
         private bool dragging;
@@ -54,9 +54,9 @@ namespace DesertFighters.Presentation
         private void Awake()
         {
             dropArea = GetComponent<Collider2D>();
-            hits = new SlotHits(board, worldCamera);
-            preview = new SetupDragPreview(board, changes, sidebar, copyAlpha);
-            cardLift = new CardLift(board, changes, sidebar, hits);
+            hits = new PointerSlotFinder(board, worldCamera);
+            preview = new LineupDragPreview(board, changes, sidebar, copyAlpha);
+            cardLift = new CardDragVisual(board, changes, sidebar, hits);
         }
 
         private void OnEnable()
