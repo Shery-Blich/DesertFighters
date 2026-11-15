@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using DesertFighters.Data;
 using NUnit.Framework;
@@ -173,6 +174,46 @@ namespace DesertFighters.Tests
             Assert.IsFalse(expedition.IsOver);
             expedition.Win(new string[0]);
             Assert.IsFalse(expedition.IsOver);
+        }
+
+        [Test]
+        public void SavedCharactersAccessor_SaveAndLoad_RoundTrips()
+        {
+            var path = Path.Combine(Path.GetTempPath(), "SavedCharactersTest.json");
+            var accessor = new SavedCharactersAccessor(path);
+
+            try
+            {
+                accessor.Save(SavedCharacters.From(Expedition.Restore(new[] { "bee", "ant" }, new[] { "wasp" })));
+
+                Assert.IsTrue(accessor.TryLoad(out var loaded));
+                Assert.AreEqual(new[] { "bee", "ant" }, loaded.Lineup);
+                Assert.AreEqual(new[] { "wasp" }, loaded.Bench);
+            }
+            finally
+            {
+                accessor.Delete();
+            }
+        }
+
+        [TestCase("{ \"lineup\": null, \"bench\": [] }")]
+        [TestCase("{ \"lineup\": [], \"bench\": null }")]
+        public void SavedCharactersAccessor_TryLoad_RejectsASaveWithNullParts(string json)
+        {
+            var path = Path.Combine(Path.GetTempPath(), "SavedCharactersNullTest.json");
+            var accessor = new SavedCharactersAccessor(path);
+
+            try
+            {
+                File.WriteAllText(path, json);
+
+                Assert.IsFalse(accessor.TryLoad(out var loaded));
+                Assert.IsNull(loaded);
+            }
+            finally
+            {
+                accessor.Delete();
+            }
         }
     }
 }

@@ -18,16 +18,21 @@ namespace DesertFighters.Data
         [JsonProperty("y", Order = 4)]
         public int Y { get; set; }
 
-        [JsonProperty("bonusHp", Order = 5)]
-        public int BonusHp { get; set; }
+        [JsonProperty("enemyLineup", Order = 5, NullValueHandling = NullValueHandling.Ignore)]
+        public List<MapEnemyDefinition> EnemyLineup { get; set; } = new List<MapEnemyDefinition>();
 
-        [JsonProperty("bonusAtk", Order = 6)]
-        public int BonusAtk { get; set; }
-
-        [JsonProperty("enemyLineup", Order = 7, NullValueHandling = NullValueHandling.Ignore)]
-        public List<string> EnemyLineup { get; set; } = new List<string>();
-
-        [JsonProperty("nextNodeIds", Order = 8, NullValueHandling = NullValueHandling.Ignore)]
+        [JsonProperty("nextNodeIds", Order = 6, NullValueHandling = NullValueHandling.Ignore)]
         public List<string> NextNodeIds { get; set; } = new List<string>();
+
+        /// <summary>Called by Json.NET. Empty lists are left out of the written file.</summary>
+        public bool ShouldSerializeEnemyLineup()
+        {
+            return EnemyLineup != null && EnemyLineup.Count > 0;
+        }
+
+        public bool ShouldSerializeNextNodeIds()
+        {
+            return NextNodeIds != null && NextNodeIds.Count > 0;
+        }
     }
 }

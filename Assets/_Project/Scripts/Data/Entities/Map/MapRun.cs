@@ -4,26 +4,23 @@ using Newtonsoft.Json;
 
 namespace DesertFighters.Data
 {
-    /// <summary>Where the player stands on the map, plus the lineup and bench to resume with. This is also the saved file.</summary>
+    /// <summary>Where the player stands on one map: its id, the current node and the cleared nodes. This is also the saved file.</summary>
     public sealed class MapRun
     {
+        [JsonProperty("mapId")]
+        public string MapId { get; private set; }
+
         [JsonProperty("currentNodeId")]
         public string CurrentNodeId { get; private set; }
 
         [JsonProperty("clearedNodeIds")]
         public List<string> ClearedNodeIds { get; private set; } = new List<string>();
 
-        [JsonProperty("lineup")]
-        public List<string> Lineup { get; private set; } = new List<string>();
-
-        [JsonProperty("bench")]
-        public List<string> Bench { get; private set; } = new List<string>();
-
         /// <summary>The map must have exactly one Start node (see MapValidator).</summary>
         public static MapRun Start(MapDefinition map)
         {
             var startId = map.Nodes.First(node => node.Type == MapNodeType.Start).Id;
-            var run = new MapRun { CurrentNodeId = startId };
+            var run = new MapRun { MapId = map.Id, CurrentNodeId = startId };
             run.ClearedNodeIds.Add(startId);
             return run;
         }
@@ -54,16 +51,11 @@ namespace DesertFighters.Data
             CurrentNodeId = nodeId;
         }
 
-        public void Capture(Expedition expedition)
-        {
-            Lineup = expedition.Lineup.Select(unit => unit.CharacterId).ToList();
-            Bench = expedition.Roster.Bench.Select(unit => unit.CharacterId).ToList();
-        }
-
-        /// <summary>False when a saved run names a node the map does not have.</summary>
+        /// <summary>False when a saved run is for another map or names a node the map does not have.</summary>
         public bool Matches(MapDefinition map)
         {
-            return map.Nodes.Any(node => node.Id == CurrentNodeId)
+            return MapId == map.Id
+                && map.Nodes.Any(node => node.Id == CurrentNodeId)
                 && ClearedNodeIds.All(id => map.Nodes.Any(node => node.Id == id));
         }
     }

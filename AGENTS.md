@@ -32,7 +32,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Reading enums by name, with the plain "not a valid ..." message | `Data/NamedEnumConverter.cs` |
 | Writing a character back to JSON | `Data/Accessors/CharacterWriter.cs` (the written shape is declared on the definition classes) |
 | Per-character validation rules and messages | `Data/CharacterValidator.cs` |
-| Battle loop, attacks, damage, trigger order, stat changes, battle start, enemy bonus stats | `BattleLogic/Simulation/BattleSimulator.cs` |
+| Battle loop, attacks, damage, trigger order, stat changes, battle start, per-enemy bonus stats | `BattleLogic/Simulation/BattleSimulator.cs` |
 | What an effect does (Damage, Buff, Heal) | `BattleLogic/Simulation/AbilityResolver.cs` |
 | Who an ability targets | `BattleLogic/Simulation/TargetSelector.cs` |
 | Battle length caps (`MAX_TURNS`, `MAX_STEPS`) | `BattleLogic/Simulation/BattleSimulator.cs` |
@@ -43,12 +43,13 @@ This file tells you where things are so you don't need to read the whole repo. F
 | One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
 | Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
 | Owned characters, bench, saved lineup, Win/Lose, is-over | `Data/Entities/OwnedCharacter.cs`, `Data/Entities/Roster.cs`, `Data/Entities/Expedition.cs` |
+| The characters save data (lineup + bench ids, kept across maps and runs) and reading, writing and deleting `Characters.json` | `Data/Entities/SavedCharacters.cs`, `Data/Accessors/SavedCharactersAccessor.cs` |
 | The run manager: expedition, starting list and draw, map and node clicks, battle result, save and resume, victory, `skipMap`, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
-| Map JSON fields, node types and their rules | `Data/Entities/Map/MapDefinition.cs`, `Data/Entities/Map/MapNodeDefinition.cs`, `Enums/MapNodeTypeEnum.cs` |
+| Map JSON fields, node types and their rules | `Data/Entities/Map/MapDefinition.cs`, `Data/Entities/Map/MapNodeDefinition.cs`, `Data/Entities/Map/MapEnemyDefinition.cs` (an enemy in a node lineup: character, bonus ATK and HP), `Enums/MapNodeTypeEnum.cs` |
 | Map parsing, id from file name, plain unknown-field messages | `Data/Accessors/Map/MapLoader.cs` |
 | Map validation rules and messages | `Data/MapValidator.cs` |
-| Where the player is on the map, node states, the run data (current node, cleared nodes, lineup, bench; data only) | `Data/Entities/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
-| Reading, writing and deleting the saved run file (`ActiveRun.json`) | `Data/Accessors/Map/MapRunAccessor.cs` |
+| Where the player is on the map, node states, the run data (map id, current node, cleared nodes; data only) | `Data/Entities/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
+| Reading, writing and deleting the map progress file (`MapProgress.json`) | `Data/Accessors/Map/MapRunAccessor.cs` |
 | Showing the map (node views, lines, states, the list of node type to `MapNodeView` variant prefab) | `BattleLogic/Presentation/Map/MapController.cs` |
 | The reward and run-end popups and the editable run-end messages (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
 | Which run ending a popup shows (Extracted, BossDefeated, Defeated) | `BattleLogic/Presentation/Enums/RunEndEnum.cs` |
@@ -65,6 +66,12 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
 | Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
+| Writing a map back to JSON | `Data/Accessors/Map/MapWriter.cs` |
+| The Map Editor window (list, dirty, save, rename, delete, play) | `Editor/MapEditorWindow.cs` |
+| Map files on disk, name checks, validating the edited map against the character files | `Editor/MapStore.cs` |
+| Map Editor canvas (nodes, links, select, drag, context menus, copy/paste) | `Editor/MapCanvas.cs` |
+| Map Editor inspector (map fields, node fields, enemy lineup summary) | `Editor/MapNodeForm.cs` |
+| Map Editor devices: each device's visible area, the shared safe area, clamping node positions | `Editor/MapDevices.cs` |
 | Hint under empty lists, warning for entries that are not character files (starting list) | `Editor/ExpeditionControllerEditor.cs` |
 
 ## Rules

@@ -24,11 +24,6 @@ namespace DesertFighters.Presentation
         [field: SerializeField, Tooltip("Steps per second at x1. x2 and x3 are multiples of it.")]
         public float BaseStepsPerSecond { get; private set; } = 2f;
 
-        [Header("Expedition over")]
-        [Tooltip("Plain panel in the middle of the screen, inactive by default.")]
-        [SerializeField] private GameObject expeditionOverPanel;
-        [SerializeField] private Button restartButton;
-
         [Header("Messages")]
         [SerializeField] private TMP_Text resultLabel;
         [SerializeField] private TMP_Text errorLabel;
@@ -47,15 +42,12 @@ namespace DesertFighters.Presentation
 
         public event Action<float> SpeedChanged;
 
-        public event Action RestartClicked;
-
         public float StepsPerSecond => BaseStepsPerSecond * speedMultiplier;
 
         private void OnEnable()
         {
             startButton.onClick.AddListener(OnStartClicked);
             pauseButton.onClick.AddListener(OnPauseClicked);
-            restartButton.onClick.AddListener(OnRestartClicked);
 
             for (var i = 0; i < speedButtons.Length; i++)
             {
@@ -67,7 +59,6 @@ namespace DesertFighters.Presentation
         {
             startButton.onClick.RemoveListener(OnStartClicked);
             pauseButton.onClick.RemoveListener(OnPauseClicked);
-            restartButton.onClick.RemoveListener(OnRestartClicked);
 
             for (var i = 0; i < speedButtons.Length; i++)
             {
@@ -111,11 +102,6 @@ namespace DesertFighters.Presentation
             pauseLabel.text = paused ? "Resume" : "Pause";
         }
 
-        public void ShowExpeditionOver(bool visible)
-        {
-            expeditionOverPanel.SetActive(visible);
-        }
-
         public void ShowResult(BattleResult result)
         {
             resultLabel.text = result switch
@@ -147,11 +133,6 @@ namespace DesertFighters.Presentation
         private void OnStartClicked()
         {
             StartClicked?.Invoke();
-        }
-
-        private void OnRestartClicked()
-        {
-            RestartClicked?.Invoke();
         }
 
         private void OnPauseClicked()
