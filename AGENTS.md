@@ -14,7 +14,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Data definitions, enums, JSON loading and validation | `Assets/_Project/Scripts/Data/` |
 | Battle simulation (pure C#) | `Assets/_Project/Scripts/BattleLogic/Simulation/` |
 | Visuals, playback, UI (MonoBehaviours) | `Assets/_Project/Scripts/BattleLogic/Presentation/` |
-| Character Editor tool and inspector drawers (Editor only) | `Assets/_Project/Scripts/Editor/` |
+| Character Editor and Map Editor tools, inspector drawers (Editor only) | `Assets/_Project/Scripts/Editor/` |
 | Character art: the catalog asset and the sprites | `Assets/_Project/Art/` (`CharacterArtCatalog.asset`, `Characters/`) |
 | EditMode tests and test helpers (`TestBattle`) | `Assets/_Project/Tests/EditMode/` |
 | The only scene | `Assets/Scenes/GameplayScene.unity` |
@@ -38,7 +38,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Battle length caps (`MAX_TURNS`, `MAX_STEPS`) | `BattleLogic/Simulation/BattleSimulator.cs` |
 | Command types, `BattleScript` | `BattleLogic/Simulation/BattleCommands.cs` |
 | Team order and slots | `BattleLogic/Simulation/BattleTeam.cs` |
-| Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause | `BattleLogic/Presentation/BattleBoard.cs` |
+| Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause (playback and animation ticks are UniTask methods, no `Update`) | `BattleLogic/Presentation/BattleBoard.cs` |
 | The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
 | One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
 | Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
@@ -67,11 +67,12 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
 | Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
 | Writing a map back to JSON | `Data/Accessors/Map/MapWriter.cs` |
-| The Map Editor window (list, dirty, save, rename, delete, play) | `Editor/MapEditorWindow.cs` |
-| Map files on disk, name checks, validating the edited map against the character files | `Editor/MapStore.cs` |
+| The Map Editor window (list, dirty, save, Ctrl+S, rename, delete, Play: sets `mapFile` and deletes `MapProgress.json`) | `Editor/MapEditorWindow.cs` |
+| Map files on disk, name checks, validating the edited map against the character files, node looks (prefab colors, icons, visible size) and the overlay canvas scaler read from the prefabs | `Editor/MapStore.cs` |
 | Map Editor canvas (nodes, links, select, drag, context menus, copy/paste) | `Editor/MapCanvas.cs` |
-| Map Editor inspector (map fields, node fields, enemy lineup summary) | `Editor/MapNodeForm.cs` |
-| Map Editor devices: each device's visible area, the shared safe area, clamping node positions | `Editor/MapDevices.cs` |
+| Map Editor forms (map fields in the right pane, node fields and enemy lineup with bonuses in the popup) | `Editor/MapNodeForm.cs` |
+| Map Editor node popup (opened from right-click, Edit node) | `Editor/MapNodePopup.cs` |
+| Map Editor devices (Tablet, Old phone, Modern phone): each device's visible area, the shared safe area, clamping node positions | `Editor/MapDevices.cs` |
 | Hint under empty lists, warning for entries that are not character files (starting list) | `Editor/ExpeditionControllerEditor.cs` |
 
 ## Rules
