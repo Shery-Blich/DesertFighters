@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace DesertFighters.Presentation
 {
@@ -36,8 +35,6 @@ namespace DesertFighters.Presentation
         [SerializeField] private CharacterArtCatalog artCatalog;
 
         [Header("Colors")]
-        [SerializeField, FormerlySerializedAs("teamAColor")] private Color playerColor = new Color(0.35f, 0.6f, 0.95f);
-        [SerializeField, FormerlySerializedAs("teamBColor")] private Color enemyColor = new Color(0.95f, 0.45f, 0.4f);
         [Tooltip("Hit text over a player unit, and the hit flash on every unit.")]
         [SerializeField] private Color damageColor = new Color(1f, 0.25f, 0.25f);
         [Tooltip("Hit text over an enemy unit.")]
@@ -118,9 +115,9 @@ namespace DesertFighters.Presentation
 
         private void OnDrawGizmos()
         {
-            Gizmos.color = playerColor;
+            Gizmos.color = TeamColors.PLAYER;
             DrawSlots(playerAnchors);
-            Gizmos.color = enemyColor;
+            Gizmos.color = TeamColors.ENEMY;
             DrawSlots(enemyAnchors);
         }
 
@@ -383,7 +380,7 @@ namespace DesertFighters.Presentation
             var art = FindArt(unit.CharacterId);
             view.transform.position = GetSlotPosition(team, slot);
             view.gameObject.SetActive(true);
-            view.Initialize(unitId, unit.DisplayName, FormatClass(unit.Class), team, team == TeamTypeEnum.Player ? playerColor : enemyColor, art, art != null ? artCatalog.UnitHeight : 0f, unit.Hp, unit.Atk, FindAbilities(unit.CharacterId));
+            view.Initialize(unitId, unit.DisplayName, FormatClass(unit.Class), team, art, art != null ? artCatalog.UnitHeight : 0f, unit.Hp, unit.Atk, FindAbilities(unit.CharacterId));
         }
 
         /// <summary>View i is slot i at the battle start; during the battle units are found by unit id, since deaths move units between slots.</summary>

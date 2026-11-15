@@ -56,17 +56,18 @@ namespace DesertFighters.Presentation
         public IReadOnlyList<string> AbilityDescriptions => abilityDescriptions;
 
         /// <summary>Clears everything left from its previous use. Without a sprite the body is the placeholder square in the team color; with one it is untinted and faces right (left for enemies).</summary>
-        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk, IReadOnlyList<AbilityDefinition> abilities)
+        public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk, IReadOnlyList<AbilityDefinition> abilities)
         {
             UnitId = unitId;
             Team = team;
+            var teamColor = TeamColors.Get(team);
             SetAbilities(abilities);
             ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             nameLabel.text = displayName;
             classLabel.text = className;
             nameLabel.color = teamColor;
             classLabel.color = teamColor;
-            var bodyColor = ApplyArt(team, teamColor, art, unitHeight);
+            var bodyColor = ApplyArt(team, art, unitHeight);
             SetStats(hp, atk);
 
             Animation.ResetAnimations(bodyColor);
@@ -133,7 +134,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Returns the colour of an untouched body: the team colour for the placeholder, white for a sprite.</summary>
-        private Color ApplyArt(TeamTypeEnum team, Color teamColor, CharacterArtCatalog.Entry art, float unitHeight)
+        private Color ApplyArt(TeamTypeEnum team, CharacterArtCatalog.Entry art, float unitHeight)
         {
             if (!placeholderKnown)
             {
@@ -152,7 +153,7 @@ namespace DesertFighters.Presentation
                 body.flipX = false;
                 body.transform.localPosition = placeholderPosition;
                 body.transform.localScale = placeholderScale;
-                return teamColor;
+                return TeamColors.Get(team);
             }
 
             var fit = art.AutoFit ? unitHeight / Mathf.Max(sprite.bounds.size.y, 0.0001f) : 1f;

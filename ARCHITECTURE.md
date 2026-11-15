@@ -611,7 +611,7 @@ classDiagram
 `UnitView` works like a form (labels, stats, sprite and fit, popups); `UnitAnimation` on `Visual` owns everything that moves or recolours the unit. Every fill resets everything of the previous unit (the views are reused):
 - **With a sprite:** it goes on `Body`, fitted to `unitHeight` (when auto fit is on), times the entry's scale. `Body` sits at the bottom centre of the unit frame plus the entry's offset, so sprites should have their pivot at the bottom centre. Body is not tinted (colour white) and is flipped for enemies, so sprites are drawn facing right.
 - **Without a sprite:** the placeholder sprite, position, scale and tint of the prefab, no flip.
-- Name and class labels use the team colour in both cases. Hit flash, death fade and the drag copy's transparency act on `Body` as before.
+- Name and class labels use the team colour in both cases. The team colours are constants in `TeamColors` (`PLAYER`, `ENEMY`, `Get(team)`), the one place any Presentation code reads them from. Hit flash, death fade and the drag copy's transparency act on `Body` as before.
 
 **Unit prefab layout** (who owns what):
 
