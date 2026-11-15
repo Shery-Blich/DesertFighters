@@ -1,20 +1,29 @@
 using DG.Tweening;
-using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The battle's DOTween clock. Board tweens use manual update, and only BattleBoard advances them, once a frame: a paused battle freezes them, and the hit-stop (Time.timeScale 0) stops them too.</summary>
+    /// <summary>The battle's tweens: DOTween's normal update (scaled time, so the hit-stop's Time.timeScale 0 freezes them), grouped under one id so pausing the battle pauses them all at once.</summary>
     internal static class BoardClock
     {
-        /// <summary>Puts a tween on the board's clock and ties it to its owner, so DOTween.Kill(owner) drops it. Use it on top-level tweens only; tweens nested in a sequence follow the sequence.</summary>
+        private const string BOARD_TWEENS = "DesertFighters.Board";
+
+        /// <summary>Puts a tween in the board's group and ties it to its owner, so DOTween.Kill(owner) drops it. Use it on top-level tweens only; tweens nested in a sequence follow the sequence.</summary>
         public static T OnBoardClock<T>(this T tween, object owner) where T : Tween
         {
-            return tween.SetTarget(owner).SetUpdate(UpdateType.Manual, false);
+            return tween.SetTarget(owner).SetId(BOARD_TWEENS);
         }
 
-        public static void Advance(float deltaTime)
+        /// <summary>Pauses or resumes every board tween. Tweens made while paused would run, so nothing should start one then.</summary>
+        public static void SetPaused(bool paused)
         {
-            DOTween.ManualUpdate(deltaTime, Time.unscaledDeltaTime);
+            if (paused)
+            {
+                DOTween.Pause(BOARD_TWEENS);
+            }
+            else
+            {
+                DOTween.Play(BOARD_TWEENS);
+            }
         }
 
         /// <summary>True while the tween still has time to run (a paused battle keeps it alive).</summary>
@@ -26,7 +35,7 @@ namespace DesertFighters.Presentation
         /// <summary>Calls action after seconds on the board's clock.</summary>
         public static Tween After(float seconds, TweenCallback action, object owner)
         {
-            return DOVirtual.DelayedCall(seconds, action, false).OnBoardClock(owner);
+            return DOVirtual.DelayedCall(seconds, action).OnBoardClock(owner);
         }
     }
 }

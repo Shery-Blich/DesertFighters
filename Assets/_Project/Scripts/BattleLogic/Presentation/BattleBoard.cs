@@ -172,6 +172,7 @@ namespace DesertFighters.Presentation
             stepProgress = 1f;
             clashStep = -1;
             IsPaused = false;
+            BoardClock.SetPaused(false);
         }
 
         public void Stop()
@@ -187,6 +188,7 @@ namespace DesertFighters.Presentation
             characters = repository;
             script = null;
             IsPaused = false;
+            BoardClock.SetPaused(false);
             ShowLineups(startingUnits);
         }
 
@@ -276,6 +278,7 @@ namespace DesertFighters.Presentation
         {
             IsPaused = paused && script != null;
             feedback.SetPaused(IsPaused);
+            BoardClock.SetPaused(IsPaused);
         }
 
         private void HideAll()
@@ -298,8 +301,6 @@ namespace DesertFighters.Presentation
 
         private void Tick(float deltaTime)
         {
-            BoardClock.Advance(deltaTime);
-
             foreach (var view in allViews)
             {
                 if (!view.gameObject.activeSelf)
