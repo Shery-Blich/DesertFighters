@@ -95,7 +95,7 @@ namespace DesertFighters.Presentation
             }
 
             selectedView.Animation.SetSelected(false);
-            board.HideSlotAbilities(selectedTeam, selectedSlot);
+            selectedView.HideAbilities();
             selectedView = null;
             selectedSlot = -1;
         }
@@ -108,12 +108,7 @@ namespace DesertFighters.Presentation
             selectedSlot = slot;
             selectedView = hits.GetSetupViews(team)[slot];
             selectedView.Animation.SetSelected(true);
-            var descriptions = selectedView.AbilityDescriptions;
-
-            if (descriptions != null && descriptions.Count > 0)
-            {
-                board.ShowSlotAbilities(team, slot, string.Join("\n", descriptions));
-            }
+            selectedView.ShowAbilities();
         }
 
         private bool IsSelected(Vector2 screenPosition)

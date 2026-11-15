@@ -47,8 +47,6 @@ namespace DesertFighters.Presentation
 
         [Header("Feedback")]
         [SerializeField] private BattleFeedback feedback;
-        [Tooltip("Ability windows shown next to a unit's slot when its ability fires. The fight waits while one reads.")]
-        [SerializeField] private AbilityCallouts callouts;
 
         private readonly List<UnitView> allViews = new List<UnitView>();
         private float stepsPerSecond = 2f;
@@ -276,17 +274,6 @@ namespace DesertFighters.Presentation
             views.LiftView.gameObject.SetActive(false);
         }
 
-        /// <summary>The ability window of a setup slot, open until HideSlotAbilities.</summary>
-        public void ShowSlotAbilities(TeamTypeEnum team, int slot, string text)
-        {
-            callouts.ShowHeld(team, slot, text);
-        }
-
-        public void HideSlotAbilities(TeamTypeEnum team, int slot)
-        {
-            callouts.Hide(team, slot);
-        }
-
         /// <summary>Ignored when no script is playing (setup).</summary>
         public void SetPaused(bool paused)
         {
@@ -304,10 +291,10 @@ namespace DesertFighters.Presentation
             playerOrder.Clear();
             enemyOrder.Clear();
             unitsShownAbility.Clear();
-            callouts.HideAll();
 
             foreach (var view in allViews)
             {
+                view.HideAbilities();
                 view.gameObject.SetActive(false);
             }
         }
@@ -416,7 +403,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Pulses the unit, plays the trigger effect on it and shows the ability's text next to its slot. The ability's hits (and the next step) wait while it reads.</summary>
+        /// <summary>Pulses the unit, plays the trigger effect on it and shows the ability's text in its window. The ability's hits (and the next step) wait while it reads.</summary>
         private void ShowAbility(AbilityTriggeredCommand command, float duration)
         {
             if (TryFindView(command.SourceId, out var view))
@@ -431,12 +418,12 @@ namespace DesertFighters.Presentation
             abilityDelay = 0f;
             var description = view != null ? view.GetAbilityDescription(command.Trigger) : null;
 
-            if (!string.IsNullOrEmpty(description) && TryGetSlot(command.SourceId, out var team, out var slot))
+            if (!string.IsNullOrEmpty(description))
             {
                 // A unit that already showed an ability this battle reads faster.
                 var repeat = !unitsShownAbility.Add(command.SourceId);
-                abilityDelay = feedback.HoldFor(callouts.GetReadSeconds(description, repeat), stepsPerSecond);
-                callouts.Show(team, slot, description, abilityDelay);
+                abilityDelay = feedback.HoldFor(view.AbilityWindow.GetReadSeconds(description, repeat), stepsPerSecond);
+                view.AbilityWindow.Show(description, abilityDelay);
             }
 
             QueueAbilityLunges(command);
@@ -461,20 +448,6 @@ namespace DesertFighters.Presentation
                     order++;
                 }
             }
-        }
-
-        private bool TryGetSlot(int unitId, out TeamTypeEnum team, out int slot)
-        {
-            team = TeamTypeEnum.Player;
-            slot = playerOrder.IndexOf(unitId);
-
-            if (slot < 0)
-            {
-                team = TeamTypeEnum.Enemy;
-                slot = enemyOrder.IndexOf(unitId);
-            }
-
-            return slot >= 0;
         }
 
         private List<int> GetOrder(TeamTypeEnum team)

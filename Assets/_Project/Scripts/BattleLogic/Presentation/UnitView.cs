@@ -18,6 +18,10 @@ namespace DesertFighters.Presentation
         [field: SerializeField]
         public ParticleSystem ClashTrail { get; private set; }
 
+        [field: Tooltip("The unit's ability window: a world-space canvas under the root, above the unit, so it does not sway with it.")]
+        [field: SerializeField]
+        public AbilityCallout AbilityWindow { get; private set; }
+
         [Tooltip("Body: sprite, colour, flip and transform are set by code. Artists may change its material and sorting order only.")]
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private TMP_Text hpLabel;
@@ -69,10 +73,26 @@ namespace DesertFighters.Presentation
             nextPopup = 0;
             SetPreview(1f);
 
+            HideAbilities();
+
             for (var i = 0; i < popups.Length; i++)
             {
                 popups[i].Hide();
             }
+        }
+
+        /// <summary>Opens the window with all of the unit's descriptions until HideAbilities (a selected unit). A unit without any shows none.</summary>
+        public void ShowAbilities()
+        {
+            if (abilityDescriptions.Count > 0)
+            {
+                AbilityWindow.ShowHeld(string.Join("\n", abilityDescriptions));
+            }
+        }
+
+        public void HideAbilities()
+        {
+            AbilityWindow.Hide();
         }
 
         /// <summary>The descriptions of the unit's abilities with this trigger, one per line, or null when none has one. The battle shows it when the unit's ability fires.</summary>
