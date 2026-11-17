@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using NUnit.Framework;
@@ -26,16 +27,21 @@ namespace DesertFighters.Tests
                 Nodes = new List<MapNodeDefinition>
                 {
                     new MapNodeDefinition { Id = "start", Type = MapNodeType.Start, NextNodeIds = new List<string> { "battle_1" } },
-                    new MapNodeDefinition { Id = "battle_1", Type = MapNodeType.Battle, EnemyLineup = new List<string> { "bee" }, NextNodeIds = new List<string> { "boss_1" } },
-                    new MapNodeDefinition { Id = "boss_1", Type = MapNodeType.Boss, EnemyLineup = new List<string> { "karakal", "bee" } }
+                    new MapNodeDefinition { Id = "battle_1", Type = MapNodeType.Battle, EnemyLineup = Enemies("bee"), NextNodeIds = new List<string> { "boss_1" } },
+                    new MapNodeDefinition { Id = "boss_1", Type = MapNodeType.Boss, EnemyLineup = Enemies("karakal", "bee") }
                 }
             };
+        }
+
+        private static List<MapEnemyDefinition> Enemies(params string[] ids)
+        {
+            return ids.Select(id => new MapEnemyDefinition { CharacterId = id }).ToList();
         }
 
         private static List<string> Validate(MapDefinition map)
         {
             var errors = new List<string>();
-            MapValidator.Validate(map, CreateTestRepository(), TestBattle.DEFAULT_TEAM_CAPACITY, errors);
+            MapValidator.Validate(map, CreateTestRepository(), errors);
             return errors;
         }
 
@@ -103,7 +109,7 @@ namespace DesertFighters.Tests
         {
             var map = CreateValidMap();
             map.Nodes[0].Type = MapNodeType.Battle;
-            map.Nodes[0].EnemyLineup = new List<string> { "bee" };
+            map.Nodes[0].EnemyLineup = Enemies("bee");
 
             AssertReported(map, "nodes: the map must have exactly one node of type 'Start' (found 0).");
         }
@@ -122,22 +128,9 @@ namespace DesertFighters.Tests
         public void StartNodeWithEnemies_IsReported()
         {
             var map = CreateValidMap();
-            map.Nodes[0].EnemyLineup = new List<string> { "bee" };
+            map.Nodes[0].EnemyLineup = Enemies("bee");
 
             AssertReported(map, "nodes[0].enemyLineup: node of type 'Start' must have no enemies.");
-        }
-
-        [Test]
-        public void ExtractionNodeWithBonusStats_IsReported()
-        {
-            var map = CreateValidMap();
-            map.Nodes[1].NextNodeIds = new List<string> { "exit" };
-            map.Nodes[2].Id = "exit";
-            map.Nodes[2].Type = MapNodeType.Extraction;
-            map.Nodes[2].EnemyLineup.Clear();
-            map.Nodes[2].BonusHp = 2;
-
-            AssertReported(map, "nodes[2].bonusHp: node of type 'Extraction' must have no bonus stats.");
         }
 
         [Test]
@@ -171,7 +164,7 @@ namespace DesertFighters.Tests
         public void EnemyLineupOverCapacity_IsReported()
         {
             var map = CreateValidMap();
-            map.Nodes[1].EnemyLineup = new List<string> { "bee", "bee", "bee", "bee" };
+            map.Nodes[1].EnemyLineup = Enemies("bee", "bee", "bee", "bee");
 
             AssertReported(map, "nodes[1].enemyLineup: enemy lineup has 4 characters, but the limit is 3.");
         }
@@ -180,9 +173,29 @@ namespace DesertFighters.Tests
         public void UnknownEnemyCharacter_IsReported()
         {
             var map = CreateValidMap();
-            map.Nodes[1].EnemyLineup = new List<string> { "bee", "dragon" };
+            map.Nodes[1].EnemyLineup = Enemies("bee", "dragon");
 
-            AssertReported(map, "nodes[1].enemyLineup[1]: unknown character id 'dragon'.");
+            AssertReported(map, "nodes[1].enemyLineup[1].character: unknown character id 'dragon'.");
+        }
+
+        [Test]
+        public void EnemyWithoutCharacter_IsReportedAsUnknown()
+        {
+            var map = CreateValidMap();
+            map.Nodes[1].EnemyLineup[0].CharacterId = null;
+
+            AssertReported(map, "nodes[1].enemyLineup[0].character: unknown character id ''.");
+        }
+
+        [Test]
+        public void MapJson_UnknownFieldInEnemyEntry_IsReported()
+        {
+            var json = "{ \"displayName\": \"M\", \"nodes\": [ { \"id\": \"b\", \"type\": \"Battle\", \"enemyLineup\": [ { \"character\": \"bee\", \"speed\": 1 } ] } ] }";
+
+            var parsed = MapLoader.TryParse("m.json", json, out _, out var error);
+
+            Assert.IsFalse(parsed);
+            Assert.AreEqual("m.json: nodes[0].enemyLineup[0]: 'speed' is not a known field.", error);
         }
 
         [Test]
@@ -215,7 +228,7 @@ namespace DesertFighters.Tests
                 ""displayName"": ""M"",
                 ""nodes"": [
                     { ""id"": ""s"", ""type"": ""Start"", ""x"": -4, ""y"": 7, ""nextNodeIds"": [""b""] },
-                    { ""id"": ""b"", ""type"": ""HardBattle"", ""x"": 1, ""y"": 2, ""bonusHp"": 2, ""bonusAtk"": 1, ""enemyLineup"": [""bee""] }
+                    { ""id"": ""b"", ""type"": ""HardBattle"", ""x"": 1, ""y"": 2, ""enemyLineup"": [{ ""character"": ""bee"", ""bonusAtk"": 1, ""bonusHp"": 2 }, { ""character"": ""ant"" }] }
                 ]
             }";
 
@@ -228,9 +241,11 @@ namespace DesertFighters.Tests
             Assert.AreEqual(7, map.Nodes[0].Y);
             Assert.AreEqual(new[] { "b" }, map.Nodes[0].NextNodeIds);
             Assert.AreEqual(MapNodeType.HardBattle, map.Nodes[1].Type);
-            Assert.AreEqual(2, map.Nodes[1].BonusHp);
-            Assert.AreEqual(1, map.Nodes[1].BonusAtk);
-            Assert.AreEqual(new[] { "bee" }, map.Nodes[1].EnemyLineup);
+            Assert.AreEqual(new[] { "bee", "ant" }, map.Nodes[1].EnemyLineup.Select(enemy => enemy.CharacterId));
+            Assert.AreEqual(1, map.Nodes[1].EnemyLineup[0].BonusAtk);
+            Assert.AreEqual(2, map.Nodes[1].EnemyLineup[0].BonusHp);
+            Assert.AreEqual(0, map.Nodes[1].EnemyLineup[1].BonusAtk);
+            Assert.AreEqual(0, map.Nodes[1].EnemyLineup[1].BonusHp);
         }
 
         [Test]
@@ -263,9 +278,103 @@ namespace DesertFighters.Tests
             Assert.IsTrue(parsed, parseError);
 
             var errors = new List<string>();
-            MapValidator.Validate(map, TestBattle.ShippedRepository(), TestBattle.DEFAULT_TEAM_CAPACITY, errors);
+            MapValidator.Validate(map, TestBattle.ShippedRepository(), errors);
 
             Assert.AreEqual(0, errors.Count, string.Join("\n", errors));
+        }
+
+        [Test]
+        public void MaxEnemiesBelowOne_IsReported()
+        {
+            var map = CreateValidMap();
+            map.MaxEnemies = 0;
+
+            AssertReported(map, "'maxEnemies' must be at least 1.");
+        }
+
+        [Test]
+        public void EnemyLineup_UsesTheMapsMaxEnemies()
+        {
+            var map = CreateValidMap();
+            map.MaxEnemies = 4;
+            map.Nodes[1].EnemyLineup = Enemies("bee", "bee", "bee", "bee");
+
+            Assert.AreEqual(0, Validate(map).Count);
+
+            map.MaxEnemies = 2;
+            map.Nodes[1].EnemyLineup = Enemies("bee", "bee", "bee");
+
+            AssertReported(map, "nodes[1].enemyLineup: enemy lineup has 3 characters, but the limit is 2.");
+        }
+
+        [Test]
+        public void MapJson_MissingMaxEnemies_DefaultsToThree()
+        {
+            var json = "{ \"displayName\": \"M\", \"nodes\": [ { \"id\": \"s\", \"type\": \"Start\" } ] }";
+
+            Assert.IsTrue(MapLoader.TryParse("m.json", json, out var map, out var error), error);
+            Assert.AreEqual(3, map.MaxEnemies);
+        }
+
+        [Test]
+        public void MapWriter_WriteParseWrite_GivesTheSameText()
+        {
+            var map = CreateValidMap();
+            map.MaxEnemies = 5;
+            map.Nodes[1].EnemyLineup[0].BonusHp = 2;
+            map.Nodes[1].X = -40;
+
+            var first = MapWriter.ToJson(map);
+            Assert.IsTrue(MapLoader.TryParse("desert_trail.json", first, out var parsed, out var error), error);
+
+            Assert.AreEqual(first, MapWriter.ToJson(parsed));
+            Assert.AreEqual(5, parsed.MaxEnemies);
+            Assert.AreEqual(2, parsed.Nodes[1].EnemyLineup[0].BonusHp);
+            Assert.AreEqual(-40, parsed.Nodes[1].X);
+            Assert.AreEqual(MapNodeType.Boss, parsed.Nodes[2].Type);
+        }
+
+        [Test]
+        public void MapWriter_LeavesOutZeroBonusesAndEmptyLists()
+        {
+            var json = MapWriter.ToJson(CreateValidMap());
+
+            StringAssert.DoesNotContain("bonusHp", json);
+            StringAssert.DoesNotContain("bonusAtk", json);
+            StringAssert.Contains("\"maxEnemies\": 3", json);
+        }
+
+        [Test]
+        public void MapWriter_EnemyWithoutBonuses_IsWrittenAsJustItsCharacter()
+        {
+            var map = CreateValidMap();
+            map.Nodes[1].EnemyLineup[0].BonusAtk = 1;
+
+            var json = MapWriter.ToJson(map);
+
+            StringAssert.Contains("\"bonusAtk\": 1", json);
+            StringAssert.DoesNotContain("bonusHp", json);
+            Assert.IsTrue(MapLoader.TryParse("m.json", json, out var parsed, out var error), error);
+            Assert.AreEqual(1, parsed.Nodes[1].EnemyLineup[0].BonusAtk);
+            Assert.AreEqual(0, parsed.Nodes[2].EnemyLineup[0].BonusAtk);
+            Assert.AreEqual(json, MapWriter.ToJson(parsed));
+        }
+
+        [Test]
+        public void ShippedMap_DesertOutpost_WritesBackTheSameMap()
+        {
+            var mapPath = Path.Combine(Application.dataPath, "_Project/Resources/Data/Maps/desert_outpost.json");
+            Assert.IsTrue(MapLoader.TryParse("desert_outpost.json", File.ReadAllText(mapPath), out var map, out var parseError), parseError);
+
+            var written = MapWriter.ToJson(map);
+            Assert.IsTrue(MapLoader.TryParse("desert_outpost.json", written, out var parsed, out parseError), parseError);
+
+            var errors = new List<string>();
+            MapValidator.Validate(parsed, TestBattle.ShippedRepository(), errors);
+
+            Assert.AreEqual(0, errors.Count, string.Join("\n", errors));
+            Assert.AreEqual(written, MapWriter.ToJson(parsed));
+            Assert.AreEqual(map.Nodes.Count, parsed.Nodes.Count);
         }
 
         [Test]
@@ -273,13 +382,33 @@ namespace DesertFighters.Tests
         {
             var repository = CreateTestRepository();
 
-            var boosted = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, new[] { "bee" }, repository, 0, 5, 3);
+            var boosted = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, new[] { "bee" }, repository, 0, new[] { Bonus("bee", 3, 5) });
             Assert.AreEqual(9, boosted[0].Hp);
             Assert.AreEqual(5, boosted[0].Atk);
 
-            var clamped = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, new[] { "bee" }, repository, 0, -10, -10);
+            var clamped = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, new[] { "bee" }, repository, 0, new[] { Bonus("bee", -10, -10) });
             Assert.AreEqual(1, clamped[0].Hp);
             Assert.AreEqual(0, clamped[0].Atk);
+        }
+
+        [Test]
+        public void EnemyBonusStats_ApplyOnlyToTheirOwnEnemy()
+        {
+            var repository = CreateTestRepository();
+
+            var units = BattleSimulator.BuildStartingUnits(TeamTypeEnum.Enemy, new[] { "bee", "bee", "karakal" }, repository, 0, new[] { Bonus("bee", 3, 5), Bonus("bee", 0, 0) });
+
+            Assert.AreEqual(9, units[0].Hp);
+            Assert.AreEqual(5, units[0].Atk);
+            Assert.AreEqual(4, units[1].Hp);
+            Assert.AreEqual(2, units[1].Atk);
+            Assert.AreEqual(6, units[2].Hp);
+            Assert.AreEqual(3, units[2].Atk);
+        }
+
+        private static MapEnemyDefinition Bonus(string id, int atk, int hp)
+        {
+            return new MapEnemyDefinition { CharacterId = id, BonusAtk = atk, BonusHp = hp };
         }
 
         [Test]
@@ -287,7 +416,7 @@ namespace DesertFighters.Tests
         {
             var repository = CreateTestRepository();
 
-            var script = BattleSimulator.Run(repository, new[] { "bee" }, new[] { "bee" }, 3, 3, 20, 10);
+            var script = BattleSimulator.Run(repository, new[] { "bee" }, new[] { "bee" }, 3, 3, new[] { Bonus("bee", 10, 20) });
             var started = TestBattle.Commands<BattleStartedCommand>(script)[0];
 
             Assert.AreEqual(4, started.Units[0].Hp);
@@ -334,12 +463,21 @@ namespace DesertFighters.Tests
         }
 
         [Test]
+        public void MapRun_DoesNotMatchAnotherMap()
+        {
+            var map = CreateValidMap();
+            var run = MapRun.Start(map);
+            map.Id = "other_trail";
+
+            Assert.IsFalse(run.Matches(map));
+        }
+
+        [Test]
         public void MapRunAccessor_SaveAndLoad_RoundTrips()
         {
             var map = CreateValidMap();
             var run = MapRun.Start(map);
             run.Clear("battle_1");
-            run.Capture(Expedition.Restore(new[] { "bee" }, new[] { "ant" }));
             var path = Path.Combine(Path.GetTempPath(), "MapRunTest.json");
             var accessor = new MapRunAccessor(path);
 
@@ -349,10 +487,9 @@ namespace DesertFighters.Tests
                 var loaded = accessor.TryLoad(out var restored);
 
                 Assert.IsTrue(loaded);
+                Assert.AreEqual("desert_trail", restored.MapId);
                 Assert.AreEqual("battle_1", restored.CurrentNodeId);
                 Assert.AreEqual(new[] { "start", "battle_1" }, restored.ClearedNodeIds);
-                Assert.AreEqual(new[] { "bee" }, restored.Lineup);
-                Assert.AreEqual(new[] { "ant" }, restored.Bench);
             }
             finally
             {
@@ -360,10 +497,9 @@ namespace DesertFighters.Tests
             }
         }
 
-        [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": null, \"lineup\": [], \"bench\": [] }")]
-        [TestCase("{ \"currentNodeId\": null, \"clearedNodeIds\": [], \"lineup\": [], \"bench\": [] }")]
-        [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": [], \"lineup\": null, \"bench\": [] }")]
-        [TestCase("{ \"currentNodeId\": \"start\", \"clearedNodeIds\": [], \"lineup\": [], \"bench\": null }")]
+        [TestCase("{ \"mapId\": \"desert_trail\", \"currentNodeId\": \"start\", \"clearedNodeIds\": null }")]
+        [TestCase("{ \"mapId\": \"desert_trail\", \"currentNodeId\": null, \"clearedNodeIds\": [] }")]
+        [TestCase("{ \"mapId\": null, \"currentNodeId\": \"start\", \"clearedNodeIds\": [] }")]
         public void MapRunAccessor_TryLoad_RejectsASaveWithNullParts(string json)
         {
             var path = Path.Combine(Path.GetTempPath(), "MapRunNullTest.json");
