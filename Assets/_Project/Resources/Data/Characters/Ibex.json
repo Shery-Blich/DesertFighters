@@ -12,7 +12,8 @@
             "effect": {
                 "type": "Buff",
                 "atk": 1
-            }
+            },
+            "description": "On attack: give the friend behind +1 ATK."
         }
     ]
 }

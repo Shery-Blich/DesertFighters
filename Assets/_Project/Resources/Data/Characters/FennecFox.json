@@ -11,7 +11,8 @@
             "effect": {
                 "type": "Damage",
                 "atk": 1
-            }
+            },
+            "description": "Battle start: all enemies lose 1 ATK."
         }
     ]
 }

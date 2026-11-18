@@ -12,7 +12,8 @@
             "effect": {
                 "type": "Damage",
                 "hp": 3
-            }
+            },
+            "description": "Battle start: deal 3 damage to the last enemy."
         }
     ]
 }

@@ -38,10 +38,10 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Battle length caps (`MAX_TURNS`, `MAX_STEPS`) | `BattleLogic/Simulation/BattleSimulator.cs` |
 | Command types, `BattleScript` | `BattleLogic/Simulation/BattleCommands.cs` |
 | Team order and slots | `BattleLogic/Simulation/BattleTeam.cs` |
-| Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause (playback and animation ticks are UniTask methods, no `Update`) | `BattleLogic/Presentation/BattleBoard.cs` |
-| The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/UnitViewsController.cs` |
-| One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
-| Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Lineups.cs` |
+| Slot positions (`playerAnchors`, `enemyAnchors`), how commands are shown, playback speed and pause (playback and animation ticks are UniTask methods, no `Update`) | `BattleLogic/Presentation/Battle/BattleBoard.cs` |
+| The fixed set of unit views (made from the prefab once): player views, enemy views, drag copy view | `BattleLogic/Presentation/Battle/Characters/UnitViewsController.cs` |
+| One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/Battle/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
+| Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Battle/Lineups.cs` |
 | Owned characters, bench, saved lineup, Win/Lose, is-over | `Data/Entities/OwnedCharacter.cs`, `Data/Entities/Roster.cs`, `Data/Entities/Expedition.cs` |
 | The characters save data (lineup + bench ids, kept across maps and runs) and reading, writing and deleting `Characters.json` | `Data/Entities/SavedCharacters.cs`, `Data/Accessors/SavedCharactersAccessor.cs` |
 | The run manager: expedition, starting list and draw, map and node clicks, battle result, save and resume, victory, `skipMap`, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
@@ -55,13 +55,18 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Which run ending a popup shows (Extracted, BossDefeated, Defeated) | `BattleLogic/Presentation/Enums/RunEndEnum.cs` |
 | One node on the map (position, state badges, its type visual and player visual, set in the prefab variant) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
 | The line between two nodes | `BattleLogic/Presentation/Map/MapConnectionLine.cs` |
-| Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/SetupChanges.cs` |
-| Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/InventorySidebar.cs`, `CharacterCard.cs` |
-| The UI buttons, slider and labels | `BattleLogic/Presentation/BattleHud.cs` |
-| All setup drags (reorder, bench, replace from a card, append) | `BattleLogic/Presentation/LineupArranger.cs` |
-| Stat labels, sprite and fit on the body, popups | `BattleLogic/Presentation/UnitView.cs` |
-| Unit animations (move, lunge, flash, pulse, death, drag lift, copy transparency) | `BattleLogic/Presentation/UnitAnimation.cs` |
-| Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/CharacterArtCatalog.cs` |
+| Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/Battle/Input/Lineup/LineupChangeApplier.cs` |
+| Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/Battle/Input/Lineup/Sidebar/InventorySidebar.cs`, `Battle/Input/Lineup/Sidebar/CharacterCard.cs` |
+| The UI buttons, slider and labels | `BattleLogic/Presentation/Shared/UI/BattleHud.cs` |
+| The press spring on UI (Start button, sidebar cards) | `BattleLogic/Presentation/Shared/UI/UIPressAnimation.cs` |
+| All setup drags (reorder, bench, replace from a card, append) | `BattleLogic/Presentation/Battle/Input/Lineup/LineupDragInput.cs` |
+| Drag helpers: unit or slot under the pointer, drag preview (copy, sliding units, ghost card), what follows a card drag | `BattleLogic/Presentation/Battle/Input/PointerSlotFinder.cs`, `Battle/Input/Lineup/LineupDragPreview.cs`, `Battle/Input/Lineup/CardDragVisual.cs` |
+| Selecting a setup unit and showing its ability window | `BattleLogic/Presentation/Battle/Input/UnitSelectionInput.cs` |
+| Stat labels, sprite and fit on the body, popups, the unit's ability window (texts, show and hide, reading time) | `BattleLogic/Presentation/Battle/Characters/UnitView.cs`, `Battle/Characters/Overlays/UnitAbilityWindow.cs` |
+| The colour of each team (player, enemy), used everywhere | `BattleLogic/Presentation/Shared/TeamColors.cs` |
+| Unit animations (move, lunge, flash, pulse, death, drag lift, select spring, copy transparency) | `BattleLogic/Presentation/Battle/Feedback/Animations/UnitAnimation.cs`, with its parts `Battle/Feedback/Animations/UnitClashAnimation.cs`, `Battle/Feedback/Animations/UnitDragSwayAnimation.cs`, `Battle/Feedback/Animations/UnitSelectedAnimation.cs` |
+| Battle juice: effect pools (impacts and the lunge dust, all particle prefabs), speed scaling, holds (the board waits), and its parts: the clash (camera, trails, impact), ability lunges, deaths, the freeze frame on a killing blow | `BattleLogic/Presentation/Battle/Feedback/BattleFeedbackController.cs`, `Battle/Feedback/Clash/ClashFeedbackAnimation.cs` (+ `Battle/Feedback/Clash/ClashCameraFeedbackSettings.cs`, `Battle/Feedback/Clash/ClashTrailVFX.cs`), `Battle/Feedback/AbilityLungeFeedbackAnimation.cs`, `Battle/Feedback/DeathFeedbackAnimation.cs`, `Battle/Feedback/FreezeFrameOnImpact.cs`, `Battle/Feedback/PooledParticleEffect.cs` |
+| Character file (JSON reference) to sprite and fit settings | `BattleLogic/Presentation/Battle/Characters/CharacterArtCatalog.cs` |
 | The Character Editor window (list, dirty, save, rename, delete, play) | `Editor/CharacterEditorWindow.cs` |
 | The Character Editor form (fields, abilities, art, preview) | `Editor/CharacterForm.cs` |
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
@@ -91,6 +96,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 
 **Folders**
 - **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, and a layer folder may group a feature into its own subfolder (e.g. `Presentation/Map/`). `Data/` is split into `Data/Entities/` (data classes) and `Accessors/` (loading, parsing, writing and saving data); each may group a feature like `Map/` (e.g. `Data/Entities/Map/`, `Data/Accessors/Map/`). The validators, `NamedEnumConverter` and `Enums/` stay at the Data root. No folder may hold a single script.
+- **Presentation folders follow who uses whom:** the root holds the run manager (`ExpeditionController`, its popups) and `Enums/`. `Shared/` (camera fitter, team colours) and `Shared/UI/` (HUD, press animation) hold what any folder may use. `Map/`. `Battle/` holds one battle (controller, board, lineups) and three areas: `Characters/` (the unit itself: view, views controller, art catalog, with `Overlays/` for hit popups and the ability window), `Feedback/` (everything that animates the battle: the effects hub, particles, freeze frame, ability lunges, deaths, with `Animations/` for `UnitAnimation` and its parts and `Clash/` for the clash) and `Input/` (the player's finger: unit selection, the pointer finder, with `Lineup/` for arranging the lineup and `Lineup/Sidebar/` for the bench and its cards). A class may use its own folder, the folders above it, its subfolders and `Shared/`. Between sibling areas, use goes one way and never back: `Input/` uses `Characters/` and `Feedback/`, and neither of them uses `Input/`. The one two-way link is `UnitView` holding its `UnitAnimation` while the effects animate units through `UnitView`. Keep folders small (about five scripts). These are folders only: still one Presentation assembly and one namespace.
 - **Enums go in their layer's `Enums/` folder, one enum per file** (`*Enum.cs`), inside the layer's namespace. Commands stay grouped in `BattleCommands.cs`.
 
 **Data and validation**

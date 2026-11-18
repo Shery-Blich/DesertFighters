@@ -12,7 +12,8 @@
             "effect": {
                 "type": "Damage",
                 "hp": 2
-            }
+            },
+            "description": "On death: deal 2 damage to all enemies."
         }
     ]
 }
