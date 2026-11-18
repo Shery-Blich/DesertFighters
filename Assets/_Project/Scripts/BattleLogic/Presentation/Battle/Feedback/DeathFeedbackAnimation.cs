@@ -23,10 +23,10 @@ namespace DesertFighters.Presentation
         [SerializeField] private Vector3 restOffset = new Vector3(0f, 0.4f, 0f);
 
         /// <summary>speedScale is the share of the x1 time that plays. Returns the flight's length in seconds.</summary>
-        public float Play(UnitView view, Vector3 slotPosition, float speedScale)
+        public float Play(UnitView view, TeamTypeEnum team, Vector3 slotPosition, float speedScale)
         {
             var flight = seconds * speedScale;
-            var tilt = view.Team == TeamTypeEnum.Player ? restTilt : -restTilt;
+            var tilt = team == TeamTypeEnum.Player ? restTilt : -restTilt;
             var spins = Random.Range(turns.x, turns.y + 1);
             view.HideLabels();
             view.Animation.PlayDeath(slotPosition + restOffset, Random.Range(arcHeight.x, arcHeight.y), spins, tilt, flip, flight);

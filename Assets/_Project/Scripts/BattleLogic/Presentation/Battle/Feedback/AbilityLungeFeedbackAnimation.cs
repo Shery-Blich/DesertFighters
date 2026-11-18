@@ -31,7 +31,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private Ease buffReturnEase = Ease.OutBack;
 
         /// <summary>The source's lunge number order (0 first) at the target, starting after delay (seconds already scaled): lunges play one after another, and hit runs as this one lands, with the hit effects of changed. A lunge that only gives hp or atk is a buff and eases differently. Returns when the source is back, in seconds from now.</summary>
-        public float Play(BattleFeedbackController owner, UnitView source, UnitView target, int order, StatChangedCommand changed, float delay, float speedScale, Action hit)
+        public float Play(BattleFeedbackController owner, UnitView source, TeamTypeEnum sourceTeam, UnitView target, int order, StatChangedCommand changed, float delay, float speedScale, Action hit)
         {
             var windup = windupSeconds * speedScale;
             var lunge = lungeSeconds * speedScale;
@@ -40,7 +40,7 @@ namespace DesertFighters.Presentation
             var start = delay + order * (windup + lunge + hold + back);
             var buff = changed.HpAmount >= 0 && changed.AtkAmount >= 0;
 
-            DOVirtual.DelayedCall(start, () => StartLunge(owner, source, target, windup, lunge, hold, back, buff, speedScale), false).SetTarget(owner);
+            DOVirtual.DelayedCall(start, () => StartLunge(owner, source, sourceTeam, target, windup, lunge, hold, back, buff, speedScale), false).SetTarget(owner);
             DOVirtual.DelayedCall(start + windup + lunge, () =>
             {
                 owner.PlayHitEffects(target, changed, speedScale);
@@ -51,13 +51,13 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Aims from where both units are when this lunge starts. A buff eases to the ally and bounces back; the dust kicks up as the lunge leaves.</summary>
-        private void StartLunge(BattleFeedbackController owner, UnitView source, UnitView target, float windup, float lunge, float hold, float back, bool buff, float speedScale)
+        private void StartLunge(BattleFeedbackController owner, UnitView source, TeamTypeEnum sourceTeam, UnitView target, float windup, float lunge, float hold, float back, bool buff, float speedScale)
         {
             var from = source.transform.position;
             var to = target.transform.position;
             var toTarget = to - from;
             var contact = toTarget.magnitude > standOff ? to - toTarget.normalized * standOff : from;
-            var tilt = source.Team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
+            var tilt = sourceTeam == TeamTypeEnum.Player ? windupTilt : -windupTilt;
             var arc = Random.Range(arcHeight.x, arcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
 
             if (buff)

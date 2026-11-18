@@ -111,7 +111,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Both front units wind up, meet, and return; their hits follow. killing picks the strong profile and always plays at full length; each clash in a row after it plays quicker.</summary>
-        public void PlayClash(UnitView attacker, UnitView target, float stepsPerSecond, bool killing)
+        public void PlayClash(UnitView attacker, TeamTypeEnum attackerTeam, UnitView target, float stepsPerSecond, bool killing)
         {
             if (killing)
             {
@@ -120,13 +120,13 @@ namespace DesertFighters.Presentation
 
             var speedScale = GetSpeedScale(stepsPerSecond) * repeatScale;
             repeatScale = Mathf.Max(minRepeatScale, repeatScale * repeatSpeedUp);
-            clash.Play(attacker, target, speedScale, killing);
+            clash.Play(attacker, attackerTeam, target, speedScale, killing);
         }
 
         /// <summary>Shows a hit from the clash once the units are home: the enemy's first, then the player's.</summary>
-        public void PlayAfterClash(UnitView view, Action show)
+        public void PlayAfterClash(TeamTypeEnum team, Action show)
         {
-            DOVirtual.DelayedCall(clash.GetHitDelay(view), () => show(), false).SetTarget(this);
+            DOVirtual.DelayedCall(clash.GetHitDelay(team), () => show(), false).SetTarget(this);
         }
 
         /// <summary>Runs action the moment the clash's units meet.</summary>
@@ -154,9 +154,9 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>The source's lunge number order at the target, after delay (seconds already scaled); hit runs as it lands. The next step waits until the source is back. See AbilityLungeFeedbackAnimation.</summary>
-        public void PlayAbilityLunge(UnitView source, UnitView target, int order, StatChangedCommand changed, float delay, float stepsPerSecond, Action hit)
+        public void PlayAbilityLunge(UnitView source, TeamTypeEnum sourceTeam, UnitView target, int order, StatChangedCommand changed, float delay, float stepsPerSecond, Action hit)
         {
-            Hold(abilityLunge.Play(this, source, target, order, changed, delay, GetSpeedScale(stepsPerSecond), hit));
+            Hold(abilityLunge.Play(this, source, sourceTeam, target, order, changed, delay, GetSpeedScale(stepsPerSecond), hit));
         }
 
         /// <summary>The effects on a unit an ability takes hp or atk from (none for a buff), plus the killing blow when it dies of it.</summary>
@@ -199,9 +199,9 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>The unit tumbles to its place at the back (slotPosition) and stays there on its side. The next step waits for it.</summary>
-        public void PlayDeath(UnitView view, Vector3 slotPosition, float stepsPerSecond)
+        public void PlayDeath(UnitView view, TeamTypeEnum team, Vector3 slotPosition, float stepsPerSecond)
         {
-            Hold(death.Play(view, slotPosition, GetSpeedScale(stepsPerSecond)));
+            Hold(death.Play(view, team, slotPosition, GetSpeedScale(stepsPerSecond)));
         }
 
         /// <summary>Where a fallen unit is sent when a later death pushes it forward.</summary>

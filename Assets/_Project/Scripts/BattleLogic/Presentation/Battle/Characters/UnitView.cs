@@ -40,8 +40,6 @@ namespace DesertFighters.Presentation
 
         public int UnitId { get; private set; }
 
-        public TeamTypeEnum Team { get; private set; }
-
         public CharacterArtCatalog.Entry Art { get; private set; }
 
         public string DisplayName => nameLabel.text;
@@ -59,7 +57,6 @@ namespace DesertFighters.Presentation
         public void Initialize(int unitId, string displayName, string className, TeamTypeEnum team, CharacterArtCatalog.Entry art, float unitHeight, int hp, int atk, IReadOnlyList<AbilityDefinition> abilities)
         {
             UnitId = unitId;
-            Team = team;
             var teamColor = TeamColors.Get(team);
             SetAbilities(abilities);
             ClashTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

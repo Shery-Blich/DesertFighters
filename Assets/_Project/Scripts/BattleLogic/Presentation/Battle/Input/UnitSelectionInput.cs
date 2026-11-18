@@ -7,10 +7,11 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>Selecting a setup unit, player or enemy: a press and release on it without dragging springs it up and opens its ability window, showing the unit's own ability descriptions. A press anywhere else closes it. LineupDragInput turns it on and off with the setup. It reacts to the pointer's press and release events (an Input System action), so nothing runs between presses.</summary>
+    /// <summary>Selecting a setup unit, player or enemy: a press and release on it without dragging springs it up and opens its ability window, showing the unit's own ability descriptions. A press anywhere else closes it. LineupDragInput turns it on and off with the setup. It listens to the project-wide input actions (InputSystem_Actions: UI/Click for the press and release, UI/Point for where), so it defines no input of its own and nothing runs between presses.</summary>
     public sealed class UnitSelectionInput : MonoBehaviour
     {
-        private const string PRESS_BINDING = "<Pointer>/press";
+        private const string CLICK_ACTION = "UI/Click";
+        private const string POINT_ACTION = "UI/Point";
 
         [Header("References")]
         [SerializeField] private BattleBoard board;
@@ -19,7 +20,9 @@ namespace DesertFighters.Presentation
         private readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
         private PointerEventData raycastPointer;
         private PointerSlotFinder hits;
-        private InputAction pressAction;
+        private InputAction clickAction;
+        private InputAction pointAction;
+        private bool pointerDown;
         private UnitView selectedView;
         private TeamTypeEnum selectedTeam;
         private int selectedSlot = -1;
@@ -30,31 +33,58 @@ namespace DesertFighters.Presentation
         private void Awake()
         {
             hits = new PointerSlotFinder(board, worldCamera);
-            pressAction = new InputAction(nameof(UnitSelectionInput), InputActionType.Button, PRESS_BINDING);
-            pressAction.performed += OnPressed;
-            pressAction.canceled += OnReleased;
+            clickAction = InputSystem.actions?.FindAction(CLICK_ACTION);
+            pointAction = InputSystem.actions?.FindAction(POINT_ACTION);
+
+            if (clickAction == null || pointAction == null)
+            {
+                Debug.LogError($"UnitSelectionInput: the project-wide input actions need {CLICK_ACTION} and {POINT_ACTION}.", this);
+            }
         }
 
         private void OnEnable()
         {
-            pressAction.Enable();
+            if (clickAction == null)
+            {
+                return;
+            }
+
+            pointerDown = false;
+            clickAction.performed += OnClick;
+            clickAction.Enable();
+            pointAction.Enable();
         }
 
+        /// <summary>Only unsubscribes: the shared actions stay enabled for everyone else.</summary>
         private void OnDisable()
         {
-            pressAction.Disable();
+            if (clickAction != null)
+            {
+                clickAction.performed -= OnClick;
+            }
+
             Deselect();
         }
 
-        private void OnDestroy()
+        /// <summary>UI/Click passes every change through: down is a press, up is a release.</summary>
+        private void OnClick(InputAction.CallbackContext context)
         {
-            pressAction.performed -= OnPressed;
-            pressAction.canceled -= OnReleased;
-            pressAction.Dispose();
+            var down = context.ReadValueAsButton();
+
+            if (down && !pointerDown)
+            {
+                pointerDown = true;
+                OnPressed();
+            }
+            else if (!down && pointerDown)
+            {
+                pointerDown = false;
+                OnReleased();
+            }
         }
 
         /// <summary>A press anywhere but on the selected unit closes it. Presses on the UI never select.</summary>
-        private void OnPressed(InputAction.CallbackContext context)
+        private void OnPressed()
         {
             var position = GetPointerPosition();
             pressPosition = position;
@@ -68,7 +98,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>A press and release on a unit without dragging selects it, or closes it when it is the selected one.</summary>
-        private void OnReleased(InputAction.CallbackContext context)
+        private void OnReleased()
         {
             if (pressDragged || pressOverUi)
             {
@@ -124,10 +154,10 @@ namespace DesertFighters.Presentation
             selectedView.ShowAbilities();
         }
 
-        /// <summary>Where the pointer that pressed is now, in screen pixels.</summary>
-        private static Vector2 GetPointerPosition()
+        /// <summary>Where the pointer is, in screen pixels.</summary>
+        private Vector2 GetPointerPosition()
         {
-            return Pointer.current != null ? Pointer.current.position.ReadValue() : Vector2.zero;
+            return pointAction.ReadValue<Vector2>();
         }
 
         private bool IsSelected(Vector2 screenPosition)

@@ -56,6 +56,7 @@ namespace DesertFighters.Presentation
         private ClashCameraFeedbackSettings profile;
         private UnitView attacker;
         private UnitView target;
+        private TeamTypeEnum attackerTeam;
         private Vector3 clashPoint;
         private bool killing;
         private float returnEnd;
@@ -80,9 +81,10 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>speedScale is the share of the x1 times to play (speed and repeats). killingClash picks the strong profile.</summary>
-        public void Play(UnitView attackingView, UnitView targetView, float speedScale, bool killingClash)
+        public void Play(UnitView attackingView, TeamTypeEnum attackingTeam, UnitView targetView, float speedScale, bool killingClash)
         {
             attacker = attackingView;
+            attackerTeam = attackingTeam;
             target = targetView;
             killing = killingClash;
             profile = killing ? killingBlow : regular;
@@ -110,16 +112,16 @@ namespace DesertFighters.Presentation
                 .AppendInterval(pauseAfter)
                 .SetTarget(owner);
 
-            StartMove(attacker, windup, lunge);
-            StartMove(target, windup, lunge);
+            StartMove(attacker, attackerTeam, windup, lunge);
+            StartMove(target, attackerTeam == TeamTypeEnum.Player ? TeamTypeEnum.Enemy : TeamTypeEnum.Player, windup, lunge);
             ClashTrailVFX.SetSpeed(attacker, 1f / speedScale);
             ClashTrailVFX.SetSpeed(target, 1f / speedScale);
         }
 
         /// <summary>When a unit's hit shows, in seconds from the start of the clash: once the units are home, the enemy's first, then the player's.</summary>
-        public float GetHitDelay(UnitView view)
+        public float GetHitDelay(TeamTypeEnum team)
         {
-            return view.Team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * SpeedScale;
+            return team == TeamTypeEnum.Enemy ? returnEnd : returnEnd + popupGapSeconds * SpeedScale;
         }
 
         /// <summary>Its tweens are the owner's and are killed with it; this stops the trails and puts the camera back.</summary>
@@ -143,13 +145,13 @@ namespace DesertFighters.Presentation
             owner.KickDust(target, clashPoint.x >= target.transform.position.x, SpeedScale);
         }
 
-        private void StartMove(UnitView view, float windup, float lunge)
+        private void StartMove(UnitView view, TeamTypeEnum team, float windup, float lunge)
         {
             var position = view.transform.position;
             var contact = clashPoint - (clashPoint - position).normalized * contactStandOff;
-            var tilt = view.Team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
+            var tilt = team == TeamTypeEnum.Player ? windupTilt : -windupTilt;
             var arc = Random.Range(arcHeight.x, arcHeight.y) * (Random.value < 0.5f ? -1f : 1f);
-            var backTilt = view.Team == TeamTypeEnum.Player ? knockbackTilt : -knockbackTilt;
+            var backTilt = team == TeamTypeEnum.Player ? knockbackTilt : -knockbackTilt;
             view.Animation.PlayClashKnockback(contact, windupDistance, tilt, arc, windup, lunge, lungeEase, knockbackDistance, backTilt, knockbackSeconds * SpeedScale, knockbackEase, returnSeconds * SpeedScale);
         }
 

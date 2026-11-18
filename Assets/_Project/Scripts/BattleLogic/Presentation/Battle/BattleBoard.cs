@@ -70,6 +70,9 @@ namespace DesertFighters.Presentation
         /// <summary>Units that already showed an ability window this battle: their next ones read faster. Looked up only, never iterated.</summary>
         private readonly HashSet<int> unitsShownAbility = new HashSet<int>();
 
+        /// <summary>The team of each unit on the board, by unit id: the effects need it for which way a unit leans. Looked up only, never iterated.</summary>
+        private readonly Dictionary<int, TeamTypeEnum> unitTeams = new Dictionary<int, TeamTypeEnum>();
+
         /// <summary>This step's ability hits on other units, keyed by (source id, target id): the order of the source's lunge at that target. Looked up only.</summary>
         private readonly Dictionary<(int Source, int Target), int> abilityLunges = new Dictionary<(int Source, int Target), int>();
 
@@ -294,6 +297,7 @@ namespace DesertFighters.Presentation
             playerOrder.Clear();
             enemyOrder.Clear();
             unitsShownAbility.Clear();
+            unitTeams.Clear();
 
             foreach (var view in allViews)
             {
@@ -423,6 +427,11 @@ namespace DesertFighters.Presentation
             view.transform.position = GetSlotPosition(team, slot);
             view.gameObject.SetActive(true);
             view.Initialize(unitId, unit.DisplayName, FormatClass(unit.Class), team, art, art != null ? artCatalog.UnitHeight : 0f, unit.Hp, unit.Atk, FindAbilities(unit.CharacterId));
+
+            if (unitId >= 0)
+            {
+                unitTeams[unitId] = team;
+            }
         }
 
         /// <summary>View i is slot i at the battle start; during the battle units are found by unit id, since deaths move units between slots.</summary>
@@ -500,7 +509,7 @@ namespace DesertFighters.Presentation
             if (command.Step != clashStep && TryFindView(command.AttackerId, out var attacker) && TryFindView(command.TargetId, out var target))
             {
                 clashStep = command.Step;
-                feedback.PlayClash(attacker, target, stepsPerSecond, StepKillsUnit(command.Step));
+                feedback.PlayClash(attacker, GetTeam(attacker), target, stepsPerSecond, StepKillsUnit(command.Step));
             }
         }
 
@@ -533,12 +542,12 @@ namespace DesertFighters.Presentation
                     feedback.PlayAtClashImpact(() => view.Animation.PlayHitFlash(damageColor, duration));
                 }
 
-                feedback.PlayAfterClash(view, () => ShowStats(view, command, duration, false));
+                feedback.PlayAfterClash(GetTeam(view), () => ShowStats(view, command, duration, false));
             }
             else if (abilityLunges.TryGetValue((command.SourceId, command.TargetId), out var order) && TryFindView(command.SourceId, out var source))
             {
                 abilityLunges.Remove((command.SourceId, command.TargetId));
-                feedback.PlayAbilityLunge(source, view, order, command, abilityDelay, stepsPerSecond, () => ShowStats(view, command, duration, true));
+                feedback.PlayAbilityLunge(source, GetTeam(source), view, order, command, abilityDelay, stepsPerSecond, () => ShowStats(view, command, duration, true));
             }
             else
             {
@@ -555,7 +564,7 @@ namespace DesertFighters.Presentation
         private void ShowStats(UnitView view, StatChangedCommand command, float duration, bool flashHit)
         {
             var isDamage = IsDamage(command);
-            var textColor = !isDamage ? buffColor : view.Team == TeamTypeEnum.Enemy ? enemyHitColor : damageColor;
+            var textColor = !isDamage ? buffColor : GetTeam(view) == TeamTypeEnum.Enemy ? enemyHitColor : damageColor;
             view.SetStats(command.ResultHp, command.ResultAtk);
             view.ShowPopup(FormatAmount(command.HpAmount, command.AtkAmount), textColor, feedback.GetPopupSeconds(stepsPerSecond));
 
@@ -575,7 +584,7 @@ namespace DesertFighters.Presentation
 
             if (TryFindView(command.UnitId, out var view))
             {
-                GetFallen(view.Team).Add(view);
+                GetFallen(GetTeam(view)).Add(view);
                 justDied.Add(view);
             }
         }
@@ -605,13 +614,18 @@ namespace DesertFighters.Presentation
 
                 if (justDied.Remove(view))
                 {
-                    feedback.PlayDeath(view, slotPosition, stepsPerSecond);
+                    feedback.PlayDeath(view, command.Team, slotPosition, stepsPerSecond);
                 }
                 else
                 {
                     view.Animation.MoveTo(feedback.GetDeadPosition(slotPosition), duration);
                 }
             }
+        }
+
+        private TeamTypeEnum GetTeam(UnitView view)
+        {
+            return unitTeams.TryGetValue(view.UnitId, out var team) ? team : TeamTypeEnum.Player;
         }
 
         private List<UnitView> GetFallen(TeamTypeEnum team)
