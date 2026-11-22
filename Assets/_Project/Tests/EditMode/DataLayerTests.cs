@@ -71,12 +71,29 @@ namespace DesertFighters.Tests
         [TestCase("OnDeath", "Self", "{ \"type\": \"Buff\", \"hp\": 1 }", "a.json: abilities[0].target.type: an OnDeath ability cannot target Self.", TestName = "OnDeathCannotTargetSelf")]
         [TestCase("OnBattleStart", "Self", "{ \"type\": \"Heal\", \"hp\": 0 }", "a.json: abilities[0].effect: 'hp' is the amount healed and must be at least 1 (found 0).", TestName = "HealZeroHp")]
         [TestCase("OnBattleStart", "Self", "{ \"type\": \"Heal\", \"hp\": 2, \"atk\": 1 }", "a.json: abilities[0].effect: 'atk' must be 0 for a Heal (found 1); a Heal only restores hp.", TestName = "HealWithAtk")]
+        [TestCase("OnBattleStart", "FirstEnemy", "{ \"type\": \"Push\" }", "a.json: abilities[0].effect: 'position' is required for a Push.", TestName = "PushWithoutPosition")]
+        [TestCase("OnBattleStart", "FirstEnemy", "{ \"type\": \"Push\", \"position\": \"Last\", \"hp\": 1, \"atk\": 2 }", "a.json: abilities[0].effect: 'hp' and 'atk' must be 0 for a Push (found hp 1, atk 2); a Push only moves its target.", TestName = "PushWithHpAndAtk")]
+        [TestCase("OnBattleStart", "AllEnemies", "{ \"type\": \"Push\", \"position\": \"Last\" }", "a.json: abilities[0].target.type: a Push needs a single target; 'AllEnemies' targets several units.", TestName = "PushWithMultiTarget")]
+        [TestCase("OnBattleStart", "FirstEnemy", "{ \"type\": \"Push\", \"position\": \"Middle\" }", "a.json: abilities[0].effect.position: 'Middle' is not a valid push position.", TestName = "PushWithUnknownPosition")]
+        [TestCase("OnBattleStart", "Self", "{ \"type\": \"Buff\", \"hp\": 1, \"position\": \"Last\" }", "a.json: abilities[0].effect: 'position' is only used by a Push.", TestName = "PositionOnNonPush")]
         public void BadAbility_IsReported(string trigger, string target, string effect, string expected)
         {
             var repository = TestBattle.Load(TestBattle.Character("a", 1, 1, TestBattle.Ability(trigger, target, effect)));
 
             Assert.IsFalse(repository.IsValid);
             StringAssert.Contains(expected, Errors(repository));
+        }
+
+        [Test]
+        public void ValidPush_Loads()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("a", 1, 1, TestBattle.Ability("OnBattleStart", "FirstEnemy", TestBattle.PushEffect("Last"))));
+
+            var effect = repository.Get("a").Abilities[0].Effect;
+
+            Assert.AreEqual(EffectType.Push, effect.Type);
+            Assert.AreEqual(PushPosition.Last, effect.Position);
         }
 
         [Test]

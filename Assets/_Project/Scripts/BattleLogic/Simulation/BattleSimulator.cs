@@ -407,6 +407,14 @@ namespace DesertFighters.Simulation
             script.Add(new AbilityTriggeredCommand(source.Id, trigger));
         }
 
+        /// <summary>Moves the unit inside its own team and records the new order. No trigger fires from it.</summary>
+        internal void MoveUnit(BattleUnit unit, int livingIndex)
+        {
+            var team = GetTeam(unit.Team);
+            team.MoveToLivingIndex(unit, livingIndex);
+            script.Add(new TeamRepositionedCommand(unit.Team, team.UnitIds()));
+        }
+
         private void End(BattleResult result)
         {
             script.BeginStep();

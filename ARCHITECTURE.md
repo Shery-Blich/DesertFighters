@@ -168,7 +168,7 @@ The enums live in `Data/Enums/`, one per file:
 - `TriggerType` (OnHurt, OnAttack, OnBattleStart, OnDeath) is in `TriggerTypesEnum.cs`.
 - `TargetType` (Self, AllyAhead, AllyBehind, FirstAlly, LastAlly, FirstEnemy, LastEnemy, AllAllies, AllEnemies, AllCharacters) is in `TargetTypesEnum.cs`. Every type is a fixed position; nothing is random.
 - `CharacterClass` (Attacker, Buffer, Healer) is in `CharacterClassEnum.cs`. It is optional and only shown in battle.
-- `EffectType` (Damage, Buff, Heal) is in `EffectTypeEnum.cs`.
+- `EffectType` (Damage, Buff, Heal, Push) is in `EffectTypeEnum.cs`. `PushPosition` (First, Second, Third, Last) is in `PushPositionEnum.cs`.
 
 **Who checks what:**
 - **Newtonsoft (`CharacterLoader`):** broken JSON, unknown fields, missing required fields, enum strings. The loader rewrites the unknown-field and unknown-name errors into plain messages that name the file, the path and the field.
@@ -209,6 +209,7 @@ The enums live in `Data/Enums/`, one per file:
 - An OnDeath ability cannot target Self (`abilities[n].target.type: an OnDeath ability cannot target Self.`).
 - Damage and Buff need a non-zero `hp` or `atk`.
 - Heal needs `hp` >= 1 and `atk` 0. It restores hp up to the unit's max hp and uses no other field.
+- Push needs `position` (First, Second, Third or Last), `hp` and `atk` 0, and a single-target target type (not AllAllies, AllEnemies or AllCharacters). `position` is not allowed on any other effect.
 - File names must not differ only in upper/lower case.
 
 **Any error leaves the repository empty**, so no battle can run on partly invalid data.
@@ -404,6 +405,7 @@ Rules that matter:
 - **Hurt** fires only when hp actually drops and the damage came from a different unit.
 - **Triggers are only queued** for units that have an ability for them.
 - **Heal** restores hp up to the target's **max hp** and never lowers hp. Max hp starts as the hp the unit spawned with; every Buff that adds hp raises it by the same amount; damage never lowers it. Example: base hp 3, buffed +7 (hp 10, max 10), hit down to 3, healed 5 ends at 8. A heal on a unit at max hp changes nothing: `ChangeStats` sees a 0 change, so there is no `StatChangedCommand` and no OnHurt.
+- **Push** moves its single target to a named position inside the target's own team (an enemy target reorders the enemy team). Positions count living units only, front = First; a position past the back clamps to the back. Dying units keep their place relative to the living units around them. If the target is already there, or is dead by the time the effect applies, nothing happens and nothing is recorded. A Push records `AbilityTriggeredCommand` and then a `TeamRepositionedCommand`; it fires no triggers.
 - **Battle length caps** make sure every battle ends:
   - `MAX_TURNS = 25`: after 25 attack exchanges with no result, the battle ends in a Draw.
   - `MAX_STEPS = 60`: once the script reaches 60 steps, anywhere (also inside a trigger loop that needs no attacks, for example OnHurt damage that is outhealed), resolving stops, the pending triggers and the current moment are cleared, and the battle ends in a Draw. The script can end a step or two past the cap (a step already open, then the end step). `BattleEnded` is recorded as usual.
