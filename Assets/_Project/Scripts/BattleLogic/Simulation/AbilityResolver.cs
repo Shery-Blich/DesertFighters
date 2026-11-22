@@ -112,8 +112,7 @@ namespace DesertFighters.Simulation
 
             var team = simulator.GetTeam(target.Team);
             var last = team.AliveCount - 1;
-            var wanted = position == PushPosition.Last ? last : (int)position;
-            var destination = Math.Min(wanted, last);
+            var destination = Math.Min((int)position, last);
 
             return destination == team.LivingIndexOf(target) ? -1 : destination;
         }

@@ -168,7 +168,7 @@ The enums live in `Data/Enums/`, one per file:
 - `TriggerType` (OnHurt, OnAttack, OnBattleStart, OnDeath) is in `TriggerTypesEnum.cs`.
 - `TargetType` (Self, AllyAhead, AllyBehind, FirstAlly, LastAlly, FirstEnemy, LastEnemy, AllAllies, AllEnemies, AllCharacters) is in `TargetTypesEnum.cs`. Every type is a fixed position; nothing is random.
 - `CharacterClass` (Attacker, Buffer, Healer) is in `CharacterClassEnum.cs`. It is optional and only shown in battle.
-- `EffectType` (Damage, Buff, Heal, Push) is in `EffectTypeEnum.cs`. `PushPosition` (First, Second, Third, Last) is in `PushPositionEnum.cs`.
+- `EffectType` (Damage, Buff, Heal, Push) is in `EffectTypeEnum.cs`. `PushPosition` (First, Second, Third) is in `PushPositionEnum.cs`.
 
 **Who checks what:**
 - **Newtonsoft (`CharacterLoader`):** broken JSON, unknown fields, missing required fields, enum strings. The loader rewrites the unknown-field and unknown-name errors into plain messages that name the file, the path and the field.
@@ -209,7 +209,7 @@ The enums live in `Data/Enums/`, one per file:
 - An OnDeath ability cannot target Self (`abilities[n].target.type: an OnDeath ability cannot target Self.`).
 - Damage and Buff need a non-zero `hp` or `atk`.
 - Heal needs `hp` >= 1 and `atk` 0. It restores hp up to the unit's max hp and uses no other field.
-- Push needs `position` (First, Second, Third or Last), `hp` and `atk` 0, and a single-target target type (not AllAllies, AllEnemies or AllCharacters). `position` is not allowed on any other effect.
+- Push needs `position` (First, Second or Third), `hp` and `atk` 0, and a single-target target type (not AllAllies, AllEnemies or AllCharacters). `position` is not allowed on any other effect.
 - File names must not differ only in upper/lower case.
 
 **Any error leaves the repository empty**, so no battle can run on partly invalid data.

@@ -628,7 +628,6 @@ namespace DesertFighters.Tests
             Assert.IsTrue(TestBattle.Commands<StatChangedCommand>(reachingFront).Any(command => command.TargetId == 1 && command.AtkAmount == 3 && command.ResultAtk == 5), "the reserve gets its atk back after its first attack");
         }
 
-        [TestCase("Last", new[] { 2, 3, 1 }, TestName = "PushFirstEnemyToLast")]
         [TestCase("Second", new[] { 2, 1, 3 }, TestName = "PushFirstEnemyToSecond")]
         [TestCase("Third", new[] { 2, 3, 1 }, TestName = "PushFirstEnemyToThird")]
         [Timeout(TIMEOUT_MS)]
@@ -665,7 +664,7 @@ namespace DesertFighters.Tests
         public void Push_ToThePlaceTheTargetAlreadyHolds_RecordsNothing()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "LastEnemy", TestBattle.PushEffect("Last"))),
+                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "LastEnemy", TestBattle.PushEffect("Third"))),
                 TestBattle.Character("wall", 100, 1));
 
             var script = TestBattle.Run(repository, new[] { "pusher" }, new[] { "wall", "wall" });
@@ -678,7 +677,7 @@ namespace DesertFighters.Tests
         public void PushOnSelf_ChangesWhoAttacksNext()
         {
             var repository = TestBattle.Repository(
-                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "Self", TestBattle.PushEffect("Last"))),
+                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "Self", TestBattle.PushEffect("Third"))),
                 TestBattle.Character("wall", 100, 1));
 
             var script = TestBattle.Run(repository, new[] { "pusher", "wall" }, new[] { "wall" });

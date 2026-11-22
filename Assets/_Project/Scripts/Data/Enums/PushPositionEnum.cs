@@ -4,7 +4,6 @@ namespace DesertFighters.Data
     {
         First,
         Second,
-        Third,
-        Last
+        Third
     }
 }

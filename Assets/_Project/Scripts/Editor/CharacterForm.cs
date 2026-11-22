@@ -125,7 +125,7 @@ namespace DesertFighters.EditorTools
                 }
                 else if (ability.Effect.Type == EffectType.Push)
                 {
-                    ability.Effect.Position = (PushPosition)EditorGUILayout.EnumPopup("Position", ability.Effect.Position ?? PushPosition.Last);
+                    ability.Effect.Position = (PushPosition)EditorGUILayout.EnumPopup("Position", ability.Effect.Position ?? PushPosition.Third);
                     ability.Effect.Hp = 0;
                     ability.Effect.Atk = 0;
                 }
