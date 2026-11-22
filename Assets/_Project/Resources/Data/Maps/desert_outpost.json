@@ -3,87 +3,144 @@
     "maxEnemies": 3,
     "nodes": [
         {
-            "id": "start",
+            "id": "start_1",
             "type": "Start",
-            "x": -480,
-            "y": 0,
+            "x": 694,
+            "y": -109,
             "nextNodeIds": [
-                "b1",
-                "b2"
+                "battle_1"
             ]
         },
         {
-            "id": "b1",
+            "id": "battle_1",
             "type": "Battle",
-            "x": -160,
-            "y": 230,
+            "x": 539,
+            "y": 43,
             "enemyLineup": [
                 {
-                    "character": "FennecFox"
-                }
-            ],
-            "nextNodeIds": [
-                "h1",
-                "boss"
-            ]
-        },
-        {
-            "id": "b2",
-            "type": "Battle",
-            "x": -160,
-            "y": -230,
-            "enemyLineup": [
-                {
-                    "character": "Karakal"
-                }
-            ],
-            "nextNodeIds": [
-                "h1",
-                "extract"
-            ]
-        },
-        {
-            "id": "h1",
-            "type": "HardBattle",
-            "x": 160,
-            "y": 0,
-            "enemyLineup": [
-                {
-                    "character": "FennecFox",
-                    "bonusAtk": 1,
-                    "bonusHp": 2
-                },
-                {
-                    "character": "Karakal",
-                    "bonusAtk": 1,
-                    "bonusHp": 2
-                }
-            ],
-            "nextNodeIds": [
-                "boss"
-            ]
-        },
-        {
-            "id": "extract",
-            "type": "Extraction",
-            "x": 160,
-            "y": -330
-        },
-        {
-            "id": "boss",
-            "type": "Boss",
-            "x": 480,
-            "y": 230,
-            "enemyLineup": [
-                {
-                    "character": "FennecFox"
+                    "character": "Hyrax"
                 },
                 {
                     "character": "Karakal"
+                }
+            ],
+            "nextNodeIds": [
+                "battle_2"
+            ]
+        },
+        {
+            "id": "battle_2",
+            "type": "Battle",
+            "x": 358,
+            "y": -119,
+            "enemyLineup": [
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
                 },
                 {
                     "character": "Eagle"
                 }
+            ],
+            "nextNodeIds": [
+                "hardbattle_1",
+                "extraction_1"
+            ]
+        },
+        {
+            "id": "hardbattle_1",
+            "type": "HardBattle",
+            "x": 196,
+            "y": 39,
+            "enemyLineup": [
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                }
+            ],
+            "nextNodeIds": [
+                "boss_1",
+                "battle_3"
+            ]
+        },
+        {
+            "id": "extraction_1",
+            "type": "Extraction",
+            "x": 213,
+            "y": -267
+        },
+        {
+            "id": "boss_1",
+            "type": "Boss",
+            "x": 38,
+            "y": 188,
+            "enemyLineup": [
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                }
+            ],
+            "nextNodeIds": [
+                "hardbattle_2"
+            ]
+        },
+        {
+            "id": "hardbattle_2",
+            "type": "HardBattle",
+            "x": -122,
+            "y": 41,
+            "enemyLineup": [
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                }
+            ],
+            "nextNodeIds": [
+                "extraction_2",
+                "battle_3"
+            ]
+        },
+        {
+            "id": "extraction_2",
+            "type": "Extraction",
+            "x": -289,
+            "y": 190
+        },
+        {
+            "id": "battle_3",
+            "type": "Battle",
+            "x": 31,
+            "y": -112,
+            "enemyLineup": [
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                },
+                {
+                    "character": "Eagle"
+                }
+            ],
+            "nextNodeIds": [
+                "extraction_1"
             ]
         }
     ]
