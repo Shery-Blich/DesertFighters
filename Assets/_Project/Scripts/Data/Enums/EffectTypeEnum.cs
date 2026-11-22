@@ -4,6 +4,7 @@ namespace DesertFighters.Data
     {
         Damage,
         Buff,
-        Heal
+        Heal,
+        Push
     }
 }

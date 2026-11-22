@@ -18,7 +18,8 @@ namespace DesertFighters.Tests
                 {
                     Described(Ability(TriggerType.OnDeath, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Heal, Hp = 2 }), "On death: heal the front friend 2 HP."),
                     Ability(TriggerType.OnAttack, TargetType.AllCharacters, new EffectDefinition { Type = EffectType.Damage, Hp = 1 }),
-                    Ability(TriggerType.OnHurt, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Buff, Hp = 1, Atk = 2 })
+                    Ability(TriggerType.OnHurt, TargetType.FirstAlly, new EffectDefinition { Type = EffectType.Buff, Hp = 1, Atk = 2 }),
+                    Ability(TriggerType.OnBattleStart, TargetType.FirstEnemy, new EffectDefinition { Type = EffectType.Push, Position = PushPosition.Second })
                 }
             };
         }
@@ -59,6 +60,7 @@ namespace DesertFighters.Tests
                 Assert.AreEqual(written.Abilities[i].Effect.Type, loaded.Abilities[i].Effect.Type);
                 Assert.AreEqual(written.Abilities[i].Effect.Hp, loaded.Abilities[i].Effect.Hp);
                 Assert.AreEqual(written.Abilities[i].Effect.Atk, loaded.Abilities[i].Effect.Atk);
+                Assert.AreEqual(written.Abilities[i].Effect.Position, loaded.Abilities[i].Effect.Position);
                 Assert.AreEqual(written.Abilities[i].Description, loaded.Abilities[i].Description);
             }
         }

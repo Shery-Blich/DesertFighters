@@ -628,6 +628,80 @@ namespace DesertFighters.Tests
             Assert.IsTrue(TestBattle.Commands<StatChangedCommand>(reachingFront).Any(command => command.TargetId == 1 && command.AtkAmount == 3 && command.ResultAtk == 5), "the reserve gets its atk back after its first attack");
         }
 
+        [TestCase("Second", new[] { 2, 1, 3 }, TestName = "PushFirstEnemyToSecond")]
+        [TestCase("Third", new[] { 2, 3, 1 }, TestName = "PushFirstEnemyToThird")]
+        [Timeout(TIMEOUT_MS)]
+        public void Push_MovesTheEnemyInItsOwnTeam(string position, int[] expectedOrder)
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "FirstEnemy", TestBattle.PushEffect(position))),
+                TestBattle.Character("wall", 100, 1));
+
+            var script = TestBattle.Run(repository, new[] { "pusher" }, new[] { "wall", "wall", "wall" });
+            var triggered = TestBattle.Commands<AbilityTriggeredCommand>(script).Single();
+            var reposition = TestBattle.Commands<TeamRepositionedCommand>(script).First();
+
+            Assert.AreEqual(0, triggered.SourceId);
+            Assert.AreEqual(TeamTypeEnum.Enemy, reposition.Team);
+            Assert.AreEqual(expectedOrder, reposition.OrderedUnitIds.ToArray());
+            Assert.AreEqual(triggered.Step, reposition.Step);
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void Push_PastTheBack_ClampsToTheBack()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "FirstEnemy", TestBattle.PushEffect("Third"))),
+                TestBattle.Character("wall", 100, 1));
+
+            var script = TestBattle.Run(repository, new[] { "pusher" }, new[] { "wall", "wall" });
+            var reposition = TestBattle.Commands<TeamRepositionedCommand>(script).First();
+
+            Assert.AreEqual(new[] { 2, 1 }, reposition.OrderedUnitIds.ToArray());
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void Push_ToThePlaceTheTargetAlreadyHolds_RecordsNothing()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "LastEnemy", TestBattle.PushEffect("Third"))),
+                TestBattle.Character("wall", 100, 1));
+
+            var script = TestBattle.Run(repository, new[] { "pusher" }, new[] { "wall", "wall" });
+
+            Assert.IsEmpty(TestBattle.Commands<AbilityTriggeredCommand>(script));
+            Assert.IsEmpty(TestBattle.Commands<TeamRepositionedCommand>(script));
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void PushOnSelf_ChangesWhoAttacksNext()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("pusher", 100, 1, TestBattle.Ability("OnBattleStart", "Self", TestBattle.PushEffect("Third"))),
+                TestBattle.Character("wall", 100, 1));
+
+            var script = TestBattle.Run(repository, new[] { "pusher", "wall" }, new[] { "wall" });
+            var reposition = TestBattle.Commands<TeamRepositionedCommand>(script).First();
+
+            Assert.AreEqual(TeamTypeEnum.Player, reposition.Team);
+            Assert.AreEqual(new[] { 1, 0 }, reposition.OrderedUnitIds.ToArray());
+            Assert.AreEqual(1, TestBattle.Commands<AttackCommand>(script).First().AttackerId);
+        }
+
+        [Test, Timeout(TIMEOUT_MS)]
+        public void Push_DoesNotCountDyingUnits()
+        {
+            var repository = TestBattle.Repository(
+                TestBattle.Character("bomber", 1, 1, TestBattle.Ability("OnDeath", "FirstAlly", TestBattle.PushEffect("Second"))),
+                TestBattle.Character("wall", 100, 1),
+                TestBattle.Character("hitter", 100, 5));
+
+            var script = TestBattle.Run(repository, new[] { "bomber", "wall", "wall" }, new[] { "hitter" });
+            var reposition = TestBattle.Commands<TeamRepositionedCommand>(script).First(command => command.Team == TeamTypeEnum.Player);
+
+            Assert.AreEqual(new[] { 0, 2, 1 }, reposition.OrderedUnitIds.ToArray(), "the dying bomber keeps its place and only the living count");
+        }
+
         [Test]
         public void FailedScript_HasNoResult()
         {

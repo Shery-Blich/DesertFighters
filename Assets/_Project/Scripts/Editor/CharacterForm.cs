@@ -123,6 +123,12 @@ namespace DesertFighters.EditorTools
                     ability.Effect.Hp = EditorGUILayout.IntField("HP heal", ability.Effect.Hp);
                     ability.Effect.Atk = 0;
                 }
+                else if (ability.Effect.Type == EffectType.Push)
+                {
+                    ability.Effect.Position = (PushPosition)EditorGUILayout.EnumPopup("Position", ability.Effect.Position ?? PushPosition.Third);
+                    ability.Effect.Hp = 0;
+                    ability.Effect.Atk = 0;
+                }
                 else
                 {
                     ability.Effect.Hp = EditorGUILayout.IntField("HP change", ability.Effect.Hp);
@@ -137,16 +143,24 @@ namespace DesertFighters.EditorTools
             return true;
         }
 
-        /// <summary>A Heal restores at least 1 hp and never touches atk; a Damage or Buff needs only an amount. This is the one rule the form repeats from the validator: which fields apply.</summary>
+        /// <summary>A Heal restores at least 1 hp and never touches atk; a Push has only a position; a Damage or Buff needs only an amount. This is the one rule the form repeats from the validator: which fields apply.</summary>
         private static void OnEffectTypeChanged(AbilityDefinition ability)
         {
-            if (ability.Effect.Type != EffectType.Heal)
+            if (ability.Effect.Type != EffectType.Push)
             {
-                return;
+                ability.Effect.Position = null;
             }
 
-            ability.Effect.Hp = Math.Max(1, ability.Effect.Hp);
-            ability.Effect.Atk = 0;
+            if (ability.Effect.Type == EffectType.Push)
+            {
+                ability.Effect.Hp = 0;
+                ability.Effect.Atk = 0;
+            }
+            else if (ability.Effect.Type == EffectType.Heal)
+            {
+                ability.Effect.Hp = Math.Max(1, ability.Effect.Hp);
+                ability.Effect.Atk = 0;
+            }
         }
 
         private void Swap(int a, int b)

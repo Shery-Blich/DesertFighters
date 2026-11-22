@@ -33,7 +33,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Writing a character back to JSON | `Data/Accessors/CharacterWriter.cs` (the written shape is declared on the definition classes) |
 | Per-character validation rules and messages | `Data/CharacterValidator.cs` |
 | Battle loop, attacks, damage, trigger order, stat changes, battle start, per-enemy bonus stats | `BattleLogic/Simulation/BattleSimulator.cs` |
-| What an effect does (Damage, Buff, Heal) | `BattleLogic/Simulation/AbilityResolver.cs` |
+| What an effect does (Damage, Buff, Heal, Push) | `BattleLogic/Simulation/AbilityResolver.cs` |
 | Who an ability targets | `BattleLogic/Simulation/TargetSelector.cs` |
 | Battle length caps (`MAX_TURNS`, `MAX_STEPS`) | `BattleLogic/Simulation/BattleSimulator.cs` |
 | Command types, `BattleScript` | `BattleLogic/Simulation/BattleCommands.cs` |
