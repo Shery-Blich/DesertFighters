@@ -332,14 +332,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 500e099be3f59c64ba075f57d285beab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.ExpeditionPopupsController
-  popupsCanvas: {fileID: 1399573125784480103}
-  backdrop: {fileID: 6059670970186059209}
   rewardPanel: {fileID: 1326784105599457419}
   rewardLabel: {fileID: 2216810032194420026}
   rewardContinueButton: {fileID: 8869864227222985972}
   runEndPanel: {fileID: 4594381552378409824}
   runEndLabel: {fileID: 6909197564285429275}
-  restartButton: {fileID: 6976191084312580995}
+  mainMenuButton: {fileID: 6976191084312580995}
   extractedMessage: Safely Extracted! Run Complete!
   bossDefeatedMessage: Boss Defeated! Victory - Run Complete!
   defeatedMessage: Expedition over. All your fighters are lost.
@@ -356,7 +354,7 @@ GameObject:
   - component: {fileID: 1929763268574313128}
   - component: {fileID: 6976191084312580995}
   m_Layer: 0
-  m_Name: RestartButton
+  m_Name: MainMenuButton
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -429,7 +427,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2864578020024049790}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Script: {fileID: 11500000, guid: 062ecf3b67202d645b88eada7b9eb728, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
   m_Navigation:
@@ -744,7 +742,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Restart
+  m_text: Main Menu
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -970,7 +968,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &63240607651676980
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1251,7 +1249,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 7248342678364365832}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Script: {fileID: 11500000, guid: 062ecf3b67202d645b88eada7b9eb728, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
   m_Navigation:
