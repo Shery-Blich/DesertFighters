@@ -40,7 +40,7 @@ namespace DesertFighters.Presentation
 
         public MapNodeDefinition Definition { get; private set; }
 
-        private void OnDestroy()
+        private void OnDisable()
         {
             CancelAnimation();
         }

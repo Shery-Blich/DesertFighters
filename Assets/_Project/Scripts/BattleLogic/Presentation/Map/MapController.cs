@@ -17,16 +17,14 @@ namespace DesertFighters.Presentation
 
         [Header("Map")]
         [SerializeField] private Canvas mapCanvas;
-        [SerializeField] private RectTransform nodesContainer;
-        [SerializeField] private RectTransform linesContainer;
+        [SerializeField] private RectTransform mapsContainer;
 
         [Header("Prefabs")]
         [SerializeField] private MapConnectionLine linePrefab;
         [Tooltip("One MapNodeView variant per node type, each with its own look.")]
         [SerializeField] private List<NodeViewPrefab> nodeViewPrefabs = new List<NodeViewPrefab>();
 
-        private readonly Dictionary<string, MapNodeView> nodeViews = new Dictionary<string, MapNodeView>();
-        private readonly List<LinkedLine> lines = new List<LinkedLine>();
+        private readonly Dictionary<string, BuiltMap> builtMaps = new Dictionary<string, BuiltMap>();
 
         private struct LinkedLine
         {
@@ -35,60 +33,134 @@ namespace DesertFighters.Presentation
             public MapConnectionLine line;
         }
 
-        private MapDefinition map;
+        private sealed class BuiltMap
+        {
+            public GameObject root;
+            public readonly Dictionary<string, MapNodeView> nodeViews = new Dictionary<string, MapNodeView>();
+            public readonly List<LinkedLine> lines = new List<LinkedLine>();
+        }
+
+        private BuiltMap shown;
 
         public event Action<MapNodeDefinition> NodeClicked;
 
-        /// <summary>Creates the node views and lines of a valid map. Call once.</summary>
-        public void Build(MapDefinition mapDefinition)
+        /// <summary>Creates the node views and lines of every valid map once, each under its own hidden parent. A map with a node type that has no prefab is logged and skipped; IsBuilt tells which maps can be shown.</summary>
+        public void Build(IReadOnlyList<MapDefinition> maps)
         {
-            map = mapDefinition;
-
-            foreach (var node in map.Nodes)
+            foreach (var map in maps)
             {
-                var prefab = FindNodeViewPrefab(node.Type);
+                var prefabs = new List<MapNodeView>(map.Nodes.Count);
 
-                if (prefab == null)
+                foreach (var node in map.Nodes)
                 {
-                    Debug.LogError($"MapController has no node view prefab for node type '{node.Type}'.");
-                    return;
+                    var prefab = FindNodeViewPrefab(node.Type);
+
+                    if (prefab == null)
+                    {
+                        Debug.LogError($"MapController has no node view prefab for node type '{node.Type}' (map '{map.Id}' is skipped).");
+                        break;
+                    }
+
+                    prefabs.Add(prefab);
                 }
 
-                var view = Instantiate(prefab, nodesContainer);
-                view.Initialize(node, OnNodeClicked);
-                nodeViews.Add(node.Id, view);
+                if (prefabs.Count == map.Nodes.Count)
+                {
+                    builtMaps.Add(map.Id, BuildMap(map, prefabs));
+                }
+            }
+        }
+
+        public bool IsBuilt(MapDefinition map)
+        {
+            return builtMaps.ContainsKey(map.Id);
+        }
+
+        private BuiltMap BuildMap(MapDefinition map, List<MapNodeView> prefabs)
+        {
+            var root = new GameObject(map.Id, typeof(RectTransform));
+            root.SetActive(false);
+            var rootTransform = (RectTransform)root.transform;
+            rootTransform.SetParent(mapsContainer, false);
+            rootTransform.anchoredPosition = Vector2.zero;
+
+            var built = new BuiltMap { root = root };
+
+            for (var i = 0; i < map.Nodes.Count; i++)
+            {
+                var view = Instantiate(prefabs[i], rootTransform);
+                view.Initialize(map.Nodes[i], OnNodeClicked);
+                built.nodeViews.Add(map.Nodes[i].Id, view);
             }
 
             foreach (var node in map.Nodes)
             {
                 foreach (var nextId in node.NextNodeIds)
                 {
-                    var line = Instantiate(linePrefab, linesContainer);
-                    line.Draw(nodeViews[node.Id].LineAnchor, nodeViews[nextId].LineAnchor);
-                    lines.Add(new LinkedLine { fromId = node.Id, toId = nextId, line = line });
+                    var line = Instantiate(linePrefab, rootTransform);
+                    line.transform.SetAsFirstSibling();
+                    line.Draw(built.nodeViews[node.Id].LineAnchor, built.nodeViews[nextId].LineAnchor);
+                    built.lines.Add(new LinkedLine { fromId = node.Id, toId = nextId, line = line });
                 }
+            }
+
+            return built;
+        }
+
+        /// <summary>Shows a built map as a preview: every node and line Locked, no player marker, nothing clickable.</summary>
+        public void ShowPreview(MapDefinition map)
+        {
+            var built = Activate(map);
+
+            foreach (var view in built.nodeViews.Values)
+            {
+                view.SetState(MapNodeState.Locked);
+            }
+
+            foreach (var linked in built.lines)
+            {
+                linked.line.SetState(MapLineState.Locked);
             }
         }
 
-        /// <summary>Shows the map.</summary>
-        public void Show(MapRun run)
+        /// <summary>Shows a built map with the states of the run.</summary>
+        public void Show(MapDefinition map, MapRun run)
         {
-            mapCanvas.enabled = true;
+            var built = Activate(map);
 
-            foreach (var pair in nodeViews)
+            foreach (var pair in built.nodeViews)
             {
                 pair.Value.SetState(run.GetState(map, pair.Key));
             }
 
-            foreach (var linked in lines)
+            foreach (var linked in built.lines)
             {
-                linked.line.SetState(GetLineState(run, linked.fromId, linked.toId));
+                linked.line.SetState(GetLineState(map, run, linked.fromId, linked.toId));
             }
         }
 
         public void Hide()
         {
             mapCanvas.enabled = false;
+
+            if (shown != null)
+            {
+                shown.root.SetActive(false);
+                shown = null;
+            }
+        }
+
+        private BuiltMap Activate(MapDefinition map)
+        {
+            if (shown != null)
+            {
+                shown.root.SetActive(false);
+            }
+
+            shown = builtMaps[map.Id];
+            shown.root.SetActive(true);
+            mapCanvas.enabled = true;
+            return shown;
         }
 
         private MapNodeView FindNodeViewPrefab(MapNodeType type)
@@ -104,9 +176,9 @@ namespace DesertFighters.Presentation
             return null;
         }
 
-        private MapLineState GetLineState(MapRun run, string fromId, string toId)
+        private MapLineState GetLineState(MapDefinition map, MapRun run, string fromId, string toId)
         {
-            if (LeadsToNextPick(run, fromId, toId))
+            if (LeadsToNextPick(map, run, fromId, toId))
             {
                 return MapLineState.Highlighted;
             }
@@ -119,7 +191,7 @@ namespace DesertFighters.Presentation
             return MapLineState.Locked;
         }
 
-        private bool LeadsToNextPick(MapRun run, string fromId, string toId)
+        private bool LeadsToNextPick(MapDefinition map, MapRun run, string fromId, string toId)
         {
             return fromId == run.CurrentNodeId && !IsVisited(run, toId) && map.Nodes.Find(node => node.Id == fromId).NextNodeIds.Contains(toId);
         }
