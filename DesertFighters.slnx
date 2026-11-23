@@ -1,6 +1,7 @@
 ﻿<Solution>
   <Project Path="DesertFighters.Presentation.csproj" />
   <Project Path="DesertFighters.Data.csproj" />
+  <Project Path="DOTween.Modules.csproj" />
   <Project Path="DesertFighters.Simulation.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="DesertFighters.Tests.EditMode.csproj" />
