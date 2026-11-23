@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using System.IO;
+using Cysharp.Threading.Tasks;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -7,175 +7,241 @@ using UnityEngine.SceneManagement;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The run manager: owns the expedition and the map run, and their two saves, and is the only class that connects the map to the battle.</summary>
+    /// <summary>The run manager: browses the maps, owns the expedition and the map run and their saves, and is the only class that connects the map to the battle.</summary>
     public sealed class ExpeditionController : MonoBehaviour
     {
-        private const string CHARACTERS_FILE_NAME = "Characters.json";
-        public const string PROGRESS_FILE_NAME = "MapProgress.json";
+        public const string PROGRESS_FILE_NAME = RunSaves.PROGRESS_FILE_NAME;
+        private const string MAIN_MENU_SCENE = "MainMenu";
 
         [Header("Starting characters")]
-        [Tooltip("Character JSON files from Resources/Data/Characters. All of them are owned at the start; as many as the player has slots are drawn at random into the lineup, the rest go on the bench.")]
+        [Tooltip("Character JSON files from Resources/Data/Characters. When the party is empty, Go owns all of them; as many as the player has slots are drawn at random into the lineup, the rest go on the bench.")]
         [SerializeField] private List<TextAsset> startingCharacters = new List<TextAsset>();
 
-        [Header("Map")]
-        [SerializeField] private TextAsset mapFile;
+        [Header("Maps")]
+        [Tooltip("Map JSON files in browse order. The first valid one is the default.")]
+        [SerializeField] private List<TextAsset> maps = new List<TextAsset>();
+        [Tooltip("Debug: browse opens on this map instead of the first entry (the Map Editor Play sets it). It is added to the browse list when it is not in Maps.")]
+        [SerializeField] private TextAsset startMap;
 
         [Header("Debug")]
         [Tooltip("Skip the map: battles loop against a random enemy team, rolled again at every setup.")]
         [SerializeField] private bool skipMap;
 
+        [Header("Leave message")]
+        [TextArea]
+        [SerializeField] private string leaveMessage = "Leaving the map will make you lose your progress and the characters you earned. Are you sure?";
+        [SerializeField] private string leaveYesLabel = "Leave";
+        [SerializeField] private string leaveNoLabel = "Stay";
+
         [Header("References")]
         [SerializeField] private BattleController battleController;
         [SerializeField] private MapController mapController;
+        [SerializeField] private MapSelectionBar selectionBar;
         [SerializeField] private ExpeditionPopupsController popups;
+        [SerializeField] private ConfirmPopup confirmPopup;
 
         private readonly System.Random random = new System.Random();
+        private readonly List<MapDefinition> browseMaps = new List<MapDefinition>();
 
-        private Expedition expedition;
+        private ExpeditionPhase phase;
+        private int mapIndex;
         private MapDefinition map;
         private MapRun run;
         private MapNodeDefinition targetNode;
-
-        private SavedCharactersAccessor charactersAccessor;
-        private MapRunAccessor progressAccessor;
+        private bool loading;
+        private RunSaves saves;
 
         private void Awake()
         {
-            charactersAccessor = new SavedCharactersAccessor(Path.Combine(Application.persistentDataPath, CHARACTERS_FILE_NAME));
-            progressAccessor = new MapRunAccessor(Path.Combine(Application.persistentDataPath, PROGRESS_FILE_NAME));
+            saves = new RunSaves(Application.persistentDataPath);
         }
 
         private void OnEnable()
         {
-            popups.RestartClicked += Restart;
+            popups.MainMenuClicked += LoadMainMenu;
             popups.ContinueClicked += ReturnToMap;
             mapController.NodeClicked += OnNodeClicked;
+            selectionBar.PreviousClicked += OnPreviousClicked;
+            selectionBar.NextClicked += OnNextClicked;
+            selectionBar.GoClicked += OnGoClicked;
             battleController.BattleFinished += OnBattleFinished;
             battleController.ContinueClicked += ReturnToMap;
+            battleController.LeaveClicked += ReturnToMap;
         }
 
         private void OnDisable()
         {
-            popups.RestartClicked -= Restart;
+            popups.MainMenuClicked -= LoadMainMenu;
             popups.ContinueClicked -= ReturnToMap;
             mapController.NodeClicked -= OnNodeClicked;
+            selectionBar.PreviousClicked -= OnPreviousClicked;
+            selectionBar.NextClicked -= OnNextClicked;
+            selectionBar.GoClicked -= OnGoClicked;
             battleController.BattleFinished -= OnBattleFinished;
             battleController.ContinueClicked -= ReturnToMap;
+            battleController.LeaveClicked -= ReturnToMap;
         }
 
         private void Start()
         {
             battleController.Initialize();
+            battleController.CanLeave = !skipMap;
             popups.Hide();
+            selectionBar.Hide();
+            SoundManager.TryPlayMusic(MusicTrack.Expedition);
 
             if (skipMap)
             {
                 mapController.Hide();
 
-                if (CreateExpedition())
+                if (TryDraw(out var drawn))
                 {
-                    battleController.EnterSetup(expedition, new List<MapEnemyDefinition>());
+                    saves.Expedition = drawn;
+                    battleController.EnterSetup(drawn, new List<MapEnemyDefinition>());
                 }
 
                 return;
             }
 
-            if (!LoadMap())
+            BackNavigation.Push(OnBack, true);
+            LoadMaps();
+            mapController.Build(browseMaps);
+            browseMaps.RemoveAll(definition => !mapController.IsBuilt(definition));
+
+            saves.LoadParty();
+
+            if (saves.TryResume(browseMaps, out map, out run))
+            {
+                EnterRun();
+            }
+            else
+            {
+                EnterBrowse();
+            }
+        }
+
+        private void LoadMaps()
+        {
+            var sources = new List<TextAsset>(maps);
+
+            if (startMap != null && !sources.Contains(startMap))
+            {
+                sources.Add(startMap);
+            }
+
+            var characters = BattleController.LoadCharacters();
+
+            for (var i = 0; i < sources.Count; i++)
+            {
+                var source = sources[i];
+
+                if (source == null)
+                {
+                    Debug.LogError($"ExpeditionController maps slot {i} has no map file assigned.");
+                    continue;
+                }
+
+                if (!MapLoader.TryParse(source.name, source.text, out var definition, out var error))
+                {
+                    Debug.LogError(error);
+                    continue;
+                }
+
+                var errors = new List<string>();
+                MapValidator.Validate(definition, characters, errors);
+
+                foreach (var problem in errors)
+                {
+                    Debug.LogError($"{source.name}: {problem}");
+                }
+
+                if (errors.Count == 0)
+                {
+                    browseMaps.Add(definition);
+                }
+            }
+        }
+
+        private void EnterBrowse()
+        {
+            phase = ExpeditionPhase.Browse;
+            mapIndex = 0;
+
+            if (browseMaps.Count == 0)
+            {
+                Debug.LogError("ExpeditionController has no valid map to browse.");
+                selectionBar.ShowBrowse("No valid map", false);
+                selectionBar.SetArrows(false, false);
+                return;
+            }
+
+            if (startMap != null)
+            {
+                mapIndex = Mathf.Max(0, browseMaps.FindIndex(definition => definition.Id == startMap.name));
+            }
+
+            ShowBrowseMap();
+        }
+
+        private void ShowBrowseMap()
+        {
+            map = browseMaps[mapIndex];
+            mapController.ShowPreview(map);
+            selectionBar.ShowBrowse(map.DisplayName, true);
+            selectionBar.SetArrows(mapIndex > 0, mapIndex < browseMaps.Count - 1);
+        }
+
+        private void EnterRun()
+        {
+            phase = ExpeditionPhase.Run;
+            mapController.Show(map, run);
+            selectionBar.Hide();
+        }
+
+        private void OnPreviousClicked()
+        {
+            if (phase == ExpeditionPhase.Browse && mapIndex > 0)
+            {
+                mapIndex--;
+                ShowBrowseMap();
+            }
+        }
+
+        private void OnNextClicked()
+        {
+            if (phase == ExpeditionPhase.Browse && mapIndex < browseMaps.Count - 1)
+            {
+                mapIndex++;
+                ShowBrowseMap();
+            }
+        }
+
+        /// <summary>Commits the run: forms the expedition party from the party (an empty party first draws a fresh crew), then writes the expedition and map saves.</summary>
+        private void OnGoClicked()
+        {
+            if (phase != ExpeditionPhase.Browse || loading || browseMaps.Count == 0)
             {
                 return;
             }
 
-            mapController.Build(map);
+            Expedition crew = null;
 
-            var charactersLoaded = TryLoadCharacters();
-
-            if (!charactersLoaded && !CreateExpedition())
+            if (saves.NeedsCrew && !TryDraw(out crew))
             {
                 return;
             }
 
-            if (!charactersLoaded || !TryResume())
-            {
-                run = MapRun.Start(map);
-            }
-
-            mapController.Show(run);
+            saves.BeginRun(crew);
+            run = MapRun.Start(map);
+            saves.SaveRun(run);
+            phase = ExpeditionPhase.Run;
+            selectionBar.Hide();
+            mapController.Show(map, run);
         }
 
-        /// <summary>Forgets both saves, so the reloaded scene starts a new run.</summary>
-        public void Restart()
+        private bool TryDraw(out Expedition drawn)
         {
-            popups.Hide();
-            charactersAccessor.Delete();
-            progressAccessor.Delete();
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-        }
-
-        private bool LoadMap()
-        {
-            if (mapFile == null)
-            {
-                Debug.LogError("ExpeditionController has no map file assigned.");
-                return false;
-            }
-
-            if (!MapLoader.TryParse(mapFile.name, mapFile.text, out map, out var error))
-            {
-                Debug.LogError(error);
-                return false;
-            }
-
-            var errors = new List<string>();
-            MapValidator.Validate(map, BattleController.LoadCharacters(), errors);
-
-            foreach (var problem in errors)
-            {
-                Debug.LogError($"{mapFile.name}: {problem}");
-            }
-
-            return errors.Count == 0;
-        }
-
-        /// <summary>Saved characters that hold nobody are discarded.</summary>
-        private bool TryLoadCharacters()
-        {
-            if (!charactersAccessor.TryLoad(out var saved))
-            {
-                return false;
-            }
-
-            var restored = Expedition.Restore(saved.Lineup, saved.Bench);
-
-            if (restored.IsOver)
-            {
-                charactersAccessor.Delete();
-                return false;
-            }
-
-            expedition = restored;
-            return true;
-        }
-
-        /// <summary>Only called with characters loaded from the save. Progress that does not fit the map is discarded.</summary>
-        private bool TryResume()
-        {
-            if (!progressAccessor.TryLoad(out var saved))
-            {
-                return false;
-            }
-
-            if (!saved.Matches(map))
-            {
-                progressAccessor.Delete();
-                return false;
-            }
-
-            run = saved;
-            return true;
-        }
-
-        private bool CreateExpedition()
-        {
+            drawn = null;
             var ids = new List<string>(startingCharacters.Count);
 
             for (var i = 0; i < startingCharacters.Count; i++)
@@ -189,12 +255,53 @@ namespace DesertFighters.Presentation
                 ids.Add(startingCharacters[i].name);
             }
 
-            expedition = Expedition.Start(ids, Draw(ids.Count, battleController.PlayerCapacity));
+            drawn = Expedition.Start(ids, Draw(ids.Count, battleController.PlayerCapacity));
             return true;
+        }
+
+        /// <summary>Back on the scene's root screen (key or the shared button): to the main menu in browse, the Leave confirm in a run.</summary>
+        private void OnBack()
+        {
+            if (phase == ExpeditionPhase.Browse)
+            {
+                LoadMainMenu();
+            }
+            else
+            {
+                LeaveAsync().Forget();
+            }
+        }
+
+        private async UniTaskVoid LeaveAsync()
+        {
+            if (loading || !await confirmPopup.AskAsync(leaveMessage, leaveYesLabel, leaveNoLabel))
+            {
+                return;
+            }
+
+            saves.FinishRun(RunEnd.Left);
+            LoadMainMenu();
+        }
+
+        private void LoadMainMenu()
+        {
+            if (loading)
+            {
+                return;
+            }
+
+            loading = true;
+            BackNavigation.Block();
+            SceneManager.LoadScene(MAIN_MENU_SCENE);
         }
 
         private void OnNodeClicked(MapNodeDefinition node)
         {
+            if (phase != ExpeditionPhase.Run)
+            {
+                return;
+            }
+
             if (node.Type == MapNodeType.Extraction)
             {
                 EndRun(RunEnd.Extracted);
@@ -203,7 +310,12 @@ namespace DesertFighters.Presentation
 
             targetNode = node;
             mapController.Hide();
-            battleController.EnterSetup(expedition, node.EnemyLineup);
+            battleController.EnterSetup(saves.Expedition, node.EnemyLineup);
+
+            if (node.Type == MapNodeType.Boss)
+            {
+                SoundManager.TryPlayMusic(MusicTrack.Boss);
+            }
         }
 
         /// <summary>The only place a battle changes the expedition and the run. A win shows its popup over the battle; Continue on it is the way back to the map.</summary>
@@ -216,11 +328,9 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            if (expedition.IsOver)
+            if (saves.Expedition.IsOver)
             {
-                charactersAccessor.Delete();
-                progressAccessor.Delete();
-                popups.ShowRunEnd(RunEnd.Defeated);
+                EndRun(RunEnd.Defeated);
                 return;
             }
 
@@ -237,29 +347,28 @@ namespace DesertFighters.Presentation
                 popups.ShowReward(enemyCharacterIds);
             }
 
-            SaveCharacters();
-            progressAccessor.Save(run);
+            saves.SaveRun(run);
         }
 
-        /// <summary>The HUD Continue after a draw or a loss, and the Continue on the reward popup after a win.</summary>
+        /// <summary>The HUD Continue after a draw or a loss, the Continue on the reward popup after a win, and the setup Back.</summary>
         private void ReturnToMap()
         {
             popups.Hide();
 
             if (skipMap)
             {
-                battleController.EnterSetup(expedition, new List<MapEnemyDefinition>());
+                battleController.EnterSetup(saves.Expedition, new List<MapEnemyDefinition>());
                 return;
             }
 
             battleController.StopBattle();
-            mapController.Show(run);
+            mapController.Show(map, run);
+            SoundManager.TryPlayMusic(MusicTrack.Expedition);
         }
 
         private void EndRun(RunEnd end)
         {
-            SaveCharacters();
-            progressAccessor.Delete();
+            saves.FinishRun(end);
             popups.ShowRunEnd(end);
         }
 
@@ -267,17 +376,12 @@ namespace DesertFighters.Presentation
         {
             if (result == BattleResult.PlayerWins)
             {
-                expedition.Win(enemyCharacterIds);
+                saves.Expedition.Win(enemyCharacterIds);
             }
             else if (result == BattleResult.EnemyWins)
             {
-                expedition.Lose();
+                saves.Expedition.Lose();
             }
-        }
-
-        private void SaveCharacters()
-        {
-            charactersAccessor.Save(SavedCharacters.From(expedition));
         }
 
         /// <summary>Distinct random positions, as many as fit in the lineup.</summary>

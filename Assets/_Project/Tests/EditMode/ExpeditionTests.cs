@@ -192,7 +192,7 @@ namespace DesertFighters.Tests
             }
             finally
             {
-                accessor.Delete();
+                File.Delete(path);
             }
         }
 
@@ -212,7 +212,7 @@ namespace DesertFighters.Tests
             }
             finally
             {
-                accessor.Delete();
+                File.Delete(path);
             }
         }
     }

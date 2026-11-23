@@ -38,10 +38,5 @@ namespace DesertFighters.Data
 
             return characters != null;
         }
-
-        public void Delete()
-        {
-            File.Delete(filePath);
-        }
     }
 }

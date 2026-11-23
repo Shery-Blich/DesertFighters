@@ -22,7 +22,7 @@ flowchart LR
         Writer["CharacterWriter"]
         Exp["Expedition, Roster, OwnedCharacter<br/>(lineup + bench, Win/Lose/Draw)"]
         MapData["MapDefinition, MapEnemyDefinition, MapLoader, MapValidator, MapWriter<br/>(map file, rules, writing)"]
-        Saves["SavedCharacters + SavedCharactersAccessor (Characters.json)<br/>MapRun + MapRunAccessor (MapProgress.json)"]
+        Saves["SavedCharacters + SavedCharactersAccessor (Characters.json, the party)<br/>RunSaves (owns the three accessors and the resume and merge rules)<br/>ExpeditionSave + ExpeditionSaveAccessor (Expedition.json)<br/>MapRun + MapRunAccessor (MapProgress.json)"]
     end
 
     subgraph Sim["DesertFighters.Simulation (pure C#)"]
@@ -429,25 +429,27 @@ classDiagram
         +EnterSetup(expedition, enemyLineup) bool
         +StartBattle() bool
         +StopBattle()
+        +event LeaveClicked
         +event BattleFinished
         +event ContinueClicked
     }
     class ExpeditionController {
         -List~TextAsset~ startingCharacters
-        -TextAsset mapFile
+        -List~TextAsset~ maps
+        -TextAsset startMap
         -bool skipMap
         -Expedition expedition
         -MapRun run
-        +Restart()
+        -ExpeditionPhase phase
     }
     class MapController {
         +event NodeClicked
-        +Build(map)
-        +Show(run) / Hide()
+        +Build(maps)
+        +ShowPreview(map) / Show(map, run) / Hide()
     }
     class ExpeditionPopupsController {
         +event ContinueClicked
-        +event RestartClicked
+        +event MainMenuClicked
         +ShowReward(ids)
         +ShowRunEnd(RunEnd end)
         +Hide()
@@ -586,7 +588,7 @@ classDiagram
 - **Slots:** each team has an array of position anchors on `BattleBoard` (`playerAnchors`, `enemyAnchors`, under the `Layout` header). Slot *n* is at `anchors[n].position`, so the layout can be any shape. Gizmos draw a marker at each anchor. The anchor count is the team size: it is the limit passed to `BattleSimulator.Run` for that team, the size of a rolled random team and the number of unit views created. A lineup with more characters than its team has anchors is reported by the simulation (for example `Player team has 4 characters but the limit is 3.`), and an empty anchor by `BattleBoard.ValidateLayout`; either way `BattleController` stays in setup and logs an error. The board also refuses (and logs) a unit or copy for a slot with no anchor.
 - **Scene objects:**
   - `BattleSystem` holds `BattleController`, `ExpeditionController` (starting list, map file, `skipMap`, references to `MapController` and `ExpeditionPopupsController`) and `LineupChangeApplier`.
-  - `MapOverlay` (instance of `Prefabs/Map/MapOverlay.prefab`) holds `MapController`, the node and line containers, on its own canvas.
+  - `MapOverlay` (instance of `Prefabs/Map/MapOverlay.prefab`) holds `MapController` and the maps container (each built map gets a parent under it, lines and nodes inside), on its own canvas.
   - `ExpeditionPopups` (instance of `Prefabs/ExpeditionPopups.prefab`) holds `ExpeditionPopupsController`, the dimmer and the reward and run-end panels, on its own canvas that sorts above the map overlay and the HUD.
   - On the HUD canvas: `InventorySidebar` (panel with a scroll view of cards, plus the hide/show button). `CharacterCard.prefab` is the card. The Defeated run end is a popup on `ExpeditionPopups`; the HUD has no restart button.
   - `Board` holds `BattleBoard`, the `PositionAnchors` object (`Player` and `Enemy`, each with `Slot0` to `Slot2`) and the empty `UnitViews` object where the board parents the views it creates.
@@ -595,8 +597,8 @@ classDiagram
 - **Lineups:** the player lineup is the `Expedition`'s saved lineup, loaded into `Lineups` as owned entries at every setup (`Lineups` is a working copy; every setup edit is written back). The enemy ids come from the caller of `EnterSetup` (a map node's `enemyLineup`); an unknown id fails the usual unknown-id check. An empty list means a random team with one character per enemy anchor, **rolled again at every new setup** (with the `Lineups` class's own random; the simulation has no randomness). Only `skipMap` mode passes an empty list. A lineup that is already loaded keeps its arranged order until the next setup (`Lineups.Reset`). An empty player lineup is allowed in setup; Start stays clickable, and clicking it with an empty lineup shows `Player team has no characters.` without starting. The message clears on the next setup edit or when a battle starts.
 - **Expedition and bench:**
   - `Expedition` (Data, no Unity) is the saved player state: a saved lineup of `OwnedCharacter` entries (instance id + character id) and a `Roster` (the bench, sorted by character id then instance id, plus the instance id counter). Duplicates are allowed, so edits always identify entries by instance id. `Win(ids)` adds new instances to the bench, `Lose()` empties the lineup (a draw changes nothing), and `IsOver` means the lineup and the bench are both empty.
-  - `ExpeditionController` (the run manager, see 6.2) holds the instance. With no saved characters it creates it from its starting list (all owned; as many as the player has anchors are drawn at random into the lineup, the rest go on the bench); otherwise it restores it from `Characters.json`. It also maps a battle result to Win or Lose (a draw changes nothing) and reloads the scene on Restart.
-  - A battle changes the expedition only when playback reaches the result (`BattleEnded`): `BattleController` raises `BattleFinished` with the result and the battle's enemy lineup, and `ExpeditionController` applies it. Restarting mid-battle changes nothing. After a loss that leaves the lineup and bench empty, the Defeated run-end popup shows with a Restart button.
+  - `ExpeditionController` (the run manager, see 6.2) holds the instance. At Go it forms it from the party (`Characters.json`); an empty party first draws a crew from its starting list (all owned; as many as the player has anchors are drawn at random into the lineup, the rest go on the bench). It also maps a battle result to Win or Lose (a draw changes nothing) and loads the MainMenu when a run ends.
+  - A battle changes the expedition only when playback reaches the result (`BattleEnded`): `BattleController` raises `BattleFinished` with the result and the battle's enemy lineup, and `ExpeditionController` applies it. Restarting mid-battle changes nothing. After a loss that leaves the lineup and bench empty, the Defeated run-end popup shows with a Main Menu button.
   - `LineupChangeApplier` applies one setup edit (reorder, replace, bench, append) to `Lineups`, the roster, the board and the sidebar, then writes the lineup back to the expedition and raises `Changed` (the controller clears the error label).
   - `InventorySidebar` (uGUI, left edge) shows the bench as `CharacterCard`s in a scroll view, with a hide/show button. In setup it tells `OrthographicWidthFitter` to leave room on the left (the camera viewport animates into the area right of it and the board is refitted); hidden or during a battle the camera uses the full width. A vertical drag on a card scrolls the list; a sideways drag starts a card drag.
 - **Setup phase:**
@@ -635,39 +637,61 @@ classDiagram
 
 ### 6.2 Map and run
 
-The run is map → battle → map, repeated. It ends in one of two ways:
+The game starts in the `MainMenu` scene (build index 0): a Go button, a Settings button and the menu music. Go loads `GameplayScene` (index 1), which opens in **browse** (choosing a map, see below) or, when a run is in progress, resumes it. The run is then map → battle → map, repeated. It ends in one of three ways:
 
-- **Success:** the player beats a Boss node, or clicks an Extraction node. Both behave the same: the player keeps everything gained, the map progress is deleted, the characters are kept, and the run-end popup (Extracted or BossDefeated) shows with a Restart button.
-- **Failure:** every character is lost (`Expedition.IsOver`). Both saves are deleted and the Defeated run-end popup shows with Restart.
+- **Success:** the player beats a Boss node, or clicks an Extraction node. Both behave the same: the whole expedition party comes back to the party, and the run-end popup (Extracted or BossDefeated) shows with a Main Menu button.
+- **Failure:** every character is lost (`Expedition.IsOver`). Nothing comes back; the Defeated run-end popup shows with Main Menu. An empty party draws a fresh crew at the next Go.
+- **Leave:** the player confirms leaving the map (the shared Back button or the Back key). Only the characters that departed come back; recruits are dropped and losses stay lost.
 
 A win on any other node clears it and makes it the player's position, so its next nodes become available. A draw, or a loss that leaves characters on the bench, goes back to the map with nothing cleared.
 
 **Who controls what**
 
-- `ExpeditionController` is the run manager and the only class that connects the map to the battle. It owns the `Expedition`, the `MapRun` and the two saves, loads and validates the map (the enemy limit is the map's own `maxEnemies`; the character repository comes from `BattleController.LoadCharacters()`), listens to `MapController.NodeClicked`, to `ExpeditionPopupsController.ContinueClicked` and `RestartClicked` and to `BattleController.BattleFinished` and `ContinueClicked`, and is the only class that changes the expedition and the run after a battle. It owns the save paths (`Application.persistentDataPath/Characters.json` and `MapProgress.json`), because Presentation is the only layer that may use Unity, and hands each to its accessor, the only class that touches that file.
-- `BattleController` is standalone: it knows neither the map nor the run manager. `Initialize()` creates the unit views and must run once before anything else (`EnterSetup` and `StartBattle` throw otherwise); the run manager calls it first in its `Start`. `EnterSetup(expedition, enemyLineup)` takes the node's `MapEnemyDefinition` list (an empty list rolls a random team) and starts a battle setup; the events `BattleFinished(result, enemyIds)` and `ContinueClicked` report back. Each enemy gets its own bonus stats on top of its character stats (`BattleSimulator` takes them as the optional `enemyBonuses`).
-- `MapController` only displays: `Build(map)` creates the node views and lines, `Show(run)` shows the map (nodes, lines, states) and `Hide` hides it. It raises `NodeClicked` and holds no rules, no saving and no popups.
-- `ExpeditionPopupsController` only displays the popups: `ShowReward(ids)`, `ShowRunEnd(RunEnd)` and `Hide`, and raises `ContinueClicked` (reward) and `RestartClicked` (run end). The three run-end messages (`RunEnd` enum in `Presentation/Enums/RunEndEnum.cs`: Extracted, BossDefeated, Defeated) are serialized text fields on `ExpeditionPopups.prefab`, so a designer edits them there. It knows nothing of the map or the battle. Its canvas sorts above the map overlay and the battle HUD, with a click-blocking dimmer, so nothing under a popup can be used while it is open. The run manager hides it when the map shows and when a run restarts. The map is laid out for landscape on the 1920x1080 Canvas Scaler (match 0.5), which keeps it on screen from 4:3 to 21:9, so there is no extra fitting code.
-- **After a battle:** a win on a normal node shows the reward popup ("Recruited: ...") over the battle at once; its Continue is the only way back to the map (the popup `ContinueClicked` and the HUD `ContinueClicked` both end in the run manager's `ReturnToMap`, which stops the battle and shows the map). A Boss win shows the run-end popup over the battle instead, with Restart. A loss that empties the lineup and the bench shows the Defeated run-end popup with Restart. A draw, or a loss that leaves characters on the bench, shows only the HUD result and its Continue. Extraction shows the run-end popup over the map.
-- **Saves:** two files, so the characters outlive the map (see `SavedCharacters` and `MapRun` below).
+- `ExpeditionController` is the run manager and the only class that connects the map to the battle. It has two phases (`ExpeditionPhase`): **Browse** and **Run**. It holds the `maps` list (serialized map files, the first valid one is the default; maps that fail parsing or validation are logged and left out) and an optional debug `startMap` (browse opens on it; it is added to the list if missing). On `Start`, after `battleController.Initialize()`: `skipMap` runs as before (no saves, no menu); a run in progress resumes in Run; otherwise it enters Browse. It holds the `MapRun` and a `RunSaves` (which owns the `Expedition` and the three saves), listens to the `MapSelectionBar` events, to `MapController.NodeClicked`, to `ExpeditionPopupsController.ContinueClicked` and `MainMenuClicked` and to `BattleController.BattleFinished`, `ContinueClicked` and `LeaveClicked`, and is the only class that changes the expedition and the run after a battle. It passes `Application.persistentDataPath` to `RunSaves` (Presentation is the only layer that may use Unity); `RunSaves` hands each file path (`Characters.json`, `Expedition.json`, `MapProgress.json`) to its accessor, the only class that touches that file. Scenes are switched by name with `SceneManager.LoadScene` using constants on the loading class (`MainMenuController.GAMEPLAY_SCENE`, `ExpeditionController.MAIN_MENU_SCENE`).
+- **Browse:** the selected map is shown as a preview (every node and line Locked, nothing clickable, no player marker) with the `MapSelectionBar` (previous, Go, next and the map's display name; Back is the shared Back button). An arrow shows only when there is a map that way (no wrap), so the first map never shows the previous arrow. **Go** commits the run: it forms the expedition party from the party (an empty party first draws a crew from the starting list and writes the party), writes `Expedition.json` and `MapProgress.json`, and shows the map as a normal run. The player can no longer switch maps.
+- `BattleController` is standalone: it knows neither the map nor the run manager. `Initialize()` creates the unit views and must run once before anything else (`EnterSetup` and `StartBattle` throw otherwise); the run manager calls it first in its `Start`. `EnterSetup(expedition, enemyLineup)` takes the node's `MapEnemyDefinition` list (an empty list rolls a random team) and starts a battle setup; the events `BattleFinished(result, enemyIds)`, `ContinueClicked` and `LeaveClicked` report back. `CanLeave` (set by the run manager, false in `skipMap`) shows the shared Back button in Setup. Each enemy gets its own bonus stats on top of its character stats (`BattleSimulator` takes them as the optional `enemyBonuses`).
+- `MapController` only displays: `Build(maps)` creates the node views and lines of every valid map once, each map under its own parent object, `ShowPreview(map)` shows one for browse, `Show(map, run)` shows one with the run states and `Hide` hides it. Showing a map activates its parent and deactivates the others; nothing is created or destroyed after the build, and a node view stops its animation when it is deactivated. It raises `NodeClicked` and holds no rules, no saving and no popups. `MapSelectionBar` (on `MapOverlay.prefab`) displays the browse controls (the map name, previous, Go, next; the arrows sit at the middle screen edges), is hidden during a run, and raises their events; the run manager owns the map index.
+- `ExpeditionPopupsController` only displays the popups: `ShowReward(ids)`, `ShowRunEnd(RunEnd)` and `Hide`, and raises `ContinueClicked` (reward) and `MainMenuClicked` (run end). The three run-end messages (`RunEnd` enum in `Data/Enums/RunEndEnum.cs`: Extracted, BossDefeated, Defeated; Left shows no popup) are serialized text fields on `ExpeditionPopups.prefab`, so a designer edits them there. It knows nothing of the map or the battle. Its canvas sorts above the map overlay and the battle HUD, with a click-blocking dimmer, so nothing under a popup can be used while it is open. The run manager hides it when the map shows. The map is laid out for landscape on the 1920x1080 Canvas Scaler (match 0.5), which keeps it on screen from 4:3 to 21:9, so there is no extra fitting code.
+- **After a battle:** a win on a normal node shows the reward popup ("Recruited: ...") over the battle at once; its Continue is the only way back to the map (the popup `ContinueClicked` and the HUD `ContinueClicked` both end in the run manager's `ReturnToMap`, which stops the battle and shows the map). A Boss win shows the run-end popup over the battle instead, with Main Menu. A loss that empties the lineup and the bench shows the Defeated run-end popup with Main Menu. A draw, or a loss that leaves characters on the bench, shows only the HUD result and its Continue. Extraction shows the run-end popup over the map. After each battle only the expedition and map saves are written; the party save is never touched during a run.
+- **Back navigation:** `BackNavigation` (`Presentation/Shared/`, one per scene) listens to an Input System action bound to Escape (Android Back arrives as Escape) and keeps a stack of handlers: whatever opens a screen or popup pushes its handler (with a flag for whether the on-screen Back button shows while it is on top) and pops it when it closes, and a press reaches only the top one. `BackButton` (`Shared/UI/`, on its own overlay canvas in GameplayScene, above the map overlay and HUD and below the popups) is the single on-screen Back button: its click calls `BackNavigation.Press()`, the same path as the key, and it shows or hides on `BackNavigation.Changed`. It is shown for browse, the map in a run and battle setup, and hidden elsewhere (popups, confirm, settings, battle running or ended, `skipMap`); the main menu has none. Each root screen (main menu, the run manager) is the bottom handler. Every handler does what the screen's own button does: Confirm popup = No, Settings = Close, main menu = "Quit the game?" (Android and the Editor), browse = Back to the menu, map in a run = Leave (confirm), battle setup = Back to the map (`BattleController.LeaveClicked`), battle running = ignored, battle ended = Continue, reward = Continue, run end = Main Menu. `BackNavigation.Block()` is called before a scene load so presses are ignored while it loads.
+- **Music:** the run manager asks the `SoundManager` for `MusicTrack.Expedition` when browse or a run is shown and when the map comes back, and `MusicTrack.Boss` when a Boss node's battle setup opens. It never touches clips.
 
-| Moment | `Characters.json` | `MapProgress.json` |
-|---|---|---|
-| Start, characters saved | loaded; deleted if both lineup and bench are empty | loaded and used only when it matches the map (else deleted); otherwise a fresh `MapRun` at Start |
-| Start, no saved characters | new expedition from the starting list (not written yet) | not read: a fresh run |
-| After a battle (win, draw, or loss that leaves characters) | written | written |
-| Defeat (lineup and bench empty) | deleted | deleted |
-| Boss win, Extraction | written (kept for the next map) | deleted |
-| Restart | deleted | deleted |
-| `skipMap` | not touched | not touched |
+**Saves:** three files, so the characters outlive the run (see `SavedCharacters`, `ExpeditionSave` and `MapRun` below).
+
+| Moment | `Characters.json` (the party) | `Expedition.json` (the expedition party) | `MapProgress.json` |
+|---|---|---|---|
+| Go, party empty or missing | the drawn crew is written | written (departed = the crew, run id = last finished + 1) | written (fresh `MapRun`) |
+| Go, party not empty | not touched | written | written |
+| After a battle (win, draw, or loss that leaves characters) | not touched | written (the crew now) | written |
+| Run end (Extraction, Boss win, Defeat) | written first: the merge | deleted | deleted |
+| Leave (confirmed) | written first: the merge | deleted | deleted |
+| Resume (GameplayScene start, when a run is in progress; Go on the menu only loads the scene) | loaded | loaded; used only when it is not already finished (its run id is above the party's last finished id), the map is in the list and the progress `Matches` it | same |
+| Resume, only one of the two loads, or they do not match | loaded | deleted | deleted (the party stays as it was before the run) |
+| `skipMap` | not touched | not touched | not touched |
+
+**Run-end merge:** new party = (party - departed) + what comes back, matched by id and counted per id (a recruit with the same id as a departed character counts as the departed one, and only the extra copy drops). What comes back goes first in its lineup-then-bench order, then the characters that stayed in camp.
+
+| End | What comes back |
+|---|---|
+| Extraction, Boss win | the whole expedition party now (recruits included, losses gone) |
+| Defeat | nothing |
+| Leave | only expedition characters that were in `departed` |
+
+The party is written first and the expedition and map files are deleted after, and the party records the id of the last finished run, so a crash between the steps never merges twice (an expedition save whose run is already finished is discarded on load). The merge happens when the run ends (when the popup shows), not when its Main Menu button is pressed.
 
 - **Orientation:** the game is landscape only (`PlayerSettings`: AutoRotation with LandscapeLeft and LandscapeRight allowed).
 
-**`SavedCharacters`** (Data, no Unity, data only) is the lineup and bench character ids, in arranged order. It is also the shape of `Characters.json`. `From(expedition)` captures it; the run manager restores it with `Expedition.Restore`. It is kept across maps and runs, so a Boss win or Extraction keeps what the player gained for the next map. **`SavedCharactersAccessor`** owns the file with `Save`, `TryLoad(out characters)` and `Delete()`; a missing, unreadable or incomplete (null `lineup` or `bench`) file counts as no saved characters.
+**`SavedCharacters`** (Data, no Unity, data only) is the party: the lineup and bench character ids, in arranged order, plus `lastFinishedRunId`. It is also the shape of `Characters.json`. `From(expedition, lastFinishedRunId)` captures it; the run manager restores it with `Expedition.Restore`. `Merge(ExpeditionSave, RunEnd)` is the pure run-end merge rule (covered by `RunSaveTests`). An existing file without `lastFinishedRunId` loads as 0. **`SavedCharactersAccessor`** owns the file with `Save` and `TryLoad(out characters)`; a missing, unreadable or incomplete (null `lineup` or `bench`) file counts as no saved characters. A party that holds nobody counts as no party.
+
+**`ExpeditionSave`** (Data, no Unity, data only) is the expedition party: `runId`, `departed` (the crew ids at Go) and `lineup` + `bench` (the crew now). It is the shape of `Expedition.json`. **`ExpeditionSaveAccessor`** owns that file (`Save`, `TryLoad`, `Delete`) and treats a missing, unreadable or incomplete file as nothing to resume. `RunEnd` (Data enum: Extracted, BossDefeated, Defeated, Left) tells the merge how the run ended and picks the run-end popup message; Left shows no popup.
 
 **`MapRun`** (Data, no Unity, data only) is where the player stands on one map: `mapId`, the current node id and the cleared node ids. It is also the shape of `MapProgress.json`, but it never touches the disk. `GetState(map, nodeId)` gives Current (the position), Cleared, Available (listed in the current node's `nextNodeIds`) or Locked. `Start(map)` puts the run on the Start node, which counts as cleared. `Clear(nodeId)` marks a node cleared and moves the position to it. `Matches(map)` checks the saved map id and nodes against the map.
 
-**`MapRunAccessor`** (Data, no Unity) owns the progress file, like a repository between the run manager and the disk. It is a plain class created with the file path, with `Save(run)`, `TryLoad(out run)` and `Delete()`. `TryLoad` treats a missing, unreadable or incomplete file (null `mapId`, `currentNodeId` or `clearedNodeIds`) as no progress to resume. Progress is used only when characters were loaded from `Characters.json`; progress for another map, or naming a node the map does not have, is deleted and the run starts fresh.
+**`RunSaves`** (Data/Accessors, no Unity) is created with the folder path and owns the three accessors and the rules that tie them: `LoadParty()`, `TryResume(maps, out map, out run)` (resumes only when both run files load, the run id is above the party's last finished id, and the map is in the list and matches; otherwise it deletes both files), `BeginRun(drawnCrew)` (forms the expedition party; an empty party first becomes the drawn crew and is written), `SaveRun(run)` and `FinishRun(end)` (merge, write the party first, then delete the run files). It holds `Party`, `Expedition` and the departed list and run id. The random crew draw stays in `ExpeditionController`. Covered by `RunSavesTests`.
+
+**`MapRunAccessor`** (Data, no Unity) owns the progress file, like a repository between the run manager and the disk. It is a plain class created with the file path, with `Save(run)`, `TryLoad(out run)` and `Delete()`. `TryLoad` treats a missing, unreadable or incomplete file (null `mapId`, `currentNodeId` or `clearedNodeIds`) as no progress to resume. Progress without a matching `Expedition.json` (including an old `MapProgress.json` from before the menu) is discarded.
+
+**Sound and settings** (`Presentation/Shared/Audio/` and `Shared/UI/`, `Presentation/Enums/`): `SoundManager` is the entry point and holds the volumes; it is a persistent singleton (`DontDestroyOnLoad`) placed only in the MainMenu scene; a copy created by returning to the menu destroys itself. Callers reach it through `SoundManager.Instance` (or the null-safe `TryPlayMusic` and `TryPlaySfx`) from `Start` onward, and a scene played directly has none, so it is silent. It has an AudioMixer (`Audio/MainMixer.mixer`, Music and SFX groups, exposed `MusicVolume` and `SfxVolume`) and delegates to two children: `MusicPlayer` (object `Music`, with the sources `Music Source A` and `Music Source B` routed to Music) holds the music table (one entry per `MusicTrack`: Menu, Expedition, Boss, each with an array of clips), and `SfxPlayer` (object `SFX`, with the pooled `SFX Source 1..4` routed to SFX) holds the SFX table (one entry per `SfxCue`, only ButtonClick). A track change crossfades over a serialized duration (a UniTask method on unscaled time, cancelled by any new request); asking for the track already playing does nothing. A random clip is picked when the situation starts and loops; songs change only when the situation changes. A track or cue with no clips logs an error (once for cues) and plays nothing. Volumes are 0-1 in `PlayerPrefs`, converted to decibels (0 is silent) and applied in `Start`. Every button is a `UIButton` (`Shared/UI/UIButton.cs`), which plays `SfxCue.ButtonClick` when its click fires. `SettingsPanel` (own prefab and canvas, opened with `Open()`) has Music and SFX sliders and Close, and disables the sliders when there is no `SoundManager`. `ConfirmPopup` (own prefab and canvas above everything) is a yes/no popup: `AskAsync(message, yes, no)` returns the answer, and Back means No. `MainMenuController` holds the menu buttons and the quit message. Music randomness is presentation only and does not affect the simulation.
 
 **Node types**
 
@@ -686,7 +710,7 @@ A win on any other node clears it and makes it the player's position, so its nex
 - Start and Extraction have no enemies (`nodes[0].enemyLineup: node of type 'Start' must have no enemies.`).
 - A Boss or Extraction node is reachable from the Start node (`nodes: no Boss or Extraction node is reachable from the Start node 'x' (unreachable boss).`).
 
-**Node prefab layout.** `MapNodeView.prefab` is the base shell (button, canvas group, badges for Current and Cleared, the Available highlight, a `GFX` container that holds the `PlayerVisual` prefab instance, and the state overlays: the cleared check, the Available glow that pulses, and the locked dimming). Each node type has its own prefab variant of it in `Prefabs/Map/` (`StartMapNodeView`, `BattleMapNodeView`, `HardBattleMapNodeView`, `BossMapNodeView`, `ExtractionMapNodeView`), which adds only that type's look prefab (`StartVisual` and so on) under `GFX`. `MapNodeView` has serialized `typeVisual` and `playerVisual` references set in the prefabs and only toggles them: the type look shows, and the player look shows instead while the node is Current, with a short pop-in when it becomes Current after a win. Nothing is created or destroyed at runtime. `MapController` has one list of `{ type, MapNodeView prefab }` entries on `MapOverlay.prefab` and `Build` instantiates the variant for each node once; a type with no entry logs an error. The pop-in and the glow pulse are UniTask methods with a `CancellationToken` (cancelled when the state changes and when the node is destroyed), not an `Update` loop. There is no hover: press feedback is the Button's own color transition, so touch screens get the same pulse, glow and press feedback. `MapConnectionLine` stretches a line between two anchors and takes a state from `MapController.Show`: Highlighted when it leads from the player's node to a node the player can pick next, Traveled when the player has visited both ends, Locked otherwise (asked of the `MapRun` directly). Placeholder sprites are in `Art/Map/`.
+**Node prefab layout.** `MapNodeView.prefab` is the base shell (button, canvas group, badges for Current and Cleared, the Available highlight, a `GFX` container that holds the `PlayerVisual` prefab instance, and the state overlays: the cleared check, the Available glow that pulses, and the locked dimming). Each node type has its own prefab variant of it in `Prefabs/Map/` (`StartMapNodeView`, `BattleMapNodeView`, `HardBattleMapNodeView`, `BossMapNodeView`, `ExtractionMapNodeView`), which adds only that type's look prefab (`StartVisual` and so on) under `GFX`. `MapNodeView` has serialized `typeVisual` and `playerVisual` references set in the prefabs and only toggles them: the type look shows, and the player look shows instead while the node is Current, with a short pop-in when it becomes Current after a win. Nothing is created or destroyed at runtime. `MapController` has one list of `{ type, MapNodeView prefab }` entries on `MapOverlay.prefab` and `Build` instantiates the variant for each node of each map once; a type with no entry logs an error. The pop-in and the glow pulse are UniTask methods with a `CancellationToken` (cancelled when the state changes and when the node is deactivated or destroyed), not an `Update` loop. There is no hover: press feedback is the Button's own color transition, so touch screens get the same pulse, glow and press feedback. `MapConnectionLine` stretches a line between two anchors and takes a state from `MapController.Show`: Highlighted when it leads from the player's node to a node the player can pick next, Traveled when the player has visited both ends, Locked otherwise (asked of the `MapRun` directly). Placeholder sprites are in `Art/Map/`.
 
 **`skipMap`** (Inspector toggle on `ExpeditionController`, a debug option): the map is hidden and battles loop against a random enemy team, rolled again at every setup. Continue goes straight back to setup. Neither save is read or written. Use it to work on the battle without the map.
 
@@ -729,7 +753,7 @@ A win on any other node clears it and makes it the player's position, so its nex
 - **Right-click menus:** on empty canvas, Add node of a type; on a node, Edit node, Copy, Delete (also removes the links to it), Create next node (a new node of a type, placed to the right and linked) and Select next node (toggles a link to an existing node; the node's ancestors and Start are not offered, so a link cannot make a cycle).
 - **Devices and placement** (`MapDevices`, pure math): a device dropdown (Tablet, Old phone (2018-), Modern phone (2018+)) draws that device's frame on the canvas, from its aspect ratio, its notch and the overlay's Canvas Scaler. The safe area is what every device shows once the notch strips are removed, minus half the largest node; node positions (drag, paste, new nodes) are clamped to it, and a node already outside it is marked. Adding a device is one row in `MapDevices.ALL`. The chosen device is remembered in `EditorPrefs`.
 - **Shortcuts:** Ctrl+S saves (also inside the node popup); Ctrl+C and Ctrl+V copy and paste the selected node (type and enemy lineup with bonuses, no links, offset so copies do not stack); Delete removes it.
-- **Play** (after the usual unsaved-changes checks) asks for confirmation, sets `mapFile` on the scene's `ExpeditionController` to the map and saves the scene, deletes `MapProgress.json` so the run starts at the Start node (`Characters.json` is kept), and enters Play Mode.
+- **Play** (after the usual unsaved-changes checks) asks for confirmation, sets the debug `startMap` on the scene's `ExpeditionController` to the map and saves the scene (the game opens in browse on that map), deletes `MapProgress.json` so no run is resumed (`Characters.json` is kept), and enters Play Mode. There is no `SoundManager` in that scene, so it is silent.
 
 | File (`Scripts/Editor/`) | Purpose |
 |---|---|
@@ -748,24 +772,25 @@ A win on any other node clears it and makes it the player's position, so its nex
 Assets/
 ├─ _Project/
 │  ├─ Art/                                 Square.png (placeholder), CharacterArtCatalog.asset, Characters/ (sprites)
-│  ├─ Prefabs/                             UnitView.prefab (gray-box unit), CharacterCard.prefab (sidebar card), ExpeditionPopups.prefab (reward and run-end popups), Map/ (MapOverlay, MapNodeView, MapConnectionLine, one visual per node type)
+│  ├─ Prefabs/                             UnitView.prefab (gray-box unit), CharacterCard.prefab (sidebar card), ExpeditionPopups.prefab (reward and run-end popups), SettingsPanel.prefab, ConfirmPopup.prefab, SoundManager.prefab (placed in MainMenu only), Map/ (MapOverlay with the selection bar, MapNodeView, MapConnectionLine, one visual per node type)
 │  ├─ Resources/Data/Characters/*.json     character data (edit these)
 │  ├─ Resources/Data/Maps/*.json           map data (nodes, links, enemies)
 │  ├─ Scripts/                             one folder per assembly; feature subfolders (e.g. Map/) and an Enums/ subfolder allowed
 │  │  ├─ Data/                             validators, enum converter, link.xml
 │  │  │  ├─ Entities/                      data classes: definitions, expedition, roster, owned character, SavedCharacters
 │  │  │  │  └─ Map/                         map definition, node definition, enemy definition (MapEnemyDefinition), progress (MapRun)
-│  │  │  ├─ Accessors/                     loading, parsing, writing, saving: character loader, writer, repository, SavedCharactersAccessor
+│  │  │  ├─ Accessors/                     loading, parsing, writing, saving: character loader, writer, repository, SavedCharactersAccessor, RunSaves
 │  │  │  │  └─ Map/                         map loader, map writer, progress file (MapRunAccessor)
 │  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass, MapNodeType, MapNodeState
 │  │  ├─ Editor/                           Character Editor and Map Editor windows, stores, canvas, popup, devices, drawers (Editor only)
 │  │  └─ BattleLogic/
 │  │     ├─ Simulation/                    simulator, team, unit, commands, ability resolver, target selector
 │  │     │  └─ Enums/                      TeamTypeEnum, BattleResult
-│  │     └─ Presentation/                  battle controller, expedition controller (run manager), expedition popups controller, setup changes, sidebar, card, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
+│  │     └─ Presentation/                  battle controller, expedition controller (run manager), expedition popups controller, main menu controller, back navigation, sound manager, click sound, settings panel, confirm popup, map selection bar, setup changes, sidebar, card, HUD, lineups, board (+ playback), unit view, unit animation, unit views controller, art catalog, popup, timer, camera fitter
 │  │        └─ Map/                          map controller, map node view, map connection line
 │  └─ Tests/EditMode/                      data and simulation tests + TestBattle helpers
-└─ Scenes/GameplayScene.unity
+├─ Audio/                               MainMixer.mixer, Music/ (placeholder tracks), Sfx/ (button click)
+└─ Scenes/MainMenu.unity (build index 0), GameplayScene.unity (index 1)
 ```
 
 ---
@@ -782,7 +807,7 @@ Assets/
 | Change who attacks or the damage formula | Edit `RunAttackExchange` in `BattleSimulator` |
 | Change trigger ordering | Edit `TriggerRank` / `CompareTriggers` in `BattleSimulator` (death timing: `RemoveFinishedDying`) |
 | Add a new command | Add the class in `BattleCommands.cs`, record it from the simulator, and handle it in `BattleBoard`'s command `switch` |
-| Add a map or change one | Use `DesertFighters → Map Editor`, or edit or add a JSON file in `Resources/Data/Maps/` (the file name is the map id) and assign it to `ExpeditionController` (the Map Editor's Play does this). Errors are logged at start; see 6.2 for the rules. |
+| Add a map or change one | Use `DesertFighters → Map Editor`, or edit or add a JSON file in `Resources/Data/Maps/` (the file name is the map id) and add it to the `maps` list on `ExpeditionController` (the Map Editor's Play only sets the debug start map). Errors are logged at start; see 6.2 for the rules. |
 | Give a node type another look | Change its entry in the node visuals list on `MapController` (type to prefab) |
 | Allow bigger teams | Add anchors to the team on `BattleBoard`; the team size and the unit views follow the anchor count |
 | Replay a battle exactly | Run it again with the same lineups; the simulation has no randomness |

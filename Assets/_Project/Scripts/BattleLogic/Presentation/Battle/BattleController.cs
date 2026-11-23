@@ -19,12 +19,24 @@ namespace DesertFighters.Presentation
         [SerializeField] private LineupChangeApplier changes;
         [SerializeField] private InventorySidebar sidebar;
 
+        /// <summary>Whether the setup can be left (the run manager sets it). It shows the shared Back button in Setup.</summary>
+        public bool CanLeave
+        {
+            get => canLeave;
+            set
+            {
+                canLeave = value;
+                RefreshHud();
+            }
+        }
+
         public int PlayerCapacity => board.GetAnchorCount(TeamTypeEnum.Player);
 
         public int EnemyCapacity => board.GetAnchorCount(TeamTypeEnum.Enemy);
 
         private readonly Lineups lineups = new Lineups();
         private bool initialized;
+        private bool canLeave;
         private Expedition expedition;
         private IReadOnlyList<string> enemyIds = new List<string>();
         private IReadOnlyList<MapEnemyDefinition> enemies = new List<MapEnemyDefinition>();
@@ -32,6 +44,9 @@ namespace DesertFighters.Presentation
 
         /// <summary>Playback reached the result. The enemy ids are the characters a win gains. The expedition may change during the event.</summary>
         public event Action<BattleResult, IReadOnlyList<string>> BattleFinished;
+
+        /// <summary>The player asked to leave the setup (the shared Back button or the Back key). Nothing has changed.</summary>
+        public event Action LeaveClicked;
 
         public event Action ContinueClicked;
 
@@ -105,6 +120,7 @@ namespace DesertFighters.Presentation
             hud.ClearResult();
             hud.ClearError();
             state = BattleState.Setup;
+            PushBack();
             board.ShowSetup(startingUnits, repository);
             changes.Begin(lineups, expedition, repository);
             SetSetupInteractive(true);
@@ -135,6 +151,7 @@ namespace DesertFighters.Presentation
 
         public void StopBattle()
         {
+            PopBack();
             board.Stop();
             hud.ClearResult();
             SetSetupInteractive(false);
@@ -218,6 +235,35 @@ namespace DesertFighters.Presentation
             RefreshHud();
         }
 
+        private void PushBack()
+        {
+            BackNavigation.Push(OnBack);
+            RefreshHud();
+        }
+
+        private void PopBack()
+        {
+            BackNavigation.Pop(OnBack);
+        }
+
+        /// <summary>Back leaves the setup, does nothing while the battle runs, and continues once it has ended (the HUD Continue). The shared Back button shows in Setup only.</summary>
+        private void OnBack()
+        {
+            switch (state)
+            {
+                case BattleState.Setup:
+                    if (canLeave)
+                    {
+                        LeaveClicked?.Invoke();
+                    }
+
+                    break;
+                case BattleState.Ended:
+                    OnStartClicked();
+                    break;
+            }
+        }
+
         private void OnStartClicked()
         {
             if (state == BattleState.Ended)
@@ -264,6 +310,7 @@ namespace DesertFighters.Presentation
         private void RefreshHud()
         {
             hud.ShowState(state, board.IsPaused, expedition == null || !expedition.IsOver);
+            BackNavigation.SetShowButton(OnBack, canLeave && state == BattleState.Setup);
         }
     }
 }

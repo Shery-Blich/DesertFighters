@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
@@ -9,11 +11,6 @@ namespace DesertFighters.Presentation
     /// <summary>Only displays the reward and run-end popups over whatever is behind its canvas (the map or the battle). It knows nothing of either.</summary>
     public sealed class ExpeditionPopupsController : MonoBehaviour
     {
-        [Header("References")]
-        [SerializeField] private Canvas popupsCanvas;
-        [Tooltip("Full-screen dimmer behind the popups. It blocks clicks, so the HUD under it cannot be used while a popup is open.")]
-        [SerializeField] private GameObject backdrop;
-
         [Header("Reward")]
         [SerializeField] private GameObject rewardPanel;
         [SerializeField] private TMP_Text rewardLabel;
@@ -22,7 +19,8 @@ namespace DesertFighters.Presentation
         [Header("Run end")]
         [SerializeField] private GameObject runEndPanel;
         [SerializeField] private TMP_Text runEndLabel;
-        [SerializeField] private Button restartButton;
+        [FormerlySerializedAs("restartButton")]
+        [SerializeField] private Button mainMenuButton;
 
         [Header("Run end messages")]
         [TextArea]
@@ -34,18 +32,18 @@ namespace DesertFighters.Presentation
 
         public event Action ContinueClicked;
 
-        public event Action RestartClicked;
+        public event Action MainMenuClicked;
 
         private void OnEnable()
         {
             rewardContinueButton.onClick.AddListener(OnContinueClicked);
-            restartButton.onClick.AddListener(OnRestartClicked);
+            mainMenuButton.onClick.AddListener(OnMainMenuClicked);
         }
 
         private void OnDisable()
         {
             rewardContinueButton.onClick.RemoveListener(OnContinueClicked);
-            restartButton.onClick.RemoveListener(OnRestartClicked);
+            mainMenuButton.onClick.RemoveListener(OnMainMenuClicked);
         }
 
         public void ShowReward(IReadOnlyList<string> characterIds)
@@ -80,10 +78,19 @@ namespace DesertFighters.Presentation
 
         private void SetPanels(bool reward, bool runEnd)
         {
-            backdrop.SetActive(reward || runEnd);
+            var visible = reward || runEnd;
             rewardPanel.SetActive(reward);
             runEndPanel.SetActive(runEnd);
-            popupsCanvas.enabled = reward || runEnd;
+            gameObject.SetActive(visible);
+
+            if (visible)
+            {
+                BackNavigation.Push(OnBack);
+            }
+            else
+            {
+                BackNavigation.Pop(OnBack);
+            }
         }
 
         private void OnContinueClicked()
@@ -91,9 +98,22 @@ namespace DesertFighters.Presentation
             ContinueClicked?.Invoke();
         }
 
-        private void OnRestartClicked()
+        private void OnMainMenuClicked()
         {
-            RestartClicked?.Invoke();
+            MainMenuClicked?.Invoke();
+        }
+
+        /// <summary>Back does what the open popup's button does.</summary>
+        private void OnBack()
+        {
+            if (runEndPanel.activeSelf)
+            {
+                OnMainMenuClicked();
+            }
+            else
+            {
+                OnContinueClicked();
+            }
         }
     }
 }
