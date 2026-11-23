@@ -21,6 +21,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Unit prefab | `Assets/_Project/Prefabs/UnitView.prefab` |
 | Audio (mixer, music, SFX), SoundManager, SettingsPanel and ConfirmPopup prefabs | `Assets/_Project/Audio/`, `Assets/_Project/Prefabs/` |
 | Newtonsoft DLL | `Assets/Plugins/NuGet/` |
+| Third-party safe-area package (`Crystal.SafeArea` component, put on a full-screen child of each canvas) and its asmdef, referenced by Presentation | `Assets/CrystalFramework/Utility/SafeArea.cs`, `Assets/CrystalFramework/Crystal.SafeArea.asmdef` |
 
 ## Which file to open
 
