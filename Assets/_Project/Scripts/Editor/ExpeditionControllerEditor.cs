@@ -23,9 +23,32 @@ namespace DesertFighters.EditorTools
                 {
                     DrawLineupHints(property);
                 }
+                else if (property.propertyPath == "maps")
+                {
+                    DrawMapHints(property);
+                }
             }
 
             serializedObject.ApplyModifiedProperties();
+        }
+
+        private static void DrawMapHints(SerializedProperty maps)
+        {
+            if (maps.arraySize == 0)
+            {
+                EditorGUILayout.HelpBox("Empty: browse has no map to show.", MessageType.Warning);
+                return;
+            }
+
+            for (var i = 0; i < maps.arraySize; i++)
+            {
+                var asset = maps.GetArrayElementAtIndex(i).objectReferenceValue;
+
+                if (asset != null && !AssetDatabase.GetAssetPath(asset).StartsWith(MapStore.MAPS_FOLDER + "/", StringComparison.Ordinal))
+                {
+                    EditorGUILayout.HelpBox($"Slot {i}: {asset.name} is not a map file in {MapStore.MAPS_FOLDER}.", MessageType.Warning);
+                }
+            }
         }
 
         private static void DrawLineupHints(SerializedProperty lineup)

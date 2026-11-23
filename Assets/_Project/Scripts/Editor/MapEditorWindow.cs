@@ -18,7 +18,7 @@ namespace DesertFighters.EditorTools
         private const float DEFAULT_WIDTH = 1500f;
         private const float DEFAULT_HEIGHT = 850f;
         private static readonly Vector2 MIN_SIZE = new Vector2(1200f, 700f);
-        private const string MAP_FILE_FIELD = "mapFile";
+        private const string START_MAP_FIELD = "startMap";
 
         private static readonly Regex NODE_ERROR = new Regex(@"^nodes\[(\d+)\]");
 
@@ -635,7 +635,7 @@ namespace DesertFighters.EditorTools
 
             var mapName = selectedName;
 
-            if (!EditorUtility.DisplayDialog("Play map", $"Playing sets the map the game uses to '{mapName}' (it changes the scene's Expedition Controller and saves the scene), and deletes the saved map progress so the run starts at the Start node. The saved characters are kept.", "Play", "Cancel"))
+            if (!EditorUtility.DisplayDialog("Play map", $"Playing sets the debug start map to '{mapName}' (it changes the scene's Expedition Controller and saves the scene), so the game opens in browse on that map, and deletes the saved map progress so no run is resumed. The saved characters are kept.", "Play", "Cancel"))
             {
                 return;
             }
@@ -650,7 +650,7 @@ namespace DesertFighters.EditorTools
                 EditorSceneManager.OpenScene(CharacterStore.SCENE_PATH);
             }
 
-            if (!SetSceneMap(mapName))
+            if (!SetSceneStartMap(mapName))
             {
                 return;
             }
@@ -665,7 +665,7 @@ namespace DesertFighters.EditorTools
             EditorApplication.isPlaying = true;
         }
 
-        private static bool SetSceneMap(string mapName)
+        private static bool SetSceneStartMap(string mapName)
         {
             var controller = FindFirstObjectByType<ExpeditionController>();
             var asset = AssetDatabase.LoadAssetAtPath<TextAsset>(MapStore.GetPath(mapName));
@@ -677,7 +677,7 @@ namespace DesertFighters.EditorTools
             }
 
             var serialized = new SerializedObject(controller);
-            serialized.FindProperty(MAP_FILE_FIELD).objectReferenceValue = asset;
+            serialized.FindProperty(START_MAP_FIELD).objectReferenceValue = asset;
             serialized.ApplyModifiedProperties();
             EditorSceneManager.MarkSceneDirty(controller.gameObject.scene);
             EditorSceneManager.SaveScene(controller.gameObject.scene);
