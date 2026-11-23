@@ -59,7 +59,7 @@ namespace DesertFighters.Presentation
         private void OnEnable()
         {
             popups.MainMenuClicked += LoadMainMenu;
-            popups.ContinueClicked += ReturnToMap;
+            popups.RewardPicked += OnRewardPicked;
             mapController.NodeClicked += OnNodeClicked;
             selectionBar.PreviousClicked += OnPreviousClicked;
             selectionBar.NextClicked += OnNextClicked;
@@ -72,7 +72,7 @@ namespace DesertFighters.Presentation
         private void OnDisable()
         {
             popups.MainMenuClicked -= LoadMainMenu;
-            popups.ContinueClicked -= ReturnToMap;
+            popups.RewardPicked -= OnRewardPicked;
             mapController.NodeClicked -= OnNodeClicked;
             selectionBar.PreviousClicked -= OnPreviousClicked;
             selectionBar.NextClicked -= OnNextClicked;
@@ -318,10 +318,19 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>The only place a battle changes the expedition and the run. A win shows its popup over the battle; Continue on it is the way back to the map.</summary>
+        /// <summary>A win only shows the pick popup over the battle; the expedition and run change in OnRewardPicked. Draws and losses apply here.</summary>
         private void OnBattleFinished(BattleResult result, IReadOnlyList<string> enemyCharacterIds)
         {
-            ApplyResult(result, enemyCharacterIds);
+            if (result == BattleResult.PlayerWins)
+            {
+                popups.ShowReward(enemyCharacterIds);
+                return;
+            }
+
+            if (result == BattleResult.EnemyWins)
+            {
+                saves.Expedition.Lose();
+            }
 
             if (skipMap)
             {
@@ -334,23 +343,34 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            if (result == BattleResult.PlayerWins)
-            {
-                run.Clear(targetNode.Id);
-
-                if (targetNode.Type == MapNodeType.Boss)
-                {
-                    EndRun(RunEnd.BossDefeated);
-                    return;
-                }
-
-                popups.ShowReward(enemyCharacterIds);
-            }
-
             saves.SaveRun(run);
         }
 
-        /// <summary>The HUD Continue after a draw or a loss, the Continue on the reward popup after a win, and the setup Back.</summary>
+        /// <summary>The player's one recruit: applies the win, clears the node, saves, then ends the run on a boss or returns to the map.</summary>
+        private void OnRewardPicked(string characterId)
+        {
+            saves.Expedition.Win(new[] { characterId });
+            popups.Hide();
+
+            if (skipMap)
+            {
+                ReturnToMap();
+                return;
+            }
+
+            run.Clear(targetNode.Id);
+            saves.SaveRun(run);
+
+            if (targetNode.Type == MapNodeType.Boss)
+            {
+                EndRun(RunEnd.BossDefeated);
+                return;
+            }
+
+            ReturnToMap();
+        }
+
+        /// <summary>The HUD Continue after a draw or a loss, the picked recruit after a win, and the setup Back.</summary>
         private void ReturnToMap()
         {
             popups.Hide();
@@ -370,18 +390,6 @@ namespace DesertFighters.Presentation
         {
             saves.FinishRun(end);
             popups.ShowRunEnd(end);
-        }
-
-        private void ApplyResult(BattleResult result, IReadOnlyList<string> enemyCharacterIds)
-        {
-            if (result == BattleResult.PlayerWins)
-            {
-                saves.Expedition.Win(enemyCharacterIds);
-            }
-            else if (result == BattleResult.EnemyWins)
-            {
-                saves.Expedition.Lose();
-            }
         }
 
         /// <summary>Distinct random positions, as many as fit in the lineup.</summary>

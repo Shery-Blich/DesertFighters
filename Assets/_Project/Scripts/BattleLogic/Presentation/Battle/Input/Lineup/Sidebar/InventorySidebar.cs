@@ -23,6 +23,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private OrthographicWidthFitter cameraFitter;
         [SerializeField] private LineupDragInput arranger;
 
+        private readonly Vector3[] parentCorners = new Vector3[4];
         private readonly List<CharacterCard> cards = new List<CharacterCard>();
         private Roster roster;
         private CharacterRepository repository;
@@ -170,7 +171,9 @@ namespace DesertFighters.Presentation
 
         private float WidthFraction()
         {
-            return Mathf.Clamp01(panel.rect.width * canvas.scaleFactor / Screen.width);
+            var parent = (RectTransform)panel.parent;
+            parent.GetWorldCorners(parentCorners);
+            return Mathf.Clamp01((parentCorners[0].x + panel.rect.width * canvas.scaleFactor) / Screen.width);
         }
 
         private void OnToggleClicked()

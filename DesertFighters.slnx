@@ -7,4 +7,5 @@
   <Project Path="DesertFighters.Tests.EditMode.csproj" />
   <Project Path="DesertFighters.Editor.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="Crystal.SafeArea.csproj" />
 </Solution>
