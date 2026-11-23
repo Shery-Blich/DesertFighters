@@ -27,6 +27,56 @@ namespace DesertFighters.Simulation
             return order.Select(unit => unit.Id).ToList();
         }
 
+        /// <summary>The unit's place among the living units only, front = 0.</summary>
+        internal int LivingIndexOf(BattleUnit unit)
+        {
+            var index = 0;
+
+            foreach (var other in order)
+            {
+                if (other == unit)
+                {
+                    return index;
+                }
+
+                if (other.IsAlive)
+                {
+                    index++;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>Takes the unit out and puts it back so it has that place among the living units. Dying units keep their place relative to the living units around them.</summary>
+        internal void MoveToLivingIndex(BattleUnit unit, int livingIndex)
+        {
+            order.Remove(unit);
+
+            var seen = 0;
+            var lastLiving = -1;
+            var insertAt = -1;
+
+            for (var i = 0; i < order.Count; i++)
+            {
+                if (!order[i].IsAlive)
+                {
+                    continue;
+                }
+
+                if (seen == livingIndex)
+                {
+                    insertAt = i;
+                    break;
+                }
+
+                seen++;
+                lastLiving = i;
+            }
+
+            order.Insert(insertAt >= 0 ? insertAt : lastLiving + 1, unit);
+        }
+
         internal void Add(BattleUnit unit)
         {
             order.Add(unit);

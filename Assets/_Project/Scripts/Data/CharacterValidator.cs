@@ -69,6 +69,40 @@ namespace DesertFighters.Data
                 case EffectType.Heal:
                     ValidateHeal(where, ability.Effect, errors);
                     break;
+                case EffectType.Push:
+                    ValidatePush(where, ability, errors);
+                    break;
+            }
+
+            if (ability.Effect.Type != EffectType.Push && ability.Effect.Position.HasValue)
+            {
+                errors.Add($"{where}.effect: 'position' is only used by a Push.");
+            }
+        }
+
+        private static void ValidatePush(string where, AbilityDefinition ability, List<string> errors)
+        {
+            var effect = ability.Effect;
+
+            if (!effect.Position.HasValue)
+            {
+                errors.Add($"{where}.effect: 'position' is required for a Push.");
+            }
+            else if (!Enum.IsDefined(typeof(PushPosition), effect.Position.Value))
+            {
+                errors.Add($"{where}.effect.position: '{effect.Position.Value}' is not a valid push position.");
+            }
+
+            if (effect.Hp != 0 || effect.Atk != 0)
+            {
+                errors.Add($"{where}.effect: 'hp' and 'atk' must be 0 for a Push (found hp {effect.Hp}, atk {effect.Atk}); a Push only moves its target.");
+            }
+
+            var type = ability.Target.Type;
+
+            if (type == TargetType.AllAllies || type == TargetType.AllEnemies || type == TargetType.AllCharacters)
+            {
+                errors.Add($"{where}.target.type: a Push needs a single target; '{type}' targets several units.");
             }
         }
 

@@ -40,6 +40,11 @@ namespace DesertFighters.Tests
             return $"{{ \"type\": \"Heal\", \"hp\": {hp} }}";
         }
 
+        public static string PushEffect(string position)
+        {
+            return $"{{ \"type\": \"Push\", \"position\": \"{position}\" }}";
+        }
+
         /// <summary>Loads character files the way the game does.</summary>
         public static CharacterRepository Load(params (string Name, string Json)[] files)
         {
