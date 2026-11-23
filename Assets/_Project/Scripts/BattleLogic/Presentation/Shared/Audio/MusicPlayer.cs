@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -9,20 +7,15 @@ namespace DesertFighters.Presentation
     /// <summary>Plays the music of the current situation. A random clip of the track is picked when the track starts and loops until another track is requested; the two sources crossfade.</summary>
     public sealed class MusicPlayer : MonoBehaviour
     {
-        [Serializable]
-        private struct MusicEntry
-        {
-            public MusicTrack track;
-            public AudioClip[] clips;
-        }
-
         [Header("Sources")]
         [SerializeField] private AudioSource sourceA;
         [SerializeField] private AudioSource sourceB;
 
         [Header("Music")]
-        [Tooltip("One entry per track. Each time the track starts, one of its clips is picked at random and loops.")]
-        [SerializeField] private List<MusicEntry> music = new List<MusicEntry>();
+        [Tooltip("Each time a track starts, one of its clips is picked at random and loops.")]
+        [SerializeField] private AudioClip[] menuClips;
+        [SerializeField] private AudioClip[] expeditionClips;
+        [SerializeField] private AudioClip[] bossClips;
         [SerializeField, Min(0.05f)] private float crossfadeSeconds = 1.75f;
 
         private MusicTrack? currentTrack;
@@ -43,9 +36,9 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            var clips = FindClips(track);
+            var clips = GetClips(track);
 
-            if (clips == null)
+            if (clips == null || clips.Length == 0)
             {
                 Debug.LogError($"MusicPlayer has no clips for music track '{track}'.");
                 return;
@@ -58,17 +51,19 @@ namespace DesertFighters.Presentation
             CrossfadeToAsync(clip, fadeSource.Token).Forget();
         }
 
-        private AudioClip[] FindClips(MusicTrack track)
+        private AudioClip[] GetClips(MusicTrack track)
         {
-            foreach (var entry in music)
+            switch (track)
             {
-                if (entry.track == track && entry.clips != null && entry.clips.Length > 0)
-                {
-                    return entry.clips;
-                }
+                case MusicTrack.Menu:
+                    return menuClips;
+                case MusicTrack.Expedition:
+                    return expeditionClips;
+                case MusicTrack.Boss:
+                    return bossClips;
+                default:
+                    return null;
             }
-
-            return null;
         }
 
         private void CancelFade()
@@ -85,6 +80,18 @@ namespace DesertFighters.Presentation
 
         private async UniTaskVoid CrossfadeToAsync(AudioClip clip, CancellationToken token)
         {
+            var (incoming, outgoing) = StartIncoming(clip);
+
+            if (await FadeAsync(incoming, outgoing, token))
+            {
+                return;
+            }
+
+            FinishCrossfade(incoming, outgoing);
+        }
+
+        private (AudioSource incoming, AudioSource outgoing) StartIncoming(AudioClip clip)
+        {
             var outgoing = active == null ? sourceB : active;
             var incoming = outgoing == sourceA ? sourceB : sourceA;
             active = incoming;
@@ -93,22 +100,31 @@ namespace DesertFighters.Presentation
             incoming.clip = clip;
             incoming.loop = true;
             incoming.Play();
+            return (incoming, outgoing);
+        }
 
-            var incomingStart = incoming.volume;
+        /// <summary>Returns true when cancelled.</summary>
+        private async UniTask<bool> FadeAsync(AudioSource incoming, AudioSource outgoing, CancellationToken token)
+        {
             var outgoingStart = outgoing.volume;
 
             for (var time = 0f; time < crossfadeSeconds; time += Time.unscaledDeltaTime)
             {
                 var t = time / crossfadeSeconds;
-                incoming.volume = Mathf.Lerp(incomingStart, 1f, t);
+                incoming.volume = t;
                 outgoing.volume = Mathf.Lerp(outgoingStart, 0f, t);
 
                 if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
                 {
-                    return;
+                    return true;
                 }
             }
 
+            return false;
+        }
+
+        private static void FinishCrossfade(AudioSource incoming, AudioSource outgoing)
+        {
             incoming.volume = 1f;
             outgoing.volume = 0f;
             outgoing.Stop();

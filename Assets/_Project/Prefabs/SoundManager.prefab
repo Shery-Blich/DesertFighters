@@ -749,8 +749,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.SoundManager
   mixer: {fileID: 24100000, guid: 8e6b4f40be6e62e4eb6b628d221e814a, type: 2}
-  musicVolumeParameter: MusicVolume
-  sfxVolumeParameter: SfxVolume
   musicPlayer: {fileID: 5988478045663998149}
   sfxPlayer: {fileID: 8815135705619550953}
 --- !u!1 &8621778863539744246
@@ -801,18 +799,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.MusicPlayer
   sourceA: {fileID: 4235429433888070213}
   sourceB: {fileID: 6512586652374979413}
-  music:
-  - track: 0
-    clips:
-    - {fileID: 8300000, guid: 7e2ee30d2141a394daa16fca73562a54, type: 3}
-    - {fileID: 8300000, guid: 813477396137225448418b9ec95be21a, type: 3}
-  - track: 1
-    clips:
-    - {fileID: 8300000, guid: 86b7b210b7cc4d04d9e3d19359abf887, type: 3}
-    - {fileID: 8300000, guid: 42e286b1d67ff424596527baea9debee, type: 3}
-  - track: 2
-    clips:
-    - {fileID: 8300000, guid: de583ba43c498df43bd2229fb95de1a6, type: 3}
+  menuClips:
+  - {fileID: 8300000, guid: 7e2ee30d2141a394daa16fca73562a54, type: 3}
+  - {fileID: 8300000, guid: 813477396137225448418b9ec95be21a, type: 3}
+  expeditionClips:
+  - {fileID: 8300000, guid: 86b7b210b7cc4d04d9e3d19359abf887, type: 3}
+  - {fileID: 8300000, guid: 42e286b1d67ff424596527baea9debee, type: 3}
+  bossClips:
+  - {fileID: 8300000, guid: de583ba43c498df43bd2229fb95de1a6, type: 3}
   crossfadeSeconds: 1.75
 --- !u!1 &8889013941259277342
 GameObject:
