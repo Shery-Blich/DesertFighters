@@ -15,6 +15,11 @@ namespace DesertFighters.Presentation
         [SerializeField] private GameObject rewardPanel;
         [SerializeField] private TMP_Text rewardLabel;
         [SerializeField] private Button rewardContinueButton;
+        [SerializeField] private Button[] rewardOptionButtons;
+        [SerializeField] private TMP_Text[] rewardOptionLabels;
+        [SerializeField] private string rewardPrompt = "Choose one fighter to recruit";
+        [SerializeField] private Color optionColor = Color.white;
+        [SerializeField] private Color selectedOptionColor = new Color(1f, 0.85f, 0.3f);
 
         [Header("Run end")]
         [SerializeField] private GameObject runEndPanel;
@@ -30,25 +35,56 @@ namespace DesertFighters.Presentation
         [TextArea]
         [SerializeField] private string defeatedMessage = "Expedition over. All your fighters are lost.";
 
-        public event Action ContinueClicked;
+        private readonly List<string> optionIds = new List<string>();
+        private int pickedIndex = -1;
+
+        public event Action<string> RewardPicked;
 
         public event Action MainMenuClicked;
 
         private void OnEnable()
         {
             rewardContinueButton.onClick.AddListener(OnContinueClicked);
+
+            for (var i = 0; i < rewardOptionButtons.Length; i++)
+            {
+                var index = i;
+                rewardOptionButtons[i].onClick.AddListener(() => Pick(index));
+            }
+
             mainMenuButton.onClick.AddListener(OnMainMenuClicked);
         }
 
         private void OnDisable()
         {
             rewardContinueButton.onClick.RemoveListener(OnContinueClicked);
+
+            foreach (var button in rewardOptionButtons)
+            {
+                button.onClick.RemoveAllListeners();
+            }
+
             mainMenuButton.onClick.RemoveListener(OnMainMenuClicked);
         }
 
         public void ShowReward(IReadOnlyList<string> characterIds)
         {
-            rewardLabel.text = $"Recruited:\n{string.Join(", ", characterIds)}";
+            rewardLabel.text = rewardPrompt;
+            optionIds.Clear();
+            optionIds.AddRange(characterIds);
+
+            for (var i = 0; i < rewardOptionButtons.Length; i++)
+            {
+                var active = i < characterIds.Count;
+                rewardOptionButtons[i].gameObject.SetActive(active);
+
+                if (active)
+                {
+                    rewardOptionLabels[i].text = characterIds[i];
+                }
+            }
+
+            Pick(-1);
             SetPanels(true, false);
         }
 
@@ -93,9 +129,23 @@ namespace DesertFighters.Presentation
             }
         }
 
+        private void Pick(int index)
+        {
+            pickedIndex = index;
+            rewardContinueButton.interactable = index >= 0;
+
+            for (var i = 0; i < rewardOptionButtons.Length; i++)
+            {
+                rewardOptionButtons[i].targetGraphic.color = i == index ? selectedOptionColor : optionColor;
+            }
+        }
+
         private void OnContinueClicked()
         {
-            ContinueClicked?.Invoke();
+            if (pickedIndex >= 0)
+            {
+                RewardPicked?.Invoke(optionIds[pickedIndex]);
+            }
         }
 
         private void OnMainMenuClicked()
@@ -103,7 +153,7 @@ namespace DesertFighters.Presentation
             MainMenuClicked?.Invoke();
         }
 
-        /// <summary>Back does what the open popup's button does.</summary>
+        /// <summary>Back does what the open popup's button does; the reward popup ignores it until a pick is made.</summary>
         private void OnBack()
         {
             if (runEndPanel.activeSelf)
