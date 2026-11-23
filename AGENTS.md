@@ -17,8 +17,9 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Character Editor and Map Editor tools, inspector drawers (Editor only) | `Assets/_Project/Scripts/Editor/` |
 | Character art: the catalog asset and the sprites | `Assets/_Project/Art/` (`CharacterArtCatalog.asset`, `Characters/`) |
 | EditMode tests and test helpers (`TestBattle`) | `Assets/_Project/Tests/EditMode/` |
-| The only scene | `Assets/Scenes/GameplayScene.unity` |
+| Scenes (MainMenu is build index 0, GameplayScene index 1) | `Assets/Scenes/MainMenu.unity`, `Assets/Scenes/GameplayScene.unity` |
 | Unit prefab | `Assets/_Project/Prefabs/UnitView.prefab` |
+| Audio (mixer, music, SFX), SoundManager, SettingsPanel and ConfirmPopup prefabs | `Assets/_Project/Audio/`, `Assets/_Project/Prefabs/` |
 | Newtonsoft DLL | `Assets/Plugins/NuGet/` |
 
 ## Which file to open
@@ -43,16 +44,23 @@ This file tells you where things are so you don't need to read the whole repo. F
 | One standalone battle: `Initialize` (called first by the run manager), `EnterSetup`, loading, start, the Setup/Running/Ended state, `BattleFinished` and `ContinueClicked` events | `BattleLogic/Presentation/Battle/BattleController.cs`, `Presentation/Enums/BattleStateEnum.cs` |
 | Lineups (player lineup from the expedition, enemy ids or roll, arranged order) | `BattleLogic/Presentation/Battle/Lineups.cs` |
 | Owned characters, bench, saved lineup, Win/Lose, is-over | `Data/Entities/OwnedCharacter.cs`, `Data/Entities/Roster.cs`, `Data/Entities/Expedition.cs` |
-| The characters save data (lineup + bench ids, kept across maps and runs) and reading, writing and deleting `Characters.json` | `Data/Entities/SavedCharacters.cs`, `Data/Accessors/SavedCharactersAccessor.cs` |
-| The run manager: expedition, starting list and draw, map and node clicks, battle result, save and resume, victory, `skipMap`, Restart | `BattleLogic/Presentation/ExpeditionController.cs` |
+| The party save data (lineup + bench ids, last finished run id, the run-end merge rule) and reading and writing `Characters.json` | `Data/Entities/SavedCharacters.cs`, `Data/Accessors/SavedCharactersAccessor.cs`, `Data/Enums/RunEndEnum.cs` |
+| The expedition party save (departed, lineup, bench, run id) and `Expedition.json` | `Data/Entities/ExpeditionSave.cs`, `Data/Accessors/ExpeditionSaveAccessor.cs` |
+| The save orchestration (the three accessors, resume and discard rules, run id, the run-end merge and write order; engine-free, takes the folder path) | `Data/Accessors/RunSaves.cs` |
+| The run manager: maps list and browse/run phases, Go, expedition, starting list and draw, map and node clicks, battle result, calls `RunSaves` for the saves, resume, run end, leave, music requests, `skipMap` | `BattleLogic/Presentation/ExpeditionController.cs`, `Presentation/Enums/ExpeditionPhaseEnum.cs` |
+| The main menu (Go, Settings, quit confirm, menu music) | `BattleLogic/Presentation/MainMenuController.cs` |
+| Music and sound effects (singleton in MainMenu only and volumes: `SoundManager`; music table, crossfade, clip pick: `MusicPlayer`; SFX cues and source pool: `SfxPlayer`), button click (every button is a `UIButton`, which plays the click) | `BattleLogic/Presentation/Shared/Audio/SoundManager.cs`, `Shared/Audio/MusicPlayer.cs`, `Shared/Audio/SfxPlayer.cs`, `Shared/UI/UIButton.cs`, `Presentation/Enums/MusicTrackEnum.cs`, `Presentation/Enums/SfxCueEnum.cs` |
+| The Back key (Escape), its handler stack, and the shared on-screen Back button | `BattleLogic/Presentation/Shared/BackNavigation.cs`, `Shared/UI/BackButton.cs` |
+| Settings panel, yes/no confirm popup | `BattleLogic/Presentation/Shared/UI/SettingsPanel.cs`, `Shared/UI/ConfirmPopup.cs` |
+| The map selection bar (previous, Go, next) | `BattleLogic/Presentation/Map/MapSelectionBar.cs` |
 | Map JSON fields, node types and their rules | `Data/Entities/Map/MapDefinition.cs`, `Data/Entities/Map/MapNodeDefinition.cs`, `Data/Entities/Map/MapEnemyDefinition.cs` (an enemy in a node lineup: character, bonus ATK and HP), `Enums/MapNodeTypeEnum.cs` |
 | Map parsing, id from file name, plain unknown-field messages | `Data/Accessors/Map/MapLoader.cs` |
 | Map validation rules and messages | `Data/MapValidator.cs` |
 | Where the player is on the map, node states, the run data (map id, current node, cleared nodes; data only) | `Data/Entities/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |
 | Reading, writing and deleting the map progress file (`MapProgress.json`) | `Data/Accessors/Map/MapRunAccessor.cs` |
-| Showing the map (node views, lines, states, the list of node type to `MapNodeView` variant prefab) | `BattleLogic/Presentation/Map/MapController.cs` |
-| The reward and run-end popups and the editable run-end messages (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
-| Which run ending a popup shows (Extracted, BossDefeated, Defeated) | `BattleLogic/Presentation/Enums/RunEndEnum.cs` |
+| Showing the map (builds every map once, switching toggles them, preview, node views, lines, states, the list of node type to `MapNodeView` variant prefab) | `BattleLogic/Presentation/Map/MapController.cs` |
+| The reward and run-end popups (Main Menu button) and the editable run-end messages (shown over the map or the battle; own canvas and prefab) | `BattleLogic/Presentation/ExpeditionPopupsController.cs` |
+| How a run ended (Extracted, BossDefeated, Defeated, Left): picks the run-end popup message and the party merge rule | `Data/Enums/RunEndEnum.cs` |
 | One node on the map (position, state badges, its type visual and player visual, set in the prefab variant) | `BattleLogic/Presentation/Map/MapNodeView.cs` |
 | The line between two nodes | `BattleLogic/Presentation/Map/MapConnectionLine.cs` |
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/Battle/Input/Lineup/LineupChangeApplier.cs` |
@@ -72,13 +80,13 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Character files on disk, name checks, validating the edited character among all files | `Editor/CharacterStore.cs` |
 | Art catalog entries as the form edits them | `Editor/CharacterArtStore.cs` |
 | Writing a map back to JSON | `Data/Accessors/Map/MapWriter.cs` |
-| The Map Editor window (list, dirty, save, Ctrl+S, rename, delete, Play: sets `mapFile` and deletes `MapProgress.json`) | `Editor/MapEditorWindow.cs` |
+| The Map Editor window (list, dirty, save, Ctrl+S, rename, delete, Play: sets the debug `startMap` and deletes `MapProgress.json`) | `Editor/MapEditorWindow.cs` |
 | Map files on disk, name checks, validating the edited map against the character files, node looks (prefab colors, icons, visible size) and the overlay canvas scaler read from the prefabs | `Editor/MapStore.cs` |
 | Map Editor canvas (nodes, links, select, drag, context menus, copy/paste) | `Editor/MapCanvas.cs` |
 | Map Editor forms (map fields in the right pane, node fields and enemy lineup with bonuses in the popup) | `Editor/MapNodeForm.cs` |
 | Map Editor node popup (opened from right-click, Edit node) | `Editor/MapNodePopup.cs` |
 | Map Editor devices (Tablet, Old phone, Modern phone): each device's visible area, the shared safe area, clamping node positions | `Editor/MapDevices.cs` |
-| Hint under empty lists, warning for entries that are not character files (starting list) | `Editor/ExpeditionControllerEditor.cs` |
+| Hint under empty lists, warning for entries that are not character files (starting list) or map files (maps list) | `Editor/ExpeditionControllerEditor.cs` |
 
 ## Rules
 
@@ -91,12 +99,12 @@ This file tells you where things are so you don't need to read the whole repo. F
 - **Presentation has no game logic.** It only displays the values the commands carry. Damage, targets and winners are decided in Simulation.
 - **Unit prefab layout:** `UnitView` (root) > `Visual` (holds `UnitAnimation`, the code animations) > `GFX` (art-owned) > `Body` (sprite renderer written by code). Never add art or change transforms outside `GFX` by hand; code never writes `GFX`. See `ARCHITECTURE.md` "Unit prefab layout".
 - **One unit type, behavior from data.** No per-character classes. A new target or effect is one enum value plus one `case` (in `TargetSelector` or `AbilityResolver`).
-- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController` and, in `skipMap` mode, the enemy roll in `Lineups`. Never iterate a dictionary or hash set in a way that affects gameplay order.
+- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController` and, in `skipMap` mode, the enemy roll in `Lineups`. Music clip picks in `MusicPlayer` are random too, but that is presentation only and never touches the simulation. Never iterate a dictionary or hash set in a way that affects gameplay order.
 - **Commands are typed classes in `BattleCommands.cs`.** Don't turn them into a generic or flat event shape.
 
 **Folders**
 - **Folder rule (`Scripts/`):** `Data/`, `Editor/` plus `BattleLogic/` (holding `Simulation/` and `Presentation/`). One folder per assembly, and a layer folder may group a feature into its own subfolder (e.g. `Presentation/Map/`). `Data/` is split into `Data/Entities/` (data classes) and `Accessors/` (loading, parsing, writing and saving data); each may group a feature like `Map/` (e.g. `Data/Entities/Map/`, `Data/Accessors/Map/`). The validators, `NamedEnumConverter` and `Enums/` stay at the Data root. No folder may hold a single script.
-- **Presentation folders follow who uses whom:** the root holds the run manager (`ExpeditionController`, its popups) and `Enums/`. `Shared/` (camera fitter, team colours) and `Shared/UI/` (HUD, press animation) hold what any folder may use. `Map/`. `Battle/` holds one battle (controller, board, lineups) and three areas: `Characters/` (the unit itself: view, views controller, art catalog, with `Overlays/` for hit popups and the ability window), `Feedback/` (everything that animates the battle: the effects hub, particles, freeze frame, ability lunges, deaths, with `Animations/` for `UnitAnimation` and its parts and `Clash/` for the clash) and `Input/` (the player's finger: unit selection, the pointer finder, with `Lineup/` for arranging the lineup and `Lineup/Sidebar/` for the bench and its cards). A class may use its own folder, the folders above it, its subfolders and `Shared/`. Between sibling areas, use goes one way and never back: `Input/` uses `Characters/` and `Feedback/`, and neither of them uses `Input/`. The one two-way link is `UnitView` holding its `UnitAnimation` while the effects animate units through `UnitView`. Keep folders small (about five scripts). These are folders only: still one Presentation assembly and one namespace.
+- **Presentation folders follow who uses whom:** the root holds the run manager (`ExpeditionController`, its popups), the main menu controller and `Enums/`. `Shared/` (camera fitter, team colours, back navigation), `Shared/UI/` (HUD, press animation, settings panel, confirm popup) and `Shared/Audio/` (sound manager, click sound) hold what any folder may use. `Map/`. `Battle/` holds one battle (controller, board, lineups) and three areas: `Characters/` (the unit itself: view, views controller, art catalog, with `Overlays/` for hit popups and the ability window), `Feedback/` (everything that animates the battle: the effects hub, particles, freeze frame, ability lunges, deaths, with `Animations/` for `UnitAnimation` and its parts and `Clash/` for the clash) and `Input/` (the player's finger: unit selection, the pointer finder, with `Lineup/` for arranging the lineup and `Lineup/Sidebar/` for the bench and its cards). A class may use its own folder, the folders above it, its subfolders and `Shared/`. Between sibling areas, use goes one way and never back: `Input/` uses `Characters/` and `Feedback/`, and neither of them uses `Input/`. The one two-way link is `UnitView` holding its `UnitAnimation` while the effects animate units through `UnitView`. Keep folders small (about five scripts). These are folders only: still one Presentation assembly and one namespace.
 - **Enums go in their layer's `Enums/` folder, one enum per file** (`*Enum.cs`), inside the layer's namespace. Commands stay grouped in `BattleCommands.cs`.
 
 **Data and validation**
@@ -104,6 +112,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 - **No C# records or init-only properties.** Unity's BCL lacks `IsExternalInit`.
 
 **Code style**
+- New buttons use `UIButton`, not `Button`.
 - Match the surrounding code:
   - Braces on new lines and `var`.
   - `UPPER_SNAKE` constants.
