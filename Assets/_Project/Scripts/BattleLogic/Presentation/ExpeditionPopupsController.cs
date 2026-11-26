@@ -67,7 +67,7 @@ namespace DesertFighters.Presentation
             mainMenuButton.onClick.RemoveListener(OnMainMenuClicked);
         }
 
-        public void ShowReward(IReadOnlyList<string> characterIds)
+        public void ShowReward(IReadOnlyList<string> characterIds, CharacterRepository repository)
         {
             rewardLabel.text = rewardPrompt;
             optionIds.Clear();
@@ -80,7 +80,8 @@ namespace DesertFighters.Presentation
 
                 if (active)
                 {
-                    rewardOptionLabels[i].text = characterIds[i];
+                    var id = characterIds[i];
+                    rewardOptionLabels[i].text = repository.Contains(id) ? repository.Get(id).DisplayName : id;
                 }
             }
 

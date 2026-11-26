@@ -46,6 +46,8 @@ namespace DesertFighters.Presentation
 
         [Header("Feedback")]
         [SerializeField] private BattleFeedbackController feedback;
+        [Tooltip("Show the ability text over a unit when its ability triggers in battle.")]
+        [SerializeField] private bool showAbilityWindows;
 
         private readonly List<UnitView> allViews = new List<UnitView>();
         private float stepsPerSecond = 2f;
@@ -466,7 +468,7 @@ namespace DesertFighters.Presentation
             abilityDelay = 0f;
             var description = view != null ? view.GetAbilityDescription(command.Trigger) : null;
 
-            if (!string.IsNullOrEmpty(description))
+            if (showAbilityWindows && !string.IsNullOrEmpty(description))
             {
                 // A unit that already showed an ability this battle reads faster.
                 var repeat = !unitsShownAbility.Add(command.SourceId);
