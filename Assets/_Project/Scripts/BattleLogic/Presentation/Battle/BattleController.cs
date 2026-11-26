@@ -42,6 +42,9 @@ namespace DesertFighters.Presentation
         private IReadOnlyList<MapEnemyDefinition> enemies = new List<MapEnemyDefinition>();
         private BattleState state = BattleState.Setup;
 
+        /// <summary>The characters loaded for the current battle; null until a battle is set up.</summary>
+        public CharacterRepository Characters { get; private set; }
+
         /// <summary>Playback reached the result. The enemy ids are the characters a win gains. The expedition may change during the event.</summary>
         public event Action<BattleResult, IReadOnlyList<string>> BattleFinished;
 
@@ -195,6 +198,7 @@ namespace DesertFighters.Presentation
                 return null;
             }
 
+            Characters = repository;
             var lineupError = lineups.Prepare(expedition, enemyIds, repository, enemyCapacity) ?? board.ValidateLayout();
 
             if (lineupError != null)

@@ -323,7 +323,7 @@ namespace DesertFighters.Presentation
         {
             if (result == BattleResult.PlayerWins)
             {
-                popups.ShowReward(enemyCharacterIds);
+                popups.ShowReward(enemyCharacterIds, battleController.Characters);
                 return;
             }
 
