@@ -34,5 +34,31 @@ namespace DesertFighters.Data
         {
             return byId[id];
         }
+
+        /// <summary>The non-blank ability descriptions of a character, in order.</summary>
+        public IReadOnlyList<string> GetAbilityDescriptions(string characterId)
+        {
+            return GetAbilityDescriptions(Get(characterId));
+        }
+
+        public static IReadOnlyList<string> GetAbilityDescriptions(CharacterDefinition definition)
+        {
+            var descriptions = new List<string>();
+
+            if (definition.Abilities == null)
+            {
+                return descriptions;
+            }
+
+            foreach (var ability in definition.Abilities)
+            {
+                if (!string.IsNullOrWhiteSpace(ability.Description))
+                {
+                    descriptions.Add(ability.Description);
+                }
+            }
+
+            return descriptions;
+        }
     }
 }

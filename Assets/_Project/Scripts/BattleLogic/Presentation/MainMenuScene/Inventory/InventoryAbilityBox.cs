@@ -42,7 +42,7 @@ namespace DesertFighters.Presentation
         {
             nameLabel.text = definition != null ? definition.DisplayName : characterId;
             statsLabel.text = definition != null ? $"HP {definition.Hp} / ATK {definition.Atk}" : string.Empty;
-            var text = definition != null ? AbilityText.Join(definition.Abilities, "\n\n") : string.Empty;
+            var text = definition != null ? string.Join("\n\n", CharacterRepository.GetAbilityDescriptions(definition)) : string.Empty;
             textLabel.text = text.Length > 0 ? text : noAbility;
             ApplyLayout(true);
         }
