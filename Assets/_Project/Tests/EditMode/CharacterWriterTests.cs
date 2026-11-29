@@ -114,21 +114,6 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void GetDefinitionOrPlaceholder_ReturnsTheFileCharacter_OrTheIdWithZeroStats()
-        {
-            var repository = TestBattle.Repository(TestBattle.Character("queen", 7, 3));
-
-            Assert.AreEqual(7, repository.GetDefinitionOrPlaceholder("queen").Hp);
-
-            var placeholder = repository.GetDefinitionOrPlaceholder("ghost");
-
-            Assert.AreEqual("ghost", placeholder.Id);
-            Assert.AreEqual("ghost", placeholder.DisplayName);
-            Assert.AreEqual(0, placeholder.Hp);
-            Assert.AreEqual(0, placeholder.Atk);
-        }
-
-        [Test]
         public void TryParse_OpensAnInvalidButReadableFile_AndReportsAnUnreadableOne()
         {
             var readable = CharacterLoader.TryParse("a.json", "{ \"displayName\": \"A\", \"hp\": 0, \"atk\": 1 }", out var character, out _);

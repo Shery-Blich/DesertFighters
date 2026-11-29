@@ -176,5 +176,20 @@ namespace DesertFighters.Tests
             Assert.IsFalse(repository.Contains("good"));
             Assert.IsFalse(repository.Contains("bad"));
         }
+
+        [Test]
+        public void GetDefinitionOrPlaceholder_ReturnsTheFileCharacter_OrTheIdWithZeroStats()
+        {
+            var repository = TestBattle.Repository(TestBattle.Character("queen", 7, 3));
+
+            Assert.AreEqual(7, repository.GetDefinitionOrPlaceholder("queen").Hp);
+
+            var placeholder = repository.GetDefinitionOrPlaceholder("ghost");
+
+            Assert.AreEqual("ghost", placeholder.Id);
+            Assert.AreEqual("ghost", placeholder.DisplayName);
+            Assert.AreEqual(0, placeholder.Hp);
+            Assert.AreEqual(0, placeholder.Atk);
+        }
     }
 }
