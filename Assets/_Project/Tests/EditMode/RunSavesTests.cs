@@ -140,7 +140,7 @@ namespace DesertFighters.Tests
             saves.BeginRun();
 
             Assert.AreEqual(new[] { "d", "a" }, saves.Expedition.Lineup.Select(unit => unit.CharacterId));
-            CollectionAssert.AreEquivalent(new[] { "e", "b" }, saves.Expedition.Roster.Bench.Select(unit => unit.CharacterId));
+            Assert.AreEqual(new[] { "e", "b" }, saves.Expedition.Roster.Bench.Select(unit => unit.CharacterId));
         }
 
         [Test]

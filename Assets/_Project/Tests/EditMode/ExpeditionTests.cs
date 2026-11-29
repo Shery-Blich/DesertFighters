@@ -143,6 +143,14 @@ namespace DesertFighters.Tests
         }
 
         [Test]
+        public void Expedition_Restore_KeepsTheGivenBenchOrder()
+        {
+            var expedition = Expedition.Restore(new[] { "Fox" }, new[] { "Hyena", "Eagle", "Karakal" });
+
+            Assert.AreEqual(new[] { "Hyena", "Eagle", "Karakal" }, Ids(expedition.Roster.Bench));
+        }
+
+        [Test]
         public void Expedition_Restore_RestoresLineupAndBench()
         {
             var expedition = Expedition.Restore(new[] { "FennecFox", "Karakal" }, new[] { "Eagle" });
