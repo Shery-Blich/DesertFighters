@@ -67,6 +67,7 @@ namespace DesertFighters.Presentation
         private readonly List<SidebarCard> sidebarCards = new List<SidebarCard>();
         private readonly Dictionary<CharacterCard, int> positions = new Dictionary<CharacterCard, int>();
         private readonly List<string> party = new List<string>();
+        private readonly List<int> listed = new List<int>();
         private readonly StringBuilder builder = new StringBuilder();
         private readonly Vector3[] corners = new Vector3[4];
 
@@ -81,6 +82,7 @@ namespace DesertFighters.Presentation
         private bool scrolling;
         private int dragPosition;
         private int dragSlot;
+        private int ghostPosition = -1;
         private RectTransform proxyScaler;
         private CharacterCard proxy;
 
@@ -172,6 +174,7 @@ namespace DesertFighters.Presentation
 
             selectedPosition = -1;
             dragging = false;
+            ghostPosition = -1;
             expeditionArea.SetActive(select);
             goButton.gameObject.SetActive(select);
             gameObject.SetActive(true);
@@ -229,7 +232,7 @@ namespace DesertFighters.Presentation
                 selectedPosition = -1;
             }
 
-            var listed = new List<int>();
+            listed.Clear();
 
             for (var position = 0; position < party.Count; position++)
             {
@@ -239,7 +242,7 @@ namespace DesertFighters.Presentation
                 }
             }
 
-            RefreshSidebar(listed);
+            RefreshSidebar();
             sidebarTitle.text = string.Format(sidebarTitleFormat, listed.Count);
 
             for (var i = 0; i < slotViews.Length; i++)
@@ -252,30 +255,65 @@ namespace DesertFighters.Presentation
             RefreshAbilityBox();
         }
 
-        private void RefreshSidebar(List<int> listed)
+        private void RefreshSidebar()
         {
             positions.Clear();
+            var ghostIndex = ghostPosition >= 0 ? GhostIndex() : -1;
+            var count = listed.Count + (ghostIndex >= 0 ? 1 : 0);
 
-            while (sidebarCards.Count < listed.Count)
+            while (sidebarCards.Count < count)
             {
                 sidebarCards.Add(CreateSidebarCard());
             }
 
+            var listedIndex = 0;
+
             for (var i = 0; i < sidebarCards.Count; i++)
             {
                 var entry = sidebarCards[i];
-                entry.Cell.gameObject.SetActive(i < listed.Count);
+                entry.Cell.gameObject.SetActive(i < count);
 
-                if (i >= listed.Count)
+                if (i >= count)
                 {
                     continue;
                 }
 
-                positions[entry.Card] = listed[i];
-                Describe(listed[i], out var displayName, out var hp, out var atk, out _);
+                var preview = i == ghostIndex;
+                var position = preview ? ghostPosition : listed[listedIndex++];
+                Describe(position, out var displayName, out var hp, out var atk, out _);
+                entry.Card.SetSelected(!preview && position == selectedPosition);
+
+                if (preview)
+                {
+                    entry.Card.BindPreview(displayName, hp, atk);
+                    continue;
+                }
+
+                positions[entry.Card] = position;
                 entry.Card.TakesInput = true;
                 entry.Card.Bind(displayName, hp, atk);
-                entry.Card.SetSelected(listed[i] == selectedPosition);
+            }
+        }
+
+        /// <summary>The ghost lands in party order, like a card sent back to the sidebar.</summary>
+        private int GhostIndex()
+        {
+            var index = 0;
+
+            while (index < listed.Count && listed[index] < ghostPosition)
+            {
+                index++;
+            }
+
+            return index;
+        }
+
+        private void SetGhost(int position)
+        {
+            if (ghostPosition != position)
+            {
+                ghostPosition = position;
+                RefreshSidebar();
             }
         }
 
@@ -576,7 +614,9 @@ namespace DesertFighters.Presentation
                 slotViews[i].SetHighlighted(i == target);
             }
 
-            sidebarHighlight.SetActive(target < 0 && IsOverSidebar(eventData.position));
+            var overSidebar = target < 0 && IsOverSidebar(eventData.position);
+            sidebarHighlight.SetActive(overSidebar);
+            SetGhost(overSidebar && dragSlot >= 0 ? dragPosition : -1);
         }
 
         private void EndDrag(PointerEventData eventData)
@@ -612,6 +652,7 @@ namespace DesertFighters.Presentation
 
             sidebarHighlight.SetActive(false);
             dragging = false;
+            SetGhost(-1);
         }
 
         private int FindSlot(Vector2 screenPosition)
