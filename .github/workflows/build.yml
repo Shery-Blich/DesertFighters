@@ -68,12 +68,29 @@ jobs:
           sudo swapon /swapfile
           free -h
 
-      # The repo keeps DLLs, art and audio in Git LFS; without this the runner gets pointer files and DOTween fails to compile.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-          lfs: true
+
+      # The repo keeps DLLs, art and audio in Git LFS. They are cached by object id so unchanged files aren't downloaded again.
+      # Without them the runner has pointer files and DOTween fails to compile.
+      - name: List LFS files
+        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: lfs-
+
+      # Checkout dropped its credentials and the repo is private, so authenticate this one command.
+      - name: Pull LFS files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" lfs pull
 
       # Hashed before the steps below edit Packages/Assets, so it reflects the committed project.
       # Each target has its own cache: the WebGL and Android Library folders differ.
