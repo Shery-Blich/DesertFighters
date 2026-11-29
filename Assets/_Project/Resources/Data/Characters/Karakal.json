@@ -1,19 +1,19 @@
 {
     "displayName": "Carakal",
     "class": "Attacker",
-    "hp": 4,
-    "atk": 3,
+    "hp": 5,
+    "atk": 2,
     "abilities": [
         {
-            "trigger": "OnBattleStart",
+            "trigger": "OnAttack",
             "target": {
-                "type": "LastEnemy"
+                "type": "LastAlly"
             },
             "effect": {
                 "type": "Damage",
-                "hp": 3
+                "hp": 2
             },
-            "description": "Battle start: deal 3 damage to the last enemy."
+            "description": "Before Attack: Deal 2 damage to the last enemy"
         }
     ]
 }

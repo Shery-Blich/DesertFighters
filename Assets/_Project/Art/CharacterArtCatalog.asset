@@ -15,47 +15,62 @@ MonoBehaviour:
   <UnitHeight>k__BackingField: 1.5
   <Entries>k__BackingField:
   - <Character>k__BackingField: {fileID: 4900000, guid: 19c1960615222724cba6be37fbb8192d, type: 3}
-    <Sprite>k__BackingField: {fileID: -4869219295848505169, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 4d7bb2705181585409165d6af64ad8b2, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
   - <Character>k__BackingField: {fileID: 4900000, guid: 956c663bec69fef4ab3ab4be71c00e6b, type: 3}
-    <Sprite>k__BackingField: {fileID: -8505579741359233612, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 17bb2fb9bceefec41adb50b80183a497, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
   - <Character>k__BackingField: {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
-    <Sprite>k__BackingField: {fileID: 997365636297677054, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: b8e2eb8294d70864c83edf0e55281f9d, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
   - <Character>k__BackingField: {fileID: 4900000, guid: 97b4bfd758c00e648922f82e2b23934a, type: 3}
-    <Sprite>k__BackingField: {fileID: -1298491883673308755, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: df3f9b123418751458b791db99e3d2bc, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: -0.03, y: 0.72}
   - <Character>k__BackingField: {fileID: 4900000, guid: ee9edda3c367d2c47886f32abcedce66, type: 3}
-    <Sprite>k__BackingField: {fileID: -4494423148278432579, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 3735bffcebb5a414eb16de5ef4c4bd8c, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
   - <Character>k__BackingField: {fileID: 4900000, guid: c4fa3bdb116759f4d971a23e7ddbe839, type: 3}
-    <Sprite>k__BackingField: {fileID: 7911616743638390229, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 418d91e638a8d154dbefb95d82a5c160, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
   - <Character>k__BackingField: {fileID: 4900000, guid: 6e2a20786a0711040b0adf0c5d73b031, type: 3}
-    <Sprite>k__BackingField: {fileID: 2647899433219311525, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 2ab5cb60b86988b4b88aace62a12475d, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.76}
   - <Character>k__BackingField: {fileID: 4900000, guid: b09a2c6f3f14d394785678cd4ce7428d, type: 3}
-    <Sprite>k__BackingField: {fileID: 9095987464116625225, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: f7e0ca2f36819bd4791733bf9a6db2db, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
   - <Character>k__BackingField: {fileID: 4900000, guid: 4c7ba5e5031a7234cb9041e67ea4f499, type: 3}
-    <Sprite>k__BackingField: {fileID: -6434117940962666641, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: c159b1036afb52448a52680f3057b598, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.75}
+  - <Character>k__BackingField: {fileID: 4900000, guid: 3e0a1324e1584404184886fa83de8d31, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: b420827f68fcf0f4f9ae7c5fdc071311, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 1
+    <Offset>k__BackingField: {x: 0, y: 0.75}
+  - <Character>k__BackingField: {fileID: 4900000, guid: 4c156031f0657f54dbd152b667728e2e, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 2fb4c95d1e632844cacbef3adb8674a6, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 1
+    <Offset>k__BackingField: {x: 0, y: 0.75}
+  - <Character>k__BackingField: {fileID: 4900000, guid: 08646dc179250784c9f2a32085bba8a3, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 0d242f4470532ac4999f7650d08a4019, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 1
+    <Offset>k__BackingField: {x: 0, y: 0.75}
