@@ -122,7 +122,7 @@ namespace DesertFighters.Presentation
 
             foreach (var ability in abilities)
             {
-                if (!string.IsNullOrEmpty(ability.Description))
+                if (AbilityText.HasText(ability))
                 {
                     abilityDescriptions.Add(ability.Description);
                     abilityTriggers.Add(ability.Trigger);

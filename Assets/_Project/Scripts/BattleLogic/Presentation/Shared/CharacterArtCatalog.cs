@@ -57,5 +57,17 @@ namespace DesertFighters.Presentation
             entry = null;
             return false;
         }
+
+        /// <summary>Like TryGetEntry, but a missing catalog (no art wanted) finds nothing.</summary>
+        public static bool TryFind(CharacterArtCatalog catalog, string characterId, out Entry entry)
+        {
+            if (catalog == null)
+            {
+                entry = null;
+                return false;
+            }
+
+            return catalog.TryGetEntry(characterId, out entry);
+        }
     }
 }

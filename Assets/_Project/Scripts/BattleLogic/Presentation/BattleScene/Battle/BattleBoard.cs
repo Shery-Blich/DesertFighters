@@ -686,7 +686,7 @@ namespace DesertFighters.Presentation
 
         private CharacterArtCatalog.Entry FindArt(string characterId)
         {
-            return artCatalog != null && artCatalog.TryGetEntry(characterId, out var entry) ? entry : null;
+            return CharacterArtCatalog.TryFind(artCatalog, characterId, out var entry) ? entry : null;
         }
 
         private static string FormatClass(CharacterClass? characterClass)

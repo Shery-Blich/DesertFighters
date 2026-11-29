@@ -1,4 +1,3 @@
-using System.Text;
 using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
@@ -17,7 +16,6 @@ namespace DesertFighters.Presentation
         private readonly string hint;
         private readonly string noAbility;
         private readonly float minHeight;
-        private readonly StringBuilder builder = new StringBuilder();
 
         public InventoryAbilityBox(LayoutElement layout, RectTransform content, TMP_Text nameLabel, TMP_Text statsLabel, TMP_Text textLabel, string hint, string noAbility, float minHeight)
         {
@@ -44,26 +42,9 @@ namespace DesertFighters.Presentation
         {
             nameLabel.text = definition != null ? definition.DisplayName : id;
             statsLabel.text = definition != null ? $"HP {definition.Hp} / ATK {definition.Atk}" : string.Empty;
-            textLabel.text = Descriptions(definition);
+            var text = definition != null ? AbilityText.Join(definition.Abilities, "\n\n") : string.Empty;
+            textLabel.text = text.Length > 0 ? text : noAbility;
             Finish(true);
-        }
-
-        private string Descriptions(CharacterDefinition definition)
-        {
-            builder.Clear();
-
-            if (definition != null)
-            {
-                foreach (var ability in definition.Abilities)
-                {
-                    if (!string.IsNullOrWhiteSpace(ability.Description))
-                    {
-                        builder.Append(builder.Length > 0 ? "\n\n" : string.Empty).Append(ability.Description);
-                    }
-                }
-            }
-
-            return builder.Length > 0 ? builder.ToString() : noAbility;
         }
 
         private void Finish(bool showTitle)
