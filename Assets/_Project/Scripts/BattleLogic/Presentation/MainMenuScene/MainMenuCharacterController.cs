@@ -7,7 +7,7 @@ using UnityEngine;
 namespace DesertFighters.Presentation
 {
     /// <summary>What the main menu knows about the player's party: the saves, the default crew for a new or emptied party, the lockout after losing everyone, and the party as the inventory shows it. The controller only asks.</summary>
-    public sealed class MainMenuParty
+    public sealed class MainMenuCharacterController
     {
         private readonly RunSaves saves;
         private readonly IReadOnlyList<string> defaultCrewIds;
@@ -17,7 +17,7 @@ namespace DesertFighters.Presentation
         private CharacterRepository characters;
 
         /// <summary>The default crew ids come from the character files named in the scene; when none are named, a random few are picked from all characters.</summary>
-        public MainMenuParty(string saveFolder, IReadOnlyList<string> defaultCrewIds, int randomCrewCount, TimeSpan lockout)
+        public MainMenuCharacterController(string saveFolder, IReadOnlyList<string> defaultCrewIds, int randomCrewCount, TimeSpan lockout)
         {
             saves = new RunSaves(saveFolder);
             this.defaultCrewIds = defaultCrewIds;

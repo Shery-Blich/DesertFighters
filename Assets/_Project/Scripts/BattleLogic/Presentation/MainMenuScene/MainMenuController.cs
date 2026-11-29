@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The main menu: Go, Inventory, Settings and the menu music. Go resumes a run in progress or opens the inventory to pick the crew. It gives the default crew to a new player and, after the lockout, to one who lost everything. The party, the saves and the lockout live in MainMenuParty; the gameplay scene decides between resuming and browsing.</summary>
+    /// <summary>The main menu: Go, Inventory, Settings and the menu music. Go resumes a run in progress or opens the inventory to pick the crew. It gives the default crew to a new player and, after the lockout, to one who lost everything. The party, the saves and the lockout live in MainMenuCharacterController; the gameplay scene decides between resuming and browsing.</summary>
     public sealed class MainMenuController : MonoBehaviour
     {
         private const string GAMEPLAY_SCENE = "GameplayScene";
@@ -37,7 +37,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private string quitYesLabel = "Quit";
         [SerializeField] private string quitNoLabel = "Cancel";
 
-        private MainMenuParty party;
+        private MainMenuCharacterController party;
         private string goLabelText;
         private bool loading;
 
@@ -46,7 +46,7 @@ namespace DesertFighters.Presentation
         private void Awake()
         {
             var crewIds = defaultCrew.Where(asset => asset != null).Select(asset => asset.name).ToList();
-            party = new MainMenuParty(Application.persistentDataPath, crewIds, randomCrewCount, Lockout);
+            party = new MainMenuCharacterController(Application.persistentDataPath, crewIds, randomCrewCount, Lockout);
             goLabelText = goLabel.text;
         }
 
