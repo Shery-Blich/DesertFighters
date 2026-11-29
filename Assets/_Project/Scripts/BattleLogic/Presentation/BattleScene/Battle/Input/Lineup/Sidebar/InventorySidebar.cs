@@ -25,14 +25,14 @@ namespace DesertFighters.Presentation
         [SerializeField] private LineupDragInput arranger;
 
         private readonly Vector3[] parentCorners = new Vector3[4];
-        private readonly List<CharacterCard> cards = new List<CharacterCard>();
-        private readonly Dictionary<CharacterCard, OwnedCharacter> entries = new Dictionary<CharacterCard, OwnedCharacter>();
+        private readonly List<int> listedKeys = new List<int>();
+        private readonly List<CharacterInfo> listedInfos = new List<CharacterInfo>();
+        private CharacterCardList cards;
         private Roster roster;
         private CharacterRepository repository;
         private CardProxy proxy;
         private OwnedCharacter ghost;
         private int draggedInstanceId = -1;
-        private readonly ScrollDragRouter scrollRouter = new ScrollDragRouter();
         private bool available;
         private bool open = true;
 
@@ -51,11 +51,12 @@ namespace DesertFighters.Presentation
 
         private void OnDestroy()
         {
-            foreach (var card in cards)
+            if (cards != null)
             {
-                card.DragStarted -= OnCardDragStarted;
-                card.Dragged -= OnCardDragged;
-                card.DragEnded -= OnCardDragEnded;
+                cards.DragStarted -= OnCardDragStarted;
+                cards.Dragged -= OnCardDragged;
+                cards.DragEnded -= OnCardDragEnded;
+                cards.Dispose();
             }
         }
 
@@ -125,9 +126,8 @@ namespace DesertFighters.Presentation
         public void BeginProxy(OwnedCharacter entry, Vector2 screenPosition)
         {
             proxy ??= new CardProxy(cardPrefab, canvas.transform, ((RectTransform)cardPrefab.transform).sizeDelta);
-            var known = repository.Contains(entry.CharacterId);
-            var definition = known ? repository.Get(entry.CharacterId) : null;
-            proxy.Show(known ? definition.DisplayName : entry.CharacterId, known ? definition.Hp : 0, known ? definition.Atk : 0, 1f);
+            var info = CharacterInfo.From(entry.CharacterId, repository, null);
+            proxy.Show(info.DisplayName, info.Hp, info.Atk, 1f);
             MoveProxy(screenPosition);
         }
 
@@ -143,7 +143,7 @@ namespace DesertFighters.Presentation
 
         public bool IsOver(Vector2 screenPosition)
         {
-            return IsShown && RectTransformUtility.RectangleContainsScreenPoint(panel, screenPosition, null);
+            return IsShown && List.Contains(screenPosition);
         }
 
         /// <summary>Where the ghost sits in the displayed list. The dragged card is still shown, so it counts when it sorts before the ghost.</summary>
@@ -185,6 +185,22 @@ namespace DesertFighters.Presentation
             open = !open;
         }
 
+        private CharacterCardList List
+        {
+            get
+            {
+                if (cards == null)
+                {
+                    cards = new CharacterCardList(cardPrefab, content, scroll, panel, Vector2.zero);
+                    cards.DragStarted += OnCardDragStarted;
+                    cards.Dragged += OnCardDragged;
+                    cards.DragEnded += OnCardDragEnded;
+                }
+
+                return cards;
+            }
+        }
+
         private void Rebuild()
         {
             if (roster == null)
@@ -192,85 +208,33 @@ namespace DesertFighters.Presentation
                 return;
             }
 
+            listedKeys.Clear();
+            listedInfos.Clear();
+
+            foreach (var entry in roster.Bench)
+            {
+                listedKeys.Add(entry.InstanceId);
+                listedInfos.Add(CharacterInfo.From(entry.CharacterId, repository, null));
+            }
+
             var ghostIndex = ghost != null ? GhostDisplayIndex() : -1;
-            var count = roster.Bench.Count + (ghost != null ? 1 : 0);
-
-            while (cards.Count < count)
-            {
-                var card = Instantiate(cardPrefab, content);
-                card.DragStarted += OnCardDragStarted;
-                card.Dragged += OnCardDragged;
-                card.DragEnded += OnCardDragEnded;
-                cards.Add(card);
-            }
-
-            var entryIndex = 0;
-
-            for (var i = 0; i < cards.Count; i++)
-            {
-                cards[i].gameObject.SetActive(i < count);
-
-                if (i >= count)
-                {
-                    continue;
-                }
-
-                if (i == ghostIndex)
-                {
-                    entries.Remove(cards[i]);
-                    BindCard(cards[i], ghost, true);
-                    continue;
-                }
-
-                var entry = roster.Bench[entryIndex];
-                entryIndex++;
-                entries[cards[i]] = entry;
-                cards[i].TakesInput = true;
-                BindCard(cards[i], entry, false);
-                cards[i].SetDragged(entry.InstanceId == draggedInstanceId);
-            }
+            var ghostInfo = ghost != null ? CharacterInfo.From(ghost.CharacterId, repository, null) : default;
+            List.Show(listedKeys, listedInfos, -1, draggedInstanceId, ghostInfo, ghostIndex);
         }
 
-        private void BindCard(CharacterCard card, OwnedCharacter entry, bool preview)
+        private void OnCardDragStarted(int instanceId, PointerEventData eventData)
         {
-            var known = repository.Contains(entry.CharacterId);
-            var definition = known ? repository.Get(entry.CharacterId) : null;
-            var displayName = known ? definition.DisplayName : entry.CharacterId;
-            var hp = known ? definition.Hp : 0;
-            var atk = known ? definition.Atk : 0;
-
-            if (preview)
-            {
-                card.BindPreview(displayName, hp, atk);
-            }
-            else
-            {
-                card.Bind(displayName, hp, atk);
-            }
+            arranger.BeginCardDrag(roster.Find(instanceId), eventData);
         }
 
-        private void OnCardDragStarted(CharacterCard card, PointerEventData eventData)
+        private void OnCardDragged(PointerEventData eventData)
         {
-            if (!scrollRouter.Begin(scroll, eventData))
-            {
-                arranger.BeginCardDrag(entries[card], eventData);
-            }
+            arranger.DragCard(eventData);
         }
 
-        private void OnCardDragged(CharacterCard card, PointerEventData eventData)
+        private void OnCardDragEnded(PointerEventData eventData)
         {
-            if (!scrollRouter.Drag(scroll, eventData))
-            {
-                arranger.DragCard(eventData);
-            }
-        }
-
-        private void OnCardDragEnded(CharacterCard card, PointerEventData eventData)
-        {
-            if (!scrollRouter.End(scroll, eventData))
-            {
-                arranger.EndCardDrag(eventData);
-            }
+            arranger.EndCardDrag(eventData);
         }
     }
 }
