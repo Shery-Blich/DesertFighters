@@ -40,6 +40,11 @@ namespace DesertFighters.Presentation
             }
         }
 
+        public void ResetToDefault()
+        {
+            saves.ResetToDefault();
+        }
+
         public bool CanResumeExpedition()
         {
             return saves.CanResumeExpedition();

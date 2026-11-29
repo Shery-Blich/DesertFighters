@@ -12,6 +12,9 @@ namespace DesertFighters.Presentation
     /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It opens and closes, wires its parts together (owned characters, slots panel, sidebar list, drag controller, ability box, layout), applies slot edits through InventorySlotEdits and reports Go with the slots.</summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
+        private const int CHEAT_TAP_COUNT = 5;
+        private const float CHEAT_TAP_INTERVAL_SECONDS = 1.5f;
+
         [Header("References")]
         [SerializeField] private Canvas canvas;
         [SerializeField] private CharacterCard cardPrefab;
@@ -36,6 +39,7 @@ namespace DesertFighters.Presentation
         [Header("Buttons")]
         [SerializeField] private Button goButton;
         [SerializeField] private Button backButton;
+        [SerializeField] private Button resetToDefaultButton;
 
         [Header("Ability box")]
         [SerializeField] private LayoutElement abilityBoxLayout;
@@ -77,9 +81,15 @@ namespace DesertFighters.Presentation
         private bool selectMode;
         private bool isOpen;
         private int selectedOwnedCharacterIndex = -1;
+        private int lastTappedCharacterIndex = -1;
+        private int cheatTapCount;
+        private float lastTapTime;
 
         /// <summary>Go was pressed with these nine slots (owned character indexes or empty).</summary>
         public event Action<IReadOnlyList<int?>> GoClicked;
+
+        /// <summary>The hidden developer cheat button was pressed (view mode, after tapping one character five times).</summary>
+        public event Action ResetToDefaultClicked;
 
         private void Awake()
         {
@@ -108,12 +118,14 @@ namespace DesertFighters.Presentation
         {
             goButton.onClick.AddListener(OnGoClicked);
             backButton.onClick.AddListener(Close);
+            resetToDefaultButton.onClick.AddListener(OnResetToDefaultClicked);
         }
 
         private void OnDisable()
         {
             goButton.onClick.RemoveListener(OnGoClicked);
             backButton.onClick.RemoveListener(Close);
+            resetToDefaultButton.onClick.RemoveListener(OnResetToDefaultClicked);
         }
 
         private void OnDestroy()
@@ -148,6 +160,9 @@ namespace DesertFighters.Presentation
             gameObject.SetActive(true);
             selectMode = isSelecting;
             selectedOwnedCharacterIndex = -1;
+            lastTappedCharacterIndex = -1;
+            cheatTapCount = 0;
+            resetToDefaultButton.gameObject.SetActive(false);
             ownedCharacters.LoadOwnedCharacters(ownedCharacterIds, characters);
             slots = isSelecting ? currentSlots.ToArray() : new int?[SavedCharacters.SLOT_COUNT];
             slotsPanel.SetVisible(isSelecting);
@@ -168,6 +183,7 @@ namespace DesertFighters.Presentation
             isOpen = false;
             drag.CancelDrag();
             BackNavigation.Pop(Close);
+            resetToDefaultButton.gameObject.SetActive(false);
             gameObject.SetActive(false);
         }
 
@@ -176,6 +192,7 @@ namespace DesertFighters.Presentation
         {
             slotsPanel.SetGoInteractable(selectMode, interactable);
             backButton.interactable = interactable;
+            resetToDefaultButton.interactable = interactable;
             sidebar.SetInteractable(interactable);
         }
 
@@ -187,8 +204,31 @@ namespace DesertFighters.Presentation
             }
         }
 
+        private void OnResetToDefaultClicked()
+        {
+            ResetToDefaultClicked?.Invoke();
+        }
+
+        private void CountCheatTap(int ownedCharacterIndex)
+        {
+            var isRepeat = ownedCharacterIndex == lastTappedCharacterIndex && Time.unscaledTime - lastTapTime <= CHEAT_TAP_INTERVAL_SECONDS;
+            cheatTapCount = isRepeat ? cheatTapCount + 1 : 1;
+            lastTappedCharacterIndex = ownedCharacterIndex;
+            lastTapTime = Time.unscaledTime;
+
+            if (cheatTapCount >= CHEAT_TAP_COUNT)
+            {
+                resetToDefaultButton.gameObject.SetActive(true);
+            }
+        }
+
         private void SelectOwnedCharacter(int ownedCharacterIndex)
         {
+            if (!selectMode)
+            {
+                CountCheatTap(ownedCharacterIndex);
+            }
+
             selectedOwnedCharacterIndex = ownedCharacterIndex;
             Refresh();
         }

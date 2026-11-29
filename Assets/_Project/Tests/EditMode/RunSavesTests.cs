@@ -123,6 +123,27 @@ namespace DesertFighters.Tests
             Assert.IsFalse(File.Exists(Path.Combine(folder, RunSaves.PROGRESS_FILE_NAME)));
         }
 
+        [Test]
+        public void ResetToDefault_DeletesAllThreeFilesAndNothingResumes()
+        {
+            var map = Map();
+            var saves = Begin(folder, map, out _);
+
+            saves.ResetToDefault();
+
+            Assert.IsNull(saves.Party);
+            Assert.IsFalse(File.Exists(Path.Combine(folder, "Characters.json")));
+            Assert.IsFalse(File.Exists(Path.Combine(folder, "Expedition.json")));
+            Assert.IsFalse(File.Exists(Path.Combine(folder, RunSaves.PROGRESS_FILE_NAME)));
+
+            var reloaded = new RunSaves(folder);
+            reloaded.LoadParty();
+            Assert.IsNull(reloaded.Party);
+            Assert.IsTrue(reloaded.NeedsDefaultCrew(Now, Lockout));
+            Assert.IsFalse(reloaded.CanResumeExpedition());
+            Assert.IsFalse(reloaded.TryResume(new[] { map }, out _, out _));
+        }
+
         private RunSaves PartyOf(params string[] ids)
         {
             var saves = new RunSaves(folder);
