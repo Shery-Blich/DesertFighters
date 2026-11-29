@@ -124,8 +124,8 @@ function render(){
     var h='<div class="slot '+(isBig?'big':'')+(i?' filled':'')+'" data-slot="'+k+'"><span class="num">'+(k+1)+'</span>'+(i?(isBig?big(i):tok(i)):'')+'</div>';
     if(isBig)bh.push(h);else th.push(h);
   });
-  var tp=[];for(var p=0;p<3;p++)tp.push('<div class="tpair">'+th[2*p]+th[2*p+1]+'</div>');
-  $("bigs").innerHTML=bh.join("");$("toks").innerHTML=tp.join("");
+  var tp=[];for(var p=2;p>=0;p--)tp.push('<div class="tpair">'+th[2*p+1]+th[2*p]+'</div>');
+  $("bigs").innerHTML=bh.reverse().join("");$("toks").innerHTML=tp.join("");
   var n=slots.filter(function(s){return s!==null;}).length;
   $("cnt").textContent="Expedition "+n+" / 9";
   $("conf").disabled=slots.slice(0,3).every(function(s){return s===null;});
