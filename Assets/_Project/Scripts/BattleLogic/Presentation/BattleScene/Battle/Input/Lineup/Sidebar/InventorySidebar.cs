@@ -32,7 +32,7 @@ namespace DesertFighters.Presentation
         private CharacterCard proxy;
         private OwnedCharacter ghost;
         private int draggedInstanceId = -1;
-        private bool scrolling;
+        private readonly ScrollDragRouter scrollRouter = new ScrollDragRouter();
         private bool available;
         private bool open = true;
 
@@ -261,13 +261,7 @@ namespace DesertFighters.Presentation
 
         private void OnCardDragStarted(CharacterCard card, PointerEventData eventData)
         {
-            scrolling = Mathf.Abs(eventData.delta.y) > Mathf.Abs(eventData.delta.x);
-
-            if (scrolling)
-            {
-                scroll.OnBeginDrag(eventData);
-            }
-            else
+            if (!scrollRouter.Begin(scroll, eventData))
             {
                 arranger.BeginCardDrag(entries[card], eventData);
             }
@@ -275,11 +269,7 @@ namespace DesertFighters.Presentation
 
         private void OnCardDragged(CharacterCard card, PointerEventData eventData)
         {
-            if (scrolling)
-            {
-                scroll.OnDrag(eventData);
-            }
-            else
+            if (!scrollRouter.Drag(scroll, eventData))
             {
                 arranger.DragCard(eventData);
             }
@@ -287,11 +277,7 @@ namespace DesertFighters.Presentation
 
         private void OnCardDragEnded(CharacterCard card, PointerEventData eventData)
         {
-            if (scrolling)
-            {
-                scroll.OnEndDrag(eventData);
-            }
-            else
+            if (!scrollRouter.End(scroll, eventData))
             {
                 arranger.EndCardDrag(eventData);
             }

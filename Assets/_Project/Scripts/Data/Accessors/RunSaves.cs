@@ -39,10 +39,12 @@ namespace DesertFighters.Data
         /// <summary>The first part of the resume rule, without the map list: both run files load and the run is newer than the party's last finished run.</summary>
         public bool HasRunInProgress()
         {
-            return expeditionAccessor.TryLoad(out var savedExpedition)
-                && progressAccessor.TryLoad(out _)
-                && Party != null
-                && savedExpedition.RunId > Party.LastFinishedRunId;
+            return expeditionAccessor.TryLoad(out var savedExpedition) && progressAccessor.TryLoad(out var savedRun) && IsRunInProgress(savedExpedition, savedRun);
+        }
+
+        private bool IsRunInProgress(ExpeditionSave savedExpedition, MapRun savedRun)
+        {
+            return savedExpedition != null && savedRun != null && Party != null && savedExpedition.RunId > Party.LastFinishedRunId;
         }
 
         /// <summary>Saves the nine expedition slots in the party.</summary>
@@ -78,7 +80,7 @@ namespace DesertFighters.Data
                 return false;
             }
 
-            var resumed = hasExpedition && hasProgress && Party != null && savedExpedition.RunId > Party.LastFinishedRunId;
+            var resumed = hasExpedition && hasProgress && IsRunInProgress(savedExpedition, savedRun);
             var mapId = savedRun?.MapId;
             var savedMap = resumed ? maps.FirstOrDefault(definition => definition.Id == mapId) : null;
             var restored = resumed ? Expedition.Restore(savedExpedition.Lineup, savedExpedition.Bench) : null;

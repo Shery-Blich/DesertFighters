@@ -171,7 +171,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle", "Karakal" }, new[] { "Hyena" });
             var save = ExpeditionSave.Create(3, new[] { "Eagle", "Karakal" }, new[] { "Karakal" }, new[] { "Fox", "Eagle" });
 
-            var merged = party.Merge(save, RunEnd.Extracted);
+            var merged = party.Merge(save, RunEnd.Extracted, Now);
 
             Assert.AreEqual(new[] { "Karakal" }, merged.Lineup);
             Assert.AreEqual(new[] { "Fox", "Eagle", "Hyena" }, merged.Bench);
@@ -184,7 +184,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle", "Karakal" }, new[] { "Hyena" });
             var save = ExpeditionSave.Create(1, new[] { "Eagle", "Karakal" }, new string[0], new string[0]);
 
-            var merged = party.Merge(save, RunEnd.Defeated);
+            var merged = party.Merge(save, RunEnd.Defeated, Now);
 
             Assert.AreEqual(0, merged.Lineup.Count);
             Assert.AreEqual(new[] { "Hyena" }, merged.Bench);
@@ -196,7 +196,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle" }, new[] { "Hyena" }, 4);
             var save = ExpeditionSave.Create(5, new[] { "Eagle", "Hyena" }, new string[0], new string[0]);
 
-            var merged = party.Merge(save, RunEnd.Defeated);
+            var merged = party.Merge(save, RunEnd.Defeated, Now);
 
             Assert.IsTrue(merged.IsEmpty);
             Assert.AreEqual(5, merged.LastFinishedRunId);
@@ -208,7 +208,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle", "Karakal" }, new[] { "Hyena" });
             var save = ExpeditionSave.Create(2, new[] { "Eagle", "Karakal", "Hyena" }, new[] { "Hyena" }, new[] { "Fox", "Karakal" });
 
-            var merged = party.Merge(save, RunEnd.Left);
+            var merged = party.Merge(save, RunEnd.Left, Now);
 
             Assert.AreEqual(new[] { "Hyena" }, merged.Lineup);
             Assert.AreEqual(new[] { "Karakal" }, merged.Bench);
@@ -220,7 +220,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle", "Karakal" }, new[] { "Hyena" });
             var save = ExpeditionSave.Create(1, new[] { "Eagle", "Karakal", "Hyena" }, new[] { "Eagle", "Karakal" }, new[] { "Hyena" });
 
-            var merged = party.Merge(save, RunEnd.Left);
+            var merged = party.Merge(save, RunEnd.Left, Now);
 
             Assert.AreEqual(new[] { "Eagle", "Karakal" }, merged.Lineup);
             Assert.AreEqual(new[] { "Hyena" }, merged.Bench);
@@ -232,7 +232,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle" }, new string[0]);
             var save = ExpeditionSave.Create(1, new[] { "Eagle" }, new[] { "Eagle" }, new[] { "Eagle" });
 
-            var merged = party.Merge(save, RunEnd.Left);
+            var merged = party.Merge(save, RunEnd.Left, Now);
 
             Assert.AreEqual(new[] { "Eagle" }, merged.Lineup);
             Assert.AreEqual(0, merged.Bench.Count);
@@ -244,7 +244,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle", "Eagle" }, new[] { "Eagle" });
             var save = ExpeditionSave.Create(1, new[] { "Eagle" }, new[] { "Eagle" }, new string[0]);
 
-            var merged = party.Merge(save, RunEnd.Extracted);
+            var merged = party.Merge(save, RunEnd.Extracted, Now);
 
             Assert.AreEqual(new[] { "Eagle" }, merged.Lineup);
             Assert.AreEqual(new[] { "Eagle", "Eagle" }, merged.Bench);
@@ -256,7 +256,7 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "Eagle" }, new[] { "Hyena" });
             var save = ExpeditionSave.Create(1, new[] { "Eagle" }, new[] { "Eagle", "Fox" }, new string[0]);
 
-            party.Merge(save, RunEnd.Extracted);
+            party.Merge(save, RunEnd.Extracted, Now);
 
             Assert.AreEqual(new[] { "Eagle" }, party.Lineup);
             Assert.AreEqual(new[] { "Hyena" }, party.Bench);

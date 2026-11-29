@@ -90,8 +90,8 @@ namespace DesertFighters.Data
             };
         }
 
-        /// <summary>The party after a run (the selection is cleared and, when the result is empty and a time is given, emptiedAt is set): (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
-        public SavedCharacters Merge(ExpeditionSave expedition, RunEnd end, DateTime? utcNow = null)
+        /// <summary>The party after a run (the selection is cleared and, when the result is empty, emptiedAt is set to utcNow): (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
+        public SavedCharacters Merge(ExpeditionSave expedition, RunEnd end, DateTime utcNow)
         {
             var camp = new List<string>();
             var departed = CountIds(expedition.Departed);
@@ -123,7 +123,7 @@ namespace DesertFighters.Data
 
             var merged = new SavedCharacters { Lineup = backLineup, Bench = backBench, LastFinishedRunId = expedition.RunId };
 
-            if (merged.IsEmpty && utcNow.HasValue)
+            if (merged.IsEmpty)
             {
                 merged.EmptiedAt = utcNow;
             }

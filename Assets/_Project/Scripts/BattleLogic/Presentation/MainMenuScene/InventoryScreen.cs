@@ -78,7 +78,7 @@ namespace DesertFighters.Presentation
         private float cardScale = 1f;
 
         private bool dragging;
-        private bool scrolling;
+        private readonly ScrollDragRouter scrollRouter = new ScrollDragRouter();
         private int dragPosition;
         private int dragSlot;
         private int ghostPosition = -1;
@@ -495,24 +495,15 @@ namespace DesertFighters.Presentation
 
         private void OnSidebarDragStarted(CharacterCard card, PointerEventData eventData)
         {
-            scrolling = !selectMode || Mathf.Abs(eventData.delta.y) > Mathf.Abs(eventData.delta.x);
-
-            if (scrolling)
+            if (!scrollRouter.Begin(sidebarScroll, eventData, !selectMode))
             {
-                sidebarScroll.OnBeginDrag(eventData);
-                return;
+                BeginDrag(positions[card], -1, eventData);
             }
-
-            BeginDrag(positions[card], -1, eventData);
         }
 
         private void OnSidebarDragged(CharacterCard card, PointerEventData eventData)
         {
-            if (scrolling)
-            {
-                sidebarScroll.OnDrag(eventData);
-            }
-            else
+            if (!scrollRouter.Drag(sidebarScroll, eventData))
             {
                 UpdateDrag(eventData);
             }
@@ -520,12 +511,7 @@ namespace DesertFighters.Presentation
 
         private void OnSidebarDragEnded(CharacterCard card, PointerEventData eventData)
         {
-            if (scrolling)
-            {
-                scrolling = false;
-                sidebarScroll.OnEndDrag(eventData);
-            }
-            else
+            if (!scrollRouter.End(sidebarScroll, eventData))
             {
                 EndDrag(eventData);
             }
