@@ -125,8 +125,7 @@ namespace DesertFighters.Presentation
             }
 
             var ownedCharacterIndex = shown[index].Value;
-            var info = ownedCharacters.GetCardInfo(ownedCharacterIndex);
-            view.ShowCharacter(info.DisplayName, info.Hp, info.Atk, info.Sprite);
+            view.ShowCharacter(ownedCharacters.GetCardDefinition(ownedCharacterIndex), ownedCharacters.GetSprite(ownedCharacterIndex));
             view.SetSelected(ownedCharacterIndex == selectedOwnedCharacterIndex);
         }
 

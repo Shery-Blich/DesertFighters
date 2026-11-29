@@ -1,3 +1,4 @@
+using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -49,20 +50,20 @@ namespace DesertFighters.Presentation
             CaptureLayout();
         }
 
-        public void ShowCharacter(string displayName, int hp, int atk)
+        public void ShowCharacter(CharacterDefinition definition)
         {
             CaptureLayout();
-            nameLabel.text = displayName;
-            hpLabel.text = hp.ToString();
-            atkLabel.text = atk.ToString();
+            nameLabel.text = definition.DisplayName;
+            hpLabel.text = definition.Hp.ToString();
+            atkLabel.text = definition.Atk.ToString();
             group.alpha = 1f;
             group.blocksRaycasts = takesInput;
         }
 
         /// <summary>A transparent card that shows where a character will land. It takes no input.</summary>
-        public void ShowCharacterPreview(string displayName, int hp, int atk)
+        public void ShowCharacterPreview(CharacterDefinition definition)
         {
-            ShowCharacter(displayName, hp, atk);
+            ShowCharacter(definition);
             TakesInput = false;
             group.alpha = PREVIEW_ALPHA;
         }

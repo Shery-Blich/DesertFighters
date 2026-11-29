@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DesertFighters.Data;
+using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
@@ -36,9 +37,15 @@ namespace DesertFighters.Presentation
             return repository.Contains(id) ? repository.Get(id) : null;
         }
 
-        public CharacterCardInfo GetCardInfo(int ownedCharacterIndex)
+        /// <summary>What a card shows: the definition, or for an id with no character file the id as the name with zero stats.</summary>
+        public CharacterDefinition GetCardDefinition(int ownedCharacterIndex)
         {
-            return CharacterCardInfo.CreateFromCharacterId(ids[ownedCharacterIndex], repository, artCatalog);
+            return GetDefinition(ownedCharacterIndex) ?? new CharacterDefinition { Id = ids[ownedCharacterIndex], DisplayName = ids[ownedCharacterIndex] };
+        }
+
+        public Sprite GetSprite(int ownedCharacterIndex)
+        {
+            return CharacterArtCatalog.TryFind(artCatalog, ids[ownedCharacterIndex], out var entry) ? entry.Sprite : null;
         }
     }
 }

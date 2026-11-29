@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -15,7 +16,7 @@ namespace DesertFighters.Presentation
         private readonly InventoryOwnedCharacters ownedCharacters;
         private readonly CharacterCardList cards;
         private readonly List<int> listed = new List<int>();
-        private readonly List<CharacterCardInfo> infos = new List<CharacterCardInfo>();
+        private readonly List<CharacterDefinition> definitions = new List<CharacterDefinition>();
         private bool selectMode;
         private int selectedOwnedCharacterIndex = -1;
         private int ghostOwnedCharacterIndex = -1;
@@ -79,14 +80,14 @@ namespace DesertFighters.Presentation
         {
             selectedOwnedCharacterIndex = selected;
             listed.Clear();
-            infos.Clear();
+            definitions.Clear();
 
             for (var ownedCharacterIndex = 0; ownedCharacterIndex < ownedCharacters.Count; ownedCharacterIndex++)
             {
                 if (!selectMode || !inSlots.Contains(ownedCharacterIndex))
                 {
                     listed.Add(ownedCharacterIndex);
-                    infos.Add(ownedCharacters.GetCardInfo(ownedCharacterIndex));
+                    definitions.Add(ownedCharacters.GetCardDefinition(ownedCharacterIndex));
                 }
             }
 
@@ -112,7 +113,7 @@ namespace DesertFighters.Presentation
         private void SubscribeToCards()
         {
             var ghostIndex = ghostOwnedCharacterIndex >= 0 ? GetGhostOwnedCharacterIndex() : -1;
-            cards.ShowCards(listed, infos, selectedOwnedCharacterIndex, -1, ghostOwnedCharacterIndex >= 0 ? ownedCharacters.GetCardInfo(ghostOwnedCharacterIndex) : default, ghostIndex);
+            cards.ShowCards(listed, definitions, selectedOwnedCharacterIndex, -1, ghostOwnedCharacterIndex >= 0 ? ownedCharacters.GetCardDefinition(ghostOwnedCharacterIndex) : null, ghostIndex);
         }
 
         /// <summary>The ghost lands in owned character order.</summary>

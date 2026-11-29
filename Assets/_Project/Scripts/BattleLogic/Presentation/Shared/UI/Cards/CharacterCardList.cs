@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DesertFighters.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -89,7 +90,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>The characters in order, each with its key. The ghost card, when ghostIndex is not negative, is inserted at that index of the shown cards. The card of draggedKey is faded and the card of selectedKey marked (-1: none).</summary>
-        public void ShowCards(IReadOnlyList<int> listedKeys, IReadOnlyList<CharacterCardInfo> listedInfos, int selectedKey, int draggedKey, CharacterCardInfo ghost, int ghostIndex)
+        public void ShowCards(IReadOnlyList<int> listedKeys, IReadOnlyList<CharacterDefinition> listedDefinitions, int selectedKey, int draggedKey, CharacterDefinition ghost, int ghostIndex)
         {
             keys.Clear();
             var count = listedKeys.Count + (ghostIndex >= 0 ? 1 : 0);
@@ -115,17 +116,17 @@ namespace DesertFighters.Presentation
                 if (i == ghostIndex)
                 {
                     card.SetSelected(false);
-                    card.ShowCharacterPreview(ghost.DisplayName, ghost.Hp, ghost.Atk);
+                    card.ShowCharacterPreview(ghost);
                     continue;
                 }
 
                 var key = listedKeys[listedIndex];
-                var info = listedInfos[listedIndex];
+                var definition = listedDefinitions[listedIndex];
                 listedIndex++;
                 keys[card] = key;
                 card.SetSelected(key == selectedKey);
                 card.TakesInput = true;
-                card.ShowCharacter(info.DisplayName, info.Hp, info.Atk);
+                card.ShowCharacter(definition);
                 card.SetDragged(key == draggedKey);
             }
         }

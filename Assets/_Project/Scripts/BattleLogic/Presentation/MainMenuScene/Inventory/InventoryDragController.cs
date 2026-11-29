@@ -1,4 +1,5 @@
 using System;
+using DesertFighters.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -15,7 +16,7 @@ namespace DesertFighters.Presentation
         private bool dragging;
         private int dragOwnedCharacterIndex;
         private int dragSlotIndex;
-        private CharacterCardInfo dragInfo;
+        private CharacterDefinition dragDefinition;
 
         public InventoryDragController(InventorySlotsPanel slotsPanel, InventorySidebar sidebar, DraggedCard draggedCard, InventoryOwnedCharacters ownedCharacters)
         {
@@ -81,7 +82,7 @@ namespace DesertFighters.Presentation
             dragging = true;
             dragOwnedCharacterIndex = ownedCharacterIndex;
             dragSlotIndex = fromSlotIndex;
-            dragInfo = ownedCharacters.GetCardInfo(ownedCharacterIndex);
+            dragDefinition = ownedCharacters.GetCardDefinition(ownedCharacterIndex);
             MoveDrag(eventData);
         }
 
@@ -92,7 +93,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            draggedCard.FollowPointer(dragInfo, eventData.position, cardScale);
+            draggedCard.FollowPointer(dragDefinition, eventData.position, cardScale);
             var target = slotsPanel.FindSlotIndexAt(eventData.position);
             slotsPanel.HighlightSlot(target);
             sidebar.SetGhost(target < 0 && dragSlotIndex >= 0 && sidebar.Contains(eventData.position) ? dragOwnedCharacterIndex : -1);

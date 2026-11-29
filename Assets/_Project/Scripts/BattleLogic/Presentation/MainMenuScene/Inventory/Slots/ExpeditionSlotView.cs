@@ -1,3 +1,4 @@
+using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -81,7 +82,7 @@ namespace DesertFighters.Presentation
             badgeLabel.text = slotNumber.ToString();
         }
 
-        public void ShowCharacter(string displayName, int hp, int atk, Sprite sprite)
+        public void ShowCharacter(CharacterDefinition definition, Sprite sprite)
         {
             occupied = true;
             background.color = FILLED_COLOR;
@@ -92,8 +93,8 @@ namespace DesertFighters.Presentation
             {
                 bigContent.gameObject.SetActive(true);
                 bigContent.alpha = 1f;
-                nameLabel.text = displayName;
-                statsLabel.text = $"HP {hp}   ATK {atk}";
+                nameLabel.text = definition.DisplayName;
+                statsLabel.text = $"HP {definition.Hp}   ATK {definition.Atk}";
                 render.sprite = sprite;
                 render.enabled = sprite != null;
                 renderAspect = sprite != null && sprite.rect.height > 0f ? sprite.rect.width / sprite.rect.height : DEFAULT_ASPECT;
@@ -101,7 +102,7 @@ namespace DesertFighters.Presentation
             else
             {
                 card.gameObject.SetActive(true);
-                card.ShowCharacter(displayName, hp, atk);
+                card.ShowCharacter(definition);
                 card.SetStacked(true);
             }
 

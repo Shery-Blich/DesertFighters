@@ -1,3 +1,4 @@
+using DesertFighters.Data;
 using UnityEngine;
 
 namespace DesertFighters.Presentation
@@ -21,17 +22,17 @@ namespace DesertFighters.Presentation
         public bool IsShown => scaler != null && scaler.gameObject.activeSelf;
 
         /// <summary>Shows the copy on the first call of a drag and moves it on the next ones.</summary>
-        public void FollowPointer(CharacterCardInfo info, Vector2 screenPosition, float scale)
+        public void FollowPointer(CharacterDefinition definition, Vector2 screenPosition, float scale)
         {
             if (!IsShown)
             {
-                Show(info.DisplayName, info.Hp, info.Atk, scale);
+                Show(definition, scale);
             }
 
             MoveTo(screenPosition);
         }
 
-        public void Show(string displayName, int hp, int atk, float scale)
+        public void Show(CharacterDefinition definition, float scale)
         {
             if (card == null)
             {
@@ -47,7 +48,7 @@ namespace DesertFighters.Presentation
                 rect.offsetMax = Vector2.zero;
             }
 
-            card.ShowCharacter(displayName, hp, atk);
+            card.ShowCharacter(definition);
             card.TakesInput = false;
             card.SetFloating(true);
             SetScale(scale);

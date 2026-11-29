@@ -26,7 +26,7 @@ namespace DesertFighters.Presentation
 
         private readonly Vector3[] parentCorners = new Vector3[4];
         private readonly List<int> listedKeys = new List<int>();
-        private readonly List<CharacterCardInfo> listedInfos = new List<CharacterCardInfo>();
+        private readonly List<CharacterDefinition> listedDefinitions = new List<CharacterDefinition>();
         private CharacterCardList cards;
         private Roster roster;
         private CharacterRepository repository;
@@ -126,7 +126,7 @@ namespace DesertFighters.Presentation
         public void ShowDraggedCard(OwnedCharacter entry, Vector2 screenPosition)
         {
             proxy ??= new DraggedCard(cardPrefab, canvas.transform, ((RectTransform)cardPrefab.transform).sizeDelta);
-            proxy.FollowPointer(CharacterCardInfo.CreateFromCharacterId(entry.CharacterId, repository, null), screenPosition, 1f);
+            proxy.FollowPointer(GetCardDefinition(entry.CharacterId), screenPosition, 1f);
         }
 
         public void HideDraggedCard()
@@ -202,17 +202,23 @@ namespace DesertFighters.Presentation
             }
 
             listedKeys.Clear();
-            listedInfos.Clear();
+            listedDefinitions.Clear();
 
             foreach (var entry in roster.Bench)
             {
                 listedKeys.Add(entry.InstanceId);
-                listedInfos.Add(CharacterCardInfo.CreateFromCharacterId(entry.CharacterId, repository, null));
+                listedDefinitions.Add(GetCardDefinition(entry.CharacterId));
             }
 
             var ghostIndex = ghost != null ? GhostDisplayIndex() : -1;
-            var ghostInfo = ghost != null ? CharacterCardInfo.CreateFromCharacterId(ghost.CharacterId, repository, null) : default;
-            List.ShowCards(listedKeys, listedInfos, -1, draggedInstanceId, ghostInfo, ghostIndex);
+            var ghostDefinition = ghost != null ? GetCardDefinition(ghost.CharacterId) : null;
+            List.ShowCards(listedKeys, listedDefinitions, -1, draggedInstanceId, ghostDefinition, ghostIndex);
+        }
+
+        /// <summary>The definition, or for an id with no character file the id as the name with zero stats.</summary>
+        private CharacterDefinition GetCardDefinition(string characterId)
+        {
+            return repository.Contains(characterId) ? repository.Get(characterId) : new CharacterDefinition { Id = characterId, DisplayName = characterId };
         }
 
         private void OnCardDragStarted(int instanceId, PointerEventData eventData)
