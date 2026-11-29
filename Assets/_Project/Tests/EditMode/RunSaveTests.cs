@@ -43,22 +43,6 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void ResolveSlots_WithAnInvalidSavedSelection_UsesTheDefault()
-        {
-            var party = Party(new[] { "a", "b" }, new[] { "c" });
-            var fallback = new int?[] { 0, 1, 2, null, null, null, null, null, null };
-
-            party.SetSelected(new int?[] { 0, 0, null, null, null, null, null, null, null });
-            Assert.AreEqual(fallback, party.ResolveSlots());
-
-            party.SetSelected(new int?[] { 5, null, null, null, null, null, null, null, null });
-            Assert.AreEqual(fallback, party.ResolveSlots());
-
-            party.SetSelected(new int?[] { 0, 1 });
-            Assert.AreEqual(fallback, party.ResolveSlots());
-        }
-
-        [Test]
         public void Load_OfAFileWithoutTheNewFields_MeansNoSelectionAndNoLockout()
         {
             var path = Path.Combine(Path.GetTempPath(), "Characters_" + Path.GetRandomFileName() + ".json");

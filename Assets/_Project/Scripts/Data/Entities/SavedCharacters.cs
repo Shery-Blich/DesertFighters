@@ -18,7 +18,7 @@ namespace DesertFighters.Data
         [JsonProperty("lastFinishedRunId")]
         public int LastFinishedRunId { get; private set; }
 
-        /// <summary>The expedition slots: nine entries, each a party position (lineup, then bench) or null. Absent in old files and after a run end, which means the default slots.</summary>
+        /// <summary>The expedition slots chosen when Go was pressed: nine entries, each a party position (lineup, then bench) or null. Written once per departure, never while the player is still choosing. Absent in old files and after a run end, which means the default slots.</summary>
         [JsonProperty("selected", NullValueHandling = NullValueHandling.Ignore)]
         public List<int?> Selected { get; private set; }
 
@@ -45,10 +45,10 @@ namespace DesertFighters.Data
             return position < Lineup.Count ? Lineup[position] : Bench[position - Lineup.Count];
         }
 
-        /// <summary>The saved slots when they are valid, otherwise the default slots.</summary>
+        /// <summary>The slots stored when Go was pressed, otherwise the default slots.</summary>
         public int?[] ResolveSlots()
         {
-            return ExpeditionSlots.IsValid(Selected, Size) ? Selected.ToArray() : ExpeditionSlots.Default(Size);
+            return Selected != null ? Selected.ToArray() : ExpeditionSlots.Default(Size);
         }
 
         public void SetSelected(IReadOnlyList<int?> slots)

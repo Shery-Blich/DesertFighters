@@ -22,27 +22,6 @@ namespace DesertFighters.Data
             return slots;
         }
 
-        /// <summary>Nine entries, every position inside the party, none repeated.</summary>
-        public static bool IsValid(IReadOnlyList<int?> slots, int partySize)
-        {
-            if (slots == null || slots.Count != SLOT_COUNT)
-            {
-                return false;
-            }
-
-            var seen = new HashSet<int>();
-
-            foreach (var position in slots)
-            {
-                if (position.HasValue && (position.Value < 0 || position.Value >= partySize || !seen.Add(position.Value)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
         /// <summary>Puts a position in a slot. The previous occupant goes back to the sidebar. A position already in another slot leaves that slot.</summary>
         public static int?[] Place(IReadOnlyList<int?> slots, int slot, int position)
         {
