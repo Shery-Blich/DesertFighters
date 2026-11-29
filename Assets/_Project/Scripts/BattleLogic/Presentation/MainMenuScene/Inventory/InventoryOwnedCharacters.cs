@@ -40,7 +40,7 @@ namespace DesertFighters.Presentation
         /// <summary>What a card shows: the definition, or for an id with no character file the id as the name with zero stats.</summary>
         public CharacterDefinition GetCardDefinition(int ownedCharacterIndex)
         {
-            return GetDefinition(ownedCharacterIndex) ?? new CharacterDefinition { Id = ids[ownedCharacterIndex], DisplayName = ids[ownedCharacterIndex] };
+            return repository.GetDefinitionOrPlaceholder(ids[ownedCharacterIndex]);
         }
 
         public Sprite GetSprite(int ownedCharacterIndex)

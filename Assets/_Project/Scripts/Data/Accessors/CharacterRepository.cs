@@ -35,6 +35,12 @@ namespace DesertFighters.Data
             return byId[id];
         }
 
+        /// <summary>The definition, or for an id with no character file the id as the name with zero stats.</summary>
+        public CharacterDefinition GetDefinitionOrPlaceholder(string characterId)
+        {
+            return Contains(characterId) ? Get(characterId) : new CharacterDefinition { Id = characterId, DisplayName = characterId };
+        }
+
         /// <summary>The non-blank ability descriptions of a character, in order.</summary>
         public IReadOnlyList<string> GetAbilityDescriptions(string characterId)
         {
