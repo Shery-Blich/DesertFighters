@@ -18,7 +18,7 @@ namespace DesertFighters.Data
         [JsonProperty("lastFinishedRunId")]
         public int LastFinishedRunId { get; private set; }
 
-        /// <summary>The expedition slots chosen when Go was pressed: nine entries, each a party position (lineup, then bench) or null. Written once per departure, never while the player is still choosing. Absent in old files and after a run end, which means the default slots.</summary>
+        /// <summary>The slots the inventory opens with: nine entries, each a party position (lineup, then bench) or null. Written when Go is pressed and at a run end (the returning party's arrangement), never while the player is still choosing. Absent when the party is empty or in old files, which means the default slots.</summary>
         [JsonProperty("selected", NullValueHandling = NullValueHandling.Ignore)]
         public List<int?> Selected { get; private set; }
 
@@ -45,10 +45,16 @@ namespace DesertFighters.Data
             return position < Lineup.Count ? Lineup[position] : Bench[position - Lineup.Count];
         }
 
-        /// <summary>The slots stored when Go was pressed, otherwise the default slots.</summary>
+        /// <summary>The saved slots, or the default slots when none are saved or they no longer fit the party.</summary>
         public int?[] ResolveSlots()
         {
-            return Selected != null ? Selected.ToArray() : ExpeditionSlots.Default(Size);
+            return Selected != null && Fits(Selected) ? Selected.ToArray() : ExpeditionSlots.Default(Size);
+        }
+
+        private bool Fits(List<int?> slots)
+        {
+            var positions = slots.Where(position => position.HasValue).Select(position => position.Value).ToList();
+            return slots.Count == ExpeditionSlots.SLOT_COUNT && positions.All(position => position >= 0 && position < Size) && positions.Distinct().Count() == positions.Count;
         }
 
         public void SetSelected(IReadOnlyList<int?> slots)
@@ -90,7 +96,7 @@ namespace DesertFighters.Data
             };
         }
 
-        /// <summary>The party after a run (the selection is cleared and, when the result is empty, emptiedAt is set to utcNow): (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
+        /// <summary>The party after a run (its arrangement becomes the saved slots and, when the result is empty, emptiedAt is set to utcNow): (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
         public SavedCharacters Merge(ExpeditionSave expedition, RunEnd end, DateTime utcNow)
         {
             var camp = new List<string>();
@@ -126,6 +132,10 @@ namespace DesertFighters.Data
             if (merged.IsEmpty)
             {
                 merged.EmptiedAt = utcNow;
+            }
+            else
+            {
+                merged.Selected = ExpeditionSlots.Arrangement(backLineup.Count, backBench.Count).ToList();
             }
 
             return merged;

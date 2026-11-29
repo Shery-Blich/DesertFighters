@@ -22,6 +22,24 @@ namespace DesertFighters.Data
             return slots;
         }
 
+        /// <summary>The slots of a party as it is arranged: the lineup positions fill slots 1-3 in order, the bench positions fill slots 4-9 in order. What does not fit is left out.</summary>
+        public static int?[] Arrangement(int lineupCount, int benchCount)
+        {
+            var slots = new int?[SLOT_COUNT];
+
+            for (var i = 0; i < lineupCount && i < LINEUP_SLOT_COUNT; i++)
+            {
+                slots[i] = i;
+            }
+
+            for (var i = 0; i < benchCount && LINEUP_SLOT_COUNT + i < SLOT_COUNT; i++)
+            {
+                slots[LINEUP_SLOT_COUNT + i] = lineupCount + i;
+            }
+
+            return slots;
+        }
+
         /// <summary>Puts a position in a slot. The previous occupant goes back to the sidebar. A position already in another slot leaves that slot.</summary>
         public static int?[] Place(IReadOnlyList<int?> slots, int slot, int position)
         {

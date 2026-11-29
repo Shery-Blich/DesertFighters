@@ -55,10 +55,10 @@ namespace DesertFighters.Presentation
             return party == null ? new List<string>() : party.Lineup.Concat(party.Bench).ToList();
         }
 
-        /// <summary>The slots the inventory starts with: the party in order. Choosing starts over each time the inventory opens.</summary>
+        /// <summary>The slots the inventory opens with: the saved preference, else the party in order. Edits made while choosing are not saved until Go.</summary>
         public int?[] StartingSlots()
         {
-            return ExpeditionSlots.Default(saves.Party == null ? 0 : saves.Party.Size);
+            return saves.Party == null ? ExpeditionSlots.Default(0) : saves.Party.ResolveSlots();
         }
 
         /// <summary>The player pressed Go with these slots.</summary>

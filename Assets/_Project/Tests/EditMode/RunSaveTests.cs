@@ -95,13 +95,40 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void Merge_ClearsTheSelection()
+        public void Merge_StoresTheReturningArrangementAsTheSelection()
         {
             var party = Party(new[] { "a", "b" }, new string[0]);
             party.SetSelected(new int?[] { 1, null, null, null, null, null, null, null, null });
             var save = ExpeditionSave.Create(1, new[] { "b" }, new[] { "b" }, new string[0]);
 
-            Assert.IsNull(party.Merge(save, RunEnd.Extracted, Now).Selected);
+            var merged = party.Merge(save, RunEnd.Extracted, Now);
+
+            Assert.AreEqual(new int?[] { 0, null, null, 1, null, null, null, null, null }, merged.ResolveSlots());
+        }
+
+        [Test]
+        public void Merge_WithAnEmptyResult_HasNoSelection()
+        {
+            var party = Party(new[] { "a" }, new string[0]);
+            var save = ExpeditionSave.Create(1, new[] { "a" }, new string[0], new string[0]);
+
+            Assert.IsNull(party.Merge(save, RunEnd.Defeated, Now).Selected);
+        }
+
+        [Test]
+        public void ResolveSlots_WithASelectionThatNoLongerFits_UsesTheDefault()
+        {
+            var party = Party(new[] { "a", "b" }, new[] { "c" });
+            var fallback = new int?[] { 0, 1, 2, null, null, null, null, null, null };
+
+            party.SetSelected(new int?[] { 0, 0, null, null, null, null, null, null, null });
+            Assert.AreEqual(fallback, party.ResolveSlots());
+
+            party.SetSelected(new int?[] { 5, null, null, null, null, null, null, null, null });
+            Assert.AreEqual(fallback, party.ResolveSlots());
+
+            party.SetSelected(new int?[] { 0, 1 });
+            Assert.AreEqual(fallback, party.ResolveSlots());
         }
 
         [Test]

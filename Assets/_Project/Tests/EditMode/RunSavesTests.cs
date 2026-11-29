@@ -191,7 +191,7 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void FinishRun_ClearsTheSelection()
+        public void FinishRun_SavesTheReturningArrangementAsThePreference()
         {
             var saves = PartyOf("a", "b");
             saves.StoreSelection(new int?[] { 1, null, null, null, null, null, null, null, null });
@@ -200,7 +200,22 @@ namespace DesertFighters.Tests
 
             saves.FinishRun(RunEnd.Extracted, Now);
 
-            Assert.IsNull(saves.Party.Selected);
+            var reloaded = new RunSaves(folder);
+            reloaded.LoadParty();
+            Assert.AreEqual(new int?[] { 0, null, null, 1, null, null, null, null, null }, reloaded.Party.ResolveSlots());
+        }
+
+        [Test]
+        public void LeavingTheInventoryWithoutGo_KeepsTheSavedPreference()
+        {
+            var saves = PartyOf("a", "b", "c");
+            saves.StoreSelection(new int?[] { 2, null, null, 0, null, null, null, null, null });
+
+            ExpeditionSlots.Move(saves.Party.ResolveSlots(), 0, 3);
+
+            var reloaded = new RunSaves(folder);
+            reloaded.LoadParty();
+            Assert.AreEqual(new int?[] { 2, null, null, 0, null, null, null, null, null }, reloaded.Party.ResolveSlots());
         }
 
         [Test]
