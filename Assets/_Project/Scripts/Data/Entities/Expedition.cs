@@ -60,7 +60,7 @@ namespace DesertFighters.Data
             {
                 foreach (var id in benchCharacterIds)
                 {
-                    expedition.Roster.Append(expedition.Roster.Create(id));
+                    expedition.Roster.AddToBenchInOrder(expedition.Roster.Create(id));
                 }
             }
 

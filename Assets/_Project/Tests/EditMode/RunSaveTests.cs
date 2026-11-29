@@ -37,7 +37,7 @@ namespace DesertFighters.Tests
         {
             var party = Party(new[] { "a", "b" }, new[] { "c" });
             var saved = new int?[] { 2, null, 0, null, null, null, null, null, null };
-            party.StoreSelection(saved);
+            party.SaveSelectedSlots(saved);
 
             Assert.AreEqual(saved, party.GetSavedSlotsOrDefault());
         }
@@ -52,7 +52,7 @@ namespace DesertFighters.Tests
             {
                 Assert.IsTrue(new SavedCharactersAccessor(path).TryLoad(out var party));
                 Assert.IsNull(party.SelectedSlots);
-                Assert.IsNull(party.EmptiedAt);
+                Assert.IsNull(party.LostAllCharactersAt);
                 Assert.AreEqual(new int?[] { 0, null, null, null, null, null, null, null, null }, party.GetSavedSlotsOrDefault());
             }
             finally
@@ -67,7 +67,7 @@ namespace DesertFighters.Tests
             var party = SavedCharacters.GenerateDefaultCrew(new string[0], 3);
 
             Assert.IsFalse(party.IsLockedOut(Now, Lockout));
-            Assert.AreEqual(TimeSpan.Zero, party.LockoutRemaining(Now, Lockout));
+            Assert.AreEqual(TimeSpan.Zero, party.GetLockoutRemaining(Now, Lockout));
         }
 
         [Test]
@@ -77,11 +77,11 @@ namespace DesertFighters.Tests
             var save = ExpeditionSave.Create(1, new[] { "a" }, new string[0], new string[0]);
             var emptied = party.Merge(save, RunEnd.Defeated, Now);
 
-            Assert.AreEqual(Now, emptied.EmptiedAt);
+            Assert.AreEqual(Now, emptied.LostAllCharactersAt);
             Assert.IsTrue(emptied.IsLockedOut(Now, Lockout));
-            Assert.AreEqual(TimeSpan.FromMinutes(3), emptied.LockoutRemaining(Now.AddMinutes(2), Lockout));
+            Assert.AreEqual(TimeSpan.FromMinutes(3), emptied.GetLockoutRemaining(Now.AddMinutes(2), Lockout));
             Assert.IsFalse(emptied.IsLockedOut(Now.AddMinutes(5), Lockout));
-            Assert.AreEqual(TimeSpan.Zero, emptied.LockoutRemaining(Now.AddMinutes(9), Lockout));
+            Assert.AreEqual(TimeSpan.Zero, emptied.GetLockoutRemaining(Now.AddMinutes(9), Lockout));
         }
 
         [Test]
@@ -91,14 +91,14 @@ namespace DesertFighters.Tests
             var save = ExpeditionSave.Create(1, new[] { "a" }, new string[0], new string[0]);
             var emptied = party.Merge(save, RunEnd.Defeated, Now);
 
-            Assert.AreEqual(Lockout, emptied.LockoutRemaining(Now.AddHours(-3), Lockout));
+            Assert.AreEqual(Lockout, emptied.GetLockoutRemaining(Now.AddHours(-3), Lockout));
         }
 
         [Test]
         public void Merge_StoresTheReturningArrangementAsTheSelection()
         {
             var party = Party(new[] { "a", "b" }, new string[0]);
-            party.StoreSelection(new int?[] { 1, null, null, null, null, null, null, null, null });
+            party.SaveSelectedSlots(new int?[] { 1, null, null, null, null, null, null, null, null });
             var save = ExpeditionSave.Create(1, new[] { "b" }, new[] { "b" }, new string[0]);
 
             var merged = party.Merge(save, RunEnd.Extracted, Now);
@@ -121,13 +121,13 @@ namespace DesertFighters.Tests
             var party = Party(new[] { "a", "b" }, new[] { "c" });
             var fallback = new int?[] { 0, 1, 2, null, null, null, null, null, null };
 
-            party.StoreSelection(new int?[] { 0, 0, null, null, null, null, null, null, null });
+            party.SaveSelectedSlots(new int?[] { 0, 0, null, null, null, null, null, null, null });
             Assert.AreEqual(fallback, party.GetSavedSlotsOrDefault());
 
-            party.StoreSelection(new int?[] { 5, null, null, null, null, null, null, null, null });
+            party.SaveSelectedSlots(new int?[] { 5, null, null, null, null, null, null, null, null });
             Assert.AreEqual(fallback, party.GetSavedSlotsOrDefault());
 
-            party.StoreSelection(new int?[] { 0, 1 });
+            party.SaveSelectedSlots(new int?[] { 0, 1 });
             Assert.AreEqual(fallback, party.GetSavedSlotsOrDefault());
         }
 

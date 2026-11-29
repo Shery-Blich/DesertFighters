@@ -9,7 +9,7 @@ namespace DesertFighters.Presentation
 
         private readonly BattleBoard board;
         private readonly LineupChangeApplier changes;
-        private readonly InventorySidebar sidebar;
+        private readonly BenchSidebar sidebar;
         private readonly float copyAlpha;
 
         private OwnedCharacter entry;
@@ -20,7 +20,7 @@ namespace DesertFighters.Presentation
         private bool appliedOverSidebar;
         private bool appliedOverBoard;
 
-        public LineupDragPreview(BattleBoard battleBoard, LineupChangeApplier setupChanges, InventorySidebar inventorySidebar, float alpha)
+        public LineupDragPreview(BattleBoard battleBoard, LineupChangeApplier setupChanges, BenchSidebar inventorySidebar, float alpha)
         {
             board = battleBoard;
             changes = setupChanges;

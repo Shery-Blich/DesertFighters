@@ -25,10 +25,10 @@ namespace DesertFighters.Data
             bench.Insert(GetInsertIndex(entry), entry);
         }
 
-        /// <summary>Puts the entry last, keeping the given order instead of the sort.</summary>
-        public void Append(OwnedCharacter entry)
+        /// <summary>Puts the owned character last, keeping the given order instead of the sort.</summary>
+        public void AddToBenchInOrder(OwnedCharacter ownedCharacter)
         {
-            bench.Add(entry);
+            bench.Add(ownedCharacter);
         }
 
         /// <summary>Null when no entry has that instance id.</summary>

@@ -55,7 +55,7 @@ namespace DesertFighters.Presentation
             goButton.onClick.AddListener(OnGoClicked);
             inventoryButton.onClick.AddListener(OnInventoryClicked);
             settingsButton.onClick.AddListener(OnSettingsClicked);
-            inventoryScreen.GoClicked += OnInventoryGo;
+            inventoryScreen.GoClicked += OnInventoryGoClicked;
         }
 
         private void OnDisable()
@@ -63,30 +63,30 @@ namespace DesertFighters.Presentation
             goButton.onClick.RemoveListener(OnGoClicked);
             inventoryButton.onClick.RemoveListener(OnInventoryClicked);
             settingsButton.onClick.RemoveListener(OnSettingsClicked);
-            inventoryScreen.GoClicked -= OnInventoryGo;
+            inventoryScreen.GoClicked -= OnInventoryGoClicked;
         }
 
         private void Start()
         {
             SoundManager.TryPlayMusic(MusicTrack.Menu);
             BackNavigation.Push(OnBack);
-            party.Load();
+            party.LoadSavedCharacters();
 
             if (party.IsLockedOut)
             {
-                RunLockoutAsync().Forget();
+                ShowLockoutCountdownAsync().Forget();
             }
         }
 
         /// <summary>The Go button shows the time left. At zero the crew is given, the label comes back and Go turns on.</summary>
-        private async UniTaskVoid RunLockoutAsync()
+        private async UniTaskVoid ShowLockoutCountdownAsync()
         {
             var token = this.GetCancellationTokenOnDestroy();
             goButton.interactable = false;
 
             while (party.IsLockedOut)
             {
-                var remaining = party.LockoutRemaining;
+                var remaining = party.GetLockoutRemaining();
                 goLabel.text = $"{(int)remaining.TotalMinutes}:{remaining.Seconds:00}";
                 await UniTask.Delay(LOCKOUT_REFRESH_MILLISECONDS, cancellationToken: token);
             }
@@ -98,9 +98,9 @@ namespace DesertFighters.Presentation
 
         private void OnGoClicked()
         {
-            if (party.HasRunInProgress())
+            if (party.CanResumeExpedition())
             {
-                LoadGameplay();
+                LoadGameplayScene();
                 return;
             }
 
@@ -112,19 +112,19 @@ namespace DesertFighters.Presentation
             OpenInventory(false);
         }
 
-        private void OpenInventory(bool select)
+        private void OpenInventory(bool isSelecting)
         {
-            inventoryScreen.Open(party.PartyIds(), party.StartingSlots(), party.Characters, select);
+            inventoryScreen.Open(party.GetOwnedCharacterIds(), party.GetSavedSlotsOrDefault(), party.Characters, isSelecting);
         }
 
-        private void OnInventoryGo(IReadOnlyList<int?> slots)
+        private void OnInventoryGoClicked(IReadOnlyList<int?> slots)
         {
-            party.StoreSelection(slots);
+            party.SaveSelectedSlots(slots);
             inventoryScreen.SetInteractable(false);
-            LoadGameplay();
+            LoadGameplayScene();
         }
 
-        private void LoadGameplay()
+        private void LoadGameplayScene()
         {
             loading = true;
             goButton.interactable = false;

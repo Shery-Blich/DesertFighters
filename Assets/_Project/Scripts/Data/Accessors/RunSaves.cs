@@ -31,13 +31,13 @@ namespace DesertFighters.Data
         public Expedition Expedition { get; set; }
 
         /// <summary>No party yet, or the party has nobody and no lockout is running: the default crew is due. The lockout length belongs to the menu and is passed in.</summary>
-        public bool NeedsCrew(DateTime utcNow, TimeSpan lockout)
+        public bool NeedsDefaultCrew(DateTime utcNow, TimeSpan lockout)
         {
             return Party == null || (Party.IsEmpty && !Party.IsLockedOut(utcNow, lockout));
         }
 
         /// <summary>The first part of the resume rule, without the map list: both run files load and the run is newer than the party's last finished run.</summary>
-        public bool HasRunInProgress()
+        public bool CanResumeExpedition()
         {
             return expeditionAccessor.TryLoad(out var savedExpedition) && progressAccessor.TryLoad(out var savedRun) && IsRunInProgress(savedExpedition, savedRun);
         }
@@ -47,9 +47,9 @@ namespace DesertFighters.Data
             return savedExpedition != null && savedRun != null && Party != null && savedExpedition.RunId > Party.LastFinishedRunId;
         }
 
-        public void StoreSelection(IReadOnlyList<int?> slots)
+        public void SaveSelectedSlots(IReadOnlyList<int?> slots)
         {
-            Party.StoreSelection(slots);
+            Party.SaveSelectedSlots(slots);
             charactersAccessor.Save(Party);
         }
 
@@ -99,7 +99,7 @@ namespace DesertFighters.Data
         }
 
         /// <summary>Filled slots 1-3 in order are the lineup, filled slots 4-9 in order the bench. The party must exist.</summary>
-        public void BeginRun()
+        public void StartExpedition()
         {
             var slots = Party.GetSavedSlotsOrDefault();
             var lineup = new List<string>();
@@ -125,7 +125,7 @@ namespace DesertFighters.Data
         }
 
         /// <summary>Merges the expedition back into the party. The party is written first, then the expedition and map files are deleted, so a crash in between never merges twice.</summary>
-        public void FinishRun(RunEnd end, DateTime utcNow)
+        public void FinishExpedition(RunEnd end, DateTime utcNow)
         {
             Party = Party.Merge(ExpeditionSave.From(runId, departed, Expedition), end, utcNow);
             charactersAccessor.Save(Party);

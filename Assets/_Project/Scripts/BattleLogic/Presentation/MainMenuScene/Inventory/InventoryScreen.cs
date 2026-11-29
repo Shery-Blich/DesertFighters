@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It opens and closes, wires its parts together (party, slots panel, sidebar list, drag controller, ability box, layout), applies slot edits through InventorySlotEdits and reports Go with the slots.</summary>
+    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It opens and closes, wires its parts together (owned characters, slots panel, sidebar list, drag controller, ability box, layout), applies slot edits through InventorySlotEdits and reports Go with the slots.</summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
         [Header("References")]
@@ -67,9 +67,9 @@ namespace DesertFighters.Presentation
         [SerializeField] private string hintText = "Tap a character to see its abilities";
         [SerializeField] private string noAbilityText = "No ability";
 
-        private InventoryParty party;
+        private InventoryOwnedCharacters ownedCharacters;
         private InventorySlotsPanel slotsPanel;
-        private SidebarCardList sidebar;
+        private InventorySidebar sidebar;
         private InventoryDragController drag;
         private InventoryAbilityBox abilityBox;
         private InventoryLayout layout;
@@ -84,16 +84,16 @@ namespace DesertFighters.Presentation
         private void Awake()
         {
             var cardSize = new Vector2(cardWidth, cardHeight);
-            party = new InventoryParty(artCatalog);
+            ownedCharacters = new InventoryOwnedCharacters(artCatalog);
             abilityBox = new InventoryAbilityBox(abilityBoxLayout, abilityContent, abilityName, abilityStats, abilityText, hintText, noAbilityText, abilityBoxMinHeight);
             layout = new InventoryLayout(canvas, layoutRoot, sidebarLayout, sidebarGrid, benchRow, rightColumn, rightColumnLayout,
                 new InventoryLayout.Settings(wideAspect, tabletAspect, sidebarMinWidth, sidebarMaxWidth, sidebarPadding, cardWidth, cardHeight, selectSpacing, viewSpacing, minGoPadding));
-            slotsPanel = new InventorySlotsPanel(slotViews, counter, expeditionArea, goButton, counterFormat, party);
-            sidebar = new SidebarCardList(cardPrefab, sidebarGrid, sidebarRect, sidebarTitle, sidebarScroll, sidebarTitleFormat, cardSize, party);
-            drag = new InventoryDragController(slotsPanel, sidebar, new CardProxy(cardPrefab, transform, cardSize), party);
+            slotsPanel = new InventorySlotsPanel(slotViews, counter, expeditionArea, goButton, counterFormat, ownedCharacters);
+            sidebar = new InventorySidebar(cardPrefab, sidebarGrid, sidebarRect, sidebarTitle, sidebarScroll, sidebarTitleFormat, cardSize, ownedCharacters);
+            drag = new InventoryDragController(slotsPanel, sidebar, new DraggedCard(cardPrefab, transform, cardSize), ownedCharacters);
 
-            slotsPanel.Clicked += Select;
-            sidebar.Clicked += Select;
+            slotsPanel.Clicked += SelectOwnedCharacter;
+            sidebar.Clicked += SelectOwnedCharacter;
             drag.DroppedOnSlot += OnDroppedOnSlot;
             drag.DroppedOnSidebar += OnDroppedOnSidebar;
             drag.DragCancelled += Refresh;
@@ -118,8 +118,8 @@ namespace DesertFighters.Presentation
 
         private void OnDestroy()
         {
-            slotsPanel.Clicked -= Select;
-            sidebar.Clicked -= Select;
+            slotsPanel.Clicked -= SelectOwnedCharacter;
+            sidebar.Clicked -= SelectOwnedCharacter;
             drag.DroppedOnSlot -= OnDroppedOnSlot;
             drag.DroppedOnSidebar -= OnDroppedOnSidebar;
             drag.DragCancelled -= Refresh;
@@ -132,12 +132,12 @@ namespace DesertFighters.Presentation
         {
             if (isOpen && layout != null)
             {
-                ApplySizing();
+                ResizeLayout();
             }
         }
 
-        /// <summary>Opens the screen. The party is the character ids in party order (lineup, then bench); the slots hold owned character indexes in it. View mode ignores the slots.</summary>
-        public void Open(IReadOnlyList<string> partyIds, IReadOnlyList<int?> currentSlots, CharacterRepository characters, bool select)
+        /// <summary>Opens the screen. The owned characters are the character ids in owned character order (lineup, then bench); the slots hold owned character indexes in it. View mode ignores the slots.</summary>
+        public void Open(IReadOnlyList<string> ownedCharacterIds, IReadOnlyList<int?> currentSlots, CharacterRepository characters, bool isSelecting)
         {
             if (isOpen)
             {
@@ -146,16 +146,16 @@ namespace DesertFighters.Presentation
 
             isOpen = true;
             gameObject.SetActive(true);
-            selectMode = select;
+            selectMode = isSelecting;
             selectedOwnedCharacterIndex = -1;
-            party.Load(partyIds, characters);
-            slots = select ? currentSlots.ToArray() : new int?[SavedCharacters.SLOT_COUNT];
-            slotsPanel.SetVisible(select);
+            ownedCharacters.LoadOwnedCharacters(ownedCharacterIds, characters);
+            slots = isSelecting ? currentSlots.ToArray() : new int?[SavedCharacters.SLOT_COUNT];
+            slotsPanel.SetVisible(isSelecting);
             BackNavigation.Push(Close);
             sidebar.ScrollToTop();
-            sidebar.SetMode(select);
+            sidebar.SetSelecting(isSelecting);
             Refresh();
-            ApplySizing();
+            ResizeLayout();
         }
 
         public void Close()
@@ -166,7 +166,7 @@ namespace DesertFighters.Presentation
             }
 
             isOpen = false;
-            drag.Cancel();
+            drag.CancelDrag();
             BackNavigation.Pop(Close);
             gameObject.SetActive(false);
         }
@@ -187,7 +187,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void Select(int ownedCharacterIndex)
+        private void SelectOwnedCharacter(int ownedCharacterIndex)
         {
             selectedOwnedCharacterIndex = ownedCharacterIndex;
             Refresh();
@@ -207,12 +207,12 @@ namespace DesertFighters.Presentation
 
         private void Refresh()
         {
-            sidebar.Refresh(OwnedCharacterIndexesInSlots(), selectedOwnedCharacterIndex);
-            slotsPanel.Show(slots, selectedOwnedCharacterIndex, selectMode);
+            sidebar.ShowOwnedCharacters(GetOwnedCharacterIndexesInSlots(), selectedOwnedCharacterIndex);
+            slotsPanel.ShowSlots(slots, selectedOwnedCharacterIndex, selectMode);
             RefreshAbilityBox();
         }
 
-        private HashSet<int> OwnedCharacterIndexesInSlots()
+        private HashSet<int> GetOwnedCharacterIndexesInSlots()
         {
             return slots.Where(ownedCharacterIndex => ownedCharacterIndex.HasValue).Select(ownedCharacterIndex => ownedCharacterIndex.Value).ToHashSet();
         }
@@ -225,12 +225,12 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            abilityBox.Show(party.GetCharacterIdAt(selectedOwnedCharacterIndex), party.DefinitionAt(selectedOwnedCharacterIndex));
+            abilityBox.ShowAbilities(ownedCharacters.GetCharacterIdAt(selectedOwnedCharacterIndex), ownedCharacters.GetDefinition(selectedOwnedCharacterIndex));
         }
 
-        private void ApplySizing()
+        private void ResizeLayout()
         {
-            var scale = layout.Apply(selectMode);
+            var scale = layout.Resize(selectMode);
 
             if (scale <= 0f)
             {

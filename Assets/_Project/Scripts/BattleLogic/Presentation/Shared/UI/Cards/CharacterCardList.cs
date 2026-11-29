@@ -89,14 +89,14 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>The characters in order, each with its key. The ghost card, when ghostIndex is not negative, is inserted at that index of the shown cards. The card of draggedKey is faded and the card of selectedKey marked (-1: none).</summary>
-        public void Show(IReadOnlyList<int> listedKeys, IReadOnlyList<CharacterInfo> listedInfos, int selectedKey, int draggedKey, CharacterInfo ghost, int ghostIndex)
+        public void ShowCards(IReadOnlyList<int> listedKeys, IReadOnlyList<CharacterCardInfo> listedInfos, int selectedKey, int draggedKey, CharacterCardInfo ghost, int ghostIndex)
         {
             keys.Clear();
             var count = listedKeys.Count + (ghostIndex >= 0 ? 1 : 0);
 
             while (entries.Count < count)
             {
-                entries.Add(Create());
+                entries.Add(CreateCardEntry());
             }
 
             var listedIndex = 0;
@@ -115,7 +115,7 @@ namespace DesertFighters.Presentation
                 if (i == ghostIndex)
                 {
                     card.SetSelected(false);
-                    card.BindPreview(ghost.DisplayName, ghost.Hp, ghost.Atk);
+                    card.ShowCharacterPreview(ghost.DisplayName, ghost.Hp, ghost.Atk);
                     continue;
                 }
 
@@ -125,7 +125,7 @@ namespace DesertFighters.Presentation
                 keys[card] = key;
                 card.SetSelected(key == selectedKey);
                 card.TakesInput = true;
-                card.Bind(info.DisplayName, info.Hp, info.Atk);
+                card.ShowCharacter(info.DisplayName, info.Hp, info.Atk);
                 card.SetDragged(key == draggedKey);
             }
         }
@@ -142,7 +142,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private Entry Create()
+        private Entry CreateCardEntry()
         {
             var entry = new Entry();
 

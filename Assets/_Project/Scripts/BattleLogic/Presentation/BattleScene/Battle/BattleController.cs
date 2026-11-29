@@ -15,7 +15,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private LineupDragInput arranger;
         [SerializeField] private BattleHud hud;
         [SerializeField] private LineupChangeApplier changes;
-        [SerializeField] private InventorySidebar sidebar;
+        [SerializeField] private BenchSidebar sidebar;
 
         /// <summary>Whether the setup can be left (the run manager sets it). It shows the shared Back button in Setup.</summary>
         public bool CanLeave
@@ -188,7 +188,7 @@ namespace DesertFighters.Presentation
         {
             playerCapacity = PlayerCapacity;
             enemyCapacity = EnemyCapacity;
-            var repository = CharacterLibrary.Load();
+            var repository = CharacterLibrary.LoadAllCharacters();
 
             if (!repository.IsValid)
             {

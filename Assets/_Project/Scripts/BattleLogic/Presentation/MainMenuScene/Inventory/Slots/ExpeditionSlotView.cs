@@ -72,7 +72,7 @@ namespace DesertFighters.Presentation
 
         private void OnRectTransformDimensionsChange()
         {
-            Fit();
+            FitSprite();
         }
 
         public void SetSlotNumber(int slotNumber)
@@ -81,7 +81,7 @@ namespace DesertFighters.Presentation
             badgeLabel.text = slotNumber.ToString();
         }
 
-        public void SetCharacter(string displayName, int hp, int atk, Sprite sprite)
+        public void ShowCharacter(string displayName, int hp, int atk, Sprite sprite)
         {
             occupied = true;
             background.color = FILLED_COLOR;
@@ -101,14 +101,14 @@ namespace DesertFighters.Presentation
             else
             {
                 card.gameObject.SetActive(true);
-                card.Bind(displayName, hp, atk);
+                card.ShowCharacter(displayName, hp, atk);
                 card.SetStacked(true);
             }
 
-            Fit();
+            FitSprite();
         }
 
-        public void Clear()
+        public void ClearCharacter()
         {
             occupied = false;
             background.color = EMPTY_COLOR;
@@ -154,7 +154,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Big slot: the render is the largest area with the art's own aspect that fits above the name and stats, so the group centres in the slot with equal room above and below. Card slot: the card scales with the slot.</summary>
-        private void Fit()
+        private void FitSprite()
         {
             if (!occupied)
             {

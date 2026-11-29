@@ -27,38 +27,38 @@ namespace DesertFighters.Presentation
 
         public bool IsLockedOut => saves.Party != null && saves.Party.IsLockedOut(DateTime.UtcNow, lockout);
 
-        public TimeSpan LockoutRemaining => saves.Party.LockoutRemaining(DateTime.UtcNow, lockout);
+        public TimeSpan GetLockoutRemaining() => saves.Party.GetLockoutRemaining(DateTime.UtcNow, lockout);
 
-        public void Load()
+        public void LoadSavedCharacters()
         {
-            characters = CharacterLibrary.Load();
+            characters = CharacterLibrary.LoadAllCharacters();
             saves.LoadParty();
 
-            if (saves.NeedsCrew(DateTime.UtcNow, lockout))
+            if (saves.NeedsDefaultCrew(DateTime.UtcNow, lockout))
             {
                 GiveDefaultCrew();
             }
         }
 
-        public bool HasRunInProgress()
+        public bool CanResumeExpedition()
         {
-            return saves.HasRunInProgress();
+            return saves.CanResumeExpedition();
         }
 
-        public IReadOnlyList<string> PartyIds()
+        public IReadOnlyList<string> GetOwnedCharacterIds()
         {
             var party = saves.Party;
             return party == null ? new List<string>() : party.Lineup.Concat(party.Bench).ToList();
         }
 
-        public int?[] StartingSlots()
+        public int?[] GetSavedSlotsOrDefault()
         {
             return saves.Party == null ? SavedCharacters.CreateDefaultSlots(0) : saves.Party.GetSavedSlotsOrDefault();
         }
 
-        public void StoreSelection(IReadOnlyList<int?> slots)
+        public void SaveSelectedSlots(IReadOnlyList<int?> slots)
         {
-            saves.StoreSelection(slots);
+            saves.SaveSelectedSlots(slots);
         }
 
         /// <summary>The random pick is the only randomness in the menu and never touches the simulation.</summary>

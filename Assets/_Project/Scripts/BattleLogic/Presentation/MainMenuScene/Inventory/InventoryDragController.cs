@@ -8,27 +8,27 @@ namespace DesertFighters.Presentation
     public sealed class InventoryDragController
     {
         private readonly InventorySlotsPanel slotsPanel;
-        private readonly SidebarCardList sidebar;
-        private readonly CardProxy proxy;
-        private readonly InventoryParty party;
+        private readonly InventorySidebar sidebar;
+        private readonly DraggedCard draggedCard;
+        private readonly InventoryOwnedCharacters ownedCharacters;
         private float cardScale = 1f;
         private bool dragging;
         private int dragOwnedCharacterIndex;
         private int dragSlotIndex;
-        private CharacterInfo dragInfo;
+        private CharacterCardInfo dragInfo;
 
-        public InventoryDragController(InventorySlotsPanel slotsPanel, SidebarCardList sidebar, CardProxy proxy, InventoryParty party)
+        public InventoryDragController(InventorySlotsPanel slotsPanel, InventorySidebar sidebar, DraggedCard draggedCard, InventoryOwnedCharacters ownedCharacters)
         {
             this.slotsPanel = slotsPanel;
             this.sidebar = sidebar;
-            this.proxy = proxy;
-            this.party = party;
+            this.draggedCard = draggedCard;
+            this.ownedCharacters = ownedCharacters;
             sidebar.DragStarted += OnSidebarDragStarted;
-            sidebar.Dragged += Move;
-            sidebar.DragEnded += End;
+            sidebar.Dragged += MoveDrag;
+            sidebar.DragEnded += EndDrag;
             slotsPanel.DragStarted += OnSlotDragStarted;
-            slotsPanel.Dragged += Move;
-            slotsPanel.DragEnded += End;
+            slotsPanel.Dragged += MoveDrag;
+            slotsPanel.DragEnded += EndDrag;
         }
 
         /// <summary>The character at an owned character index was dropped on a slot. fromSlotIndex is the slot it came from, or -1 when it came from the sidebar.</summary>
@@ -43,71 +43,71 @@ namespace DesertFighters.Presentation
         public void Dispose()
         {
             sidebar.DragStarted -= OnSidebarDragStarted;
-            sidebar.Dragged -= Move;
-            sidebar.DragEnded -= End;
+            sidebar.Dragged -= MoveDrag;
+            sidebar.DragEnded -= EndDrag;
             slotsPanel.DragStarted -= OnSlotDragStarted;
-            slotsPanel.Dragged -= Move;
-            slotsPanel.DragEnded -= End;
+            slotsPanel.Dragged -= MoveDrag;
+            slotsPanel.DragEnded -= EndDrag;
         }
 
         public void SetScale(float scale)
         {
             cardScale = scale;
-            proxy.SetScale(scale);
+            draggedCard.SetScale(scale);
         }
 
         /// <summary>Drops the copy and the ghost without reporting a drop.</summary>
-        public void Cancel()
+        public void CancelDrag()
         {
-            proxy.Hide();
+            draggedCard.Hide();
             dragging = false;
             sidebar.SetGhost(-1);
         }
 
         private void OnSidebarDragStarted(int ownedCharacterIndex, PointerEventData eventData)
         {
-            Begin(ownedCharacterIndex, -1, eventData);
+            BeginDrag(ownedCharacterIndex, -1, eventData);
             sidebar.SetDragged(ownedCharacterIndex);
         }
 
         private void OnSlotDragStarted(int slotIndex, int ownedCharacterIndex, PointerEventData eventData)
         {
-            Begin(ownedCharacterIndex, slotIndex, eventData);
+            BeginDrag(ownedCharacterIndex, slotIndex, eventData);
             slotsPanel.SetDragged(slotIndex, true);
         }
 
-        private void Begin(int ownedCharacterIndex, int fromSlotIndex, PointerEventData eventData)
+        private void BeginDrag(int ownedCharacterIndex, int fromSlotIndex, PointerEventData eventData)
         {
             dragging = true;
             dragOwnedCharacterIndex = ownedCharacterIndex;
             dragSlotIndex = fromSlotIndex;
-            dragInfo = party.Describe(ownedCharacterIndex);
-            Move(eventData);
+            dragInfo = ownedCharacters.GetCardInfo(ownedCharacterIndex);
+            MoveDrag(eventData);
         }
 
-        private void Move(PointerEventData eventData)
+        private void MoveDrag(PointerEventData eventData)
         {
             if (!dragging)
             {
                 return;
             }
 
-            proxy.Follow(dragInfo, eventData.position, cardScale);
-            var target = slotsPanel.FindSlot(eventData.position);
-            slotsPanel.Highlight(target);
+            draggedCard.FollowPointer(dragInfo, eventData.position, cardScale);
+            var target = slotsPanel.FindSlotIndexAt(eventData.position);
+            slotsPanel.HighlightSlot(target);
             sidebar.SetGhost(target < 0 && dragSlotIndex >= 0 && sidebar.Contains(eventData.position) ? dragOwnedCharacterIndex : -1);
         }
 
-        private void End(PointerEventData eventData)
+        private void EndDrag(PointerEventData eventData)
         {
             if (!dragging)
             {
                 return;
             }
 
-            var target = slotsPanel.FindSlot(eventData.position);
+            var target = slotsPanel.FindSlotIndexAt(eventData.position);
             var overSidebar = target < 0 && sidebar.Contains(eventData.position);
-            Cancel();
+            CancelDrag();
 
             if (target >= 0)
             {

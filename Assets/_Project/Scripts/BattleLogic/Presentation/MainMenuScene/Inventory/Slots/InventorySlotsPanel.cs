@@ -17,17 +17,17 @@ namespace DesertFighters.Presentation
         private readonly GameObject area;
         private readonly Button goButton;
         private readonly string counterFormat;
-        private readonly InventoryParty party;
+        private readonly InventoryOwnedCharacters ownedCharacters;
         private int?[] shown = new int?[SavedCharacters.SLOT_COUNT];
 
-        public InventorySlotsPanel(ExpeditionSlotView[] views, TMP_Text counter, GameObject area, Button goButton, string counterFormat, InventoryParty party)
+        public InventorySlotsPanel(ExpeditionSlotView[] views, TMP_Text counter, GameObject area, Button goButton, string counterFormat, InventoryOwnedCharacters ownedCharacters)
         {
             this.views = views;
             this.counter = counter;
             this.area = area;
             this.goButton = goButton;
             this.counterFormat = counterFormat;
-            this.party = party;
+            this.ownedCharacters = ownedCharacters;
 
             for (var i = 0; i < views.Length; i++)
             {
@@ -67,7 +67,7 @@ namespace DesertFighters.Presentation
             goButton.gameObject.SetActive(visible);
         }
 
-        public void Show(IReadOnlyList<int?> slots, int selectedOwnedCharacterIndex, bool selectMode)
+        public void ShowSlots(IReadOnlyList<int?> slots, int selectedOwnedCharacterIndex, bool selectMode)
         {
             shown = slots.ToArray();
 
@@ -92,7 +92,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>The slot under the screen point, or -1.</summary>
-        public int FindSlot(Vector2 screenPosition)
+        public int FindSlotIndexAt(Vector2 screenPosition)
         {
             for (var i = 0; i < views.Length; i++)
             {
@@ -105,7 +105,7 @@ namespace DesertFighters.Presentation
             return -1;
         }
 
-        public void Highlight(int slotIndex)
+        public void HighlightSlot(int slotIndex)
         {
             for (var i = 0; i < views.Length; i++)
             {
@@ -120,13 +120,13 @@ namespace DesertFighters.Presentation
 
             if (!shown[index].HasValue)
             {
-                view.Clear();
+                view.ClearCharacter();
                 return;
             }
 
             var ownedCharacterIndex = shown[index].Value;
-            var info = party.Describe(ownedCharacterIndex);
-            view.SetCharacter(info.DisplayName, info.Hp, info.Atk, info.Sprite);
+            var info = ownedCharacters.GetCardInfo(ownedCharacterIndex);
+            view.ShowCharacter(info.DisplayName, info.Hp, info.Atk, info.Sprite);
             view.SetSelected(ownedCharacterIndex == selectedOwnedCharacterIndex);
         }
 

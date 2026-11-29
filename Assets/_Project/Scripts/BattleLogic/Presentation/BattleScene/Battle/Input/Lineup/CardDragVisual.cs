@@ -8,12 +8,12 @@ namespace DesertFighters.Presentation
     {
         private readonly BattleBoard board;
         private readonly LineupChangeApplier changes;
-        private readonly InventorySidebar sidebar;
+        private readonly BenchSidebar sidebar;
         private readonly PointerSlotFinder hits;
 
         private UnitView liftView;
 
-        public CardDragVisual(BattleBoard battleBoard, LineupChangeApplier setupChanges, InventorySidebar inventorySidebar, PointerSlotFinder slotHits)
+        public CardDragVisual(BattleBoard battleBoard, LineupChangeApplier setupChanges, BenchSidebar inventorySidebar, PointerSlotFinder slotHits)
         {
             board = battleBoard;
             changes = setupChanges;
@@ -28,11 +28,11 @@ namespace DesertFighters.Presentation
             {
                 HideCharacter();
 
-                sidebar.FollowProxy(entry, screenPosition);
+                sidebar.ShowDraggedCard(entry, screenPosition);
                 return;
             }
 
-            sidebar.EndProxy();
+            sidebar.HideDraggedCard();
             var position = hits.ToWorld(screenPosition) + Vector3.up * liftOffset;
             position.x = Mathf.Max(position.x, hits.GetViewLeftEdge(screenPosition.y) + edgeMargin);
 
@@ -49,7 +49,7 @@ namespace DesertFighters.Presentation
         public void Hide()
         {
             HideCharacter();
-            sidebar.EndProxy();
+            sidebar.HideDraggedCard();
         }
 
         private void HideCharacter()

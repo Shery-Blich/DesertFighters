@@ -34,20 +34,20 @@ namespace DesertFighters.Presentation
             nameLabel.text = string.Empty;
             statsLabel.text = string.Empty;
             textLabel.text = hint;
-            Finish(false);
+            ApplyLayout(false);
         }
 
         /// <summary>The definition is null for an id the character files do not know.</summary>
-        public void Show(string id, CharacterDefinition definition)
+        public void ShowAbilities(string characterId, CharacterDefinition definition)
         {
-            nameLabel.text = definition != null ? definition.DisplayName : id;
+            nameLabel.text = definition != null ? definition.DisplayName : characterId;
             statsLabel.text = definition != null ? $"HP {definition.Hp} / ATK {definition.Atk}" : string.Empty;
             var text = definition != null ? AbilityText.Join(definition.Abilities, "\n\n") : string.Empty;
             textLabel.text = text.Length > 0 ? text : noAbility;
-            Finish(true);
+            ApplyLayout(true);
         }
 
-        private void Finish(bool showTitle)
+        private void ApplyLayout(bool showTitle)
         {
             nameLabel.gameObject.SetActive(showTitle);
             statsLabel.gameObject.SetActive(showTitle);

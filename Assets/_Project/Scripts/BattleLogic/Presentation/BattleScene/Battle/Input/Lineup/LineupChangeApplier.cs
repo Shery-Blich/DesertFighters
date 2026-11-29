@@ -11,7 +11,7 @@ namespace DesertFighters.Presentation
     {
         [Header("References")]
         [SerializeField] private BattleBoard board;
-        [SerializeField] private InventorySidebar sidebar;
+        [SerializeField] private BenchSidebar sidebar;
 
         private Lineups lineups;
         private Expedition expedition;

@@ -37,7 +37,7 @@ flowchart LR
         ExpCtrl["ExpeditionController<br/>(run manager: expedition, map run, results)"]
         MapCtrl["MapController + MapNodeView<br/>(display only)"]
         PopupsCtrl["ExpeditionPopupsController<br/>(reward and run-end popups)"]
-        Setup["LineupChangeApplier + InventorySidebar<br/>(setup edits, bench cards)"]
+        Setup["LineupChangeApplier + BenchSidebar<br/>(setup edits, bench cards)"]
         Board["BattleBoard<br/>(playback + visuals)"]
         ViewSet["UnitViewsController"]
         Views[UnitView]
@@ -423,7 +423,7 @@ classDiagram
         -LineupDragInput arranger
         -BattleHud hud
         -LineupChangeApplier changes
-        -InventorySidebar sidebar
+        -BenchSidebar sidebar
         -BattleState state
         +Initialize()
         +EnterSetup(expedition, enemyLineup) bool
@@ -465,10 +465,10 @@ classDiagram
         +Reorder / Replace / Bench / Append
         +Describe(entry) StartingUnit
     }
-    class InventorySidebar {
+    class BenchSidebar {
         +Refresh(roster, repository)
         +ShowGhost / HideGhost / SetDragged
-        +BeginProxy / MoveProxy / EndProxy
+        +ShowDraggedCard / HideDraggedCard
         +IsOver(screenPosition) bool
     }
     class CharacterCard {
@@ -557,7 +557,7 @@ classDiagram
     BattleController *-- BattleState
     LineupDragInput --> BattleBoard
     LineupDragInput --> LineupChangeApplier
-    LineupDragInput --> InventorySidebar
+    LineupDragInput --> BenchSidebar
     LineupDragInput --> UnitSelectionInput
     ExpeditionController --> BattleController
     ExpeditionController --> MapController
@@ -565,9 +565,9 @@ classDiagram
     MapController *-- MapNodeView
     BattleController --> LineupChangeApplier
     LineupChangeApplier --> BattleBoard
-    LineupChangeApplier --> InventorySidebar
-    InventorySidebar *-- CharacterCard
-    InventorySidebar --> OrthographicWidthFitter
+    LineupChangeApplier --> BenchSidebar
+    BenchSidebar *-- CharacterCard
+    BenchSidebar --> OrthographicWidthFitter
     BattleBoard *-- UnitViewsController
     UnitViewsController o-- UnitView : created once from the prefab, fixed
     UnitView o-- PopupLabel : pre-placed, reused
@@ -590,7 +590,7 @@ classDiagram
   - `BattleSystem` holds `BattleController`, `ExpeditionController` (starting list, map file, `skipMap`, references to `MapController` and `ExpeditionPopupsController`) and `LineupChangeApplier`.
   - `MapOverlay` (instance of `Prefabs/Map/MapOverlay.prefab`) holds `MapController` and the maps container (each built map gets a parent under it, lines and nodes inside), on its own canvas.
   - `ExpeditionPopups` (instance of `Prefabs/ExpeditionPopups.prefab`) holds `ExpeditionPopupsController`, the dimmer and the reward and run-end panels, on its own canvas that sorts above the map overlay and the HUD.
-  - On the HUD canvas: `InventorySidebar` (panel with a scroll view of cards, plus the hide/show button). `CharacterCard.prefab` is the card. The Defeated run end is a popup on `ExpeditionPopups`; the HUD has no restart button.
+  - On the HUD canvas: `BenchSidebar` (panel with a scroll view of cards, plus the hide/show button). `CharacterCard.prefab` is the card. The Defeated run end is a popup on `ExpeditionPopups`; the HUD has no restart button.
   - `Board` holds `BattleBoard`, the `PositionAnchors` object (`Player` and `Enemy`, each with `Slot0` to `Slot2`) and the empty `UnitViews` object where the board parents the views it creates.
   - The orthographic camera has the width fitter.
   - `DebugUI` holds `BattleHud` (the Start, Pause and speed controls and the result and error labels), which `BattleController` listens to.
@@ -600,7 +600,7 @@ classDiagram
   - `ExpeditionController` (the run manager, see 6.2) holds the instance. At Go it forms it from the party (`Characters.json`); an empty party first draws a crew from its starting list (all owned; as many as the player has anchors are drawn at random into the lineup, the rest go on the bench). It also maps a battle result to Win or Lose (a draw changes nothing) and loads the MainMenu when a run ends.
   - A battle changes the expedition only when playback reaches the result (`BattleEnded`): `BattleController` raises `BattleFinished` with the result and the battle's enemy lineup, and `ExpeditionController` applies it. Restarting mid-battle changes nothing. After a loss that leaves the lineup and bench empty, the Defeated run-end popup shows with a Main Menu button.
   - `LineupChangeApplier` applies one setup edit (reorder, replace, bench, append) to `Lineups`, the roster, the board and the sidebar, then writes the lineup back to the expedition and raises `Changed` (the controller clears the error label).
-  - `InventorySidebar` (uGUI, left edge) shows the bench as `CharacterCard`s in a scroll view (the cards, pool, ghost card and scroll-or-drag routing are the shared `CharacterCardList`, also used by the inventory sidebar; the sidebar adds the roster mapping, the slide and the camera inset), with a hide/show button. In setup it tells `OrthographicWidthFitter` to leave room on the left (the camera viewport animates into the area right of it and the board is refitted); hidden or during a battle the camera uses the full width. A vertical drag on a card scrolls the list; a sideways drag starts a card drag.
+  - `BenchSidebar` (uGUI, left edge) shows the bench as `CharacterCard`s in a scroll view (the cards, pool, ghost card and scroll-or-drag routing are the shared `CharacterCardList`, also used by the inventory sidebar; the sidebar adds the roster mapping, the slide and the camera inset), with a hide/show button. In setup it tells `OrthographicWidthFitter` to leave room on the left (the camera viewport animates into the area right of it and the board is refitted); hidden or during a battle the camera uses the full width. A vertical drag on a card scrolls the list; a sideways drag starts a card drag.
 - **Setup phase:**
   - Every time `EnterSetup` is called (by the run manager) the controller reloads and validates the data and lineups, then checks each lineup with `BattleSimulator.ValidateLineup` (no battle is simulated), builds the starting units with `BattleSimulator.BuildStartingUnits` (the same call `Run` uses, with the same unit ids) and passes them to `BattleBoard.ShowSetup`. Starting a battle takes the same load and lineups, then simulates, and any failure shows the error and returns to setup. The board shows both lineups at their slots (the starting units) and runs animations even if a battle was paused. Pause has no effect in setup; the pause button is not interactable.
   - Start disables the arranger (which cancels any drag), simulates with the current player order and plays the script. The battle-start command does not create or animate anything: each unit is matched by team and slot to the setup view already standing there, which takes the unit id and stats (a mismatch is logged as an error). The controller keeps one `BattleState` (Setup, Running, Ended) and tells `BattleHud` to show it. The Start button reads "Start" in setup and "Restart" while a battle runs. When the battle ends the board stays on the final state with the result showing, the pause button is not interactable and the button reads "Continue"; pressing it raises `ContinueClicked`, and the run manager decides what comes next (the map, the victory panel, or in `skipMap` mode a new setup). Nothing returns to setup automatically.
@@ -608,7 +608,7 @@ classDiagram
   - The unit nearest the press, by 2D distance (within half the smallest distance between neighbouring player anchors), is lifted: enlarged, drawn on top via the `SortingGroup` on `UnitView`, held `liftOffset` above the pointer.
   - A semi-transparent copy (`BattleBoard.ShowCopy`, the `CopyView`) marks the target slot, the nearest occupied slot with hysteresis (`hysteresisMargin`). The units in between slide to make room.
   - Unit to another slot: reorders (insert and shift) through `LineupChangeApplier.Reorder`, which updates the lineup and calls `BattleBoard.ReorderPlayerSetup`. Unit to the sidebar: benches it (`LineupChangeApplier.Bench`); the preview shows a transparent card at its sorted place in the list and the units behind it slide forward. Card to a slot: replaces (`LineupChangeApplier.Replace`); the preview shows the incoming character as the copy, the displaced unit is hidden (`BattleBoard.PreviewHidden`) while the card hovers its slot and reappears if the target changes or the drag is cancelled, and a transparent card marks where it lands on the bench. Card past the last unit (while under capacity): appends. Dropping elsewhere, or an interrupted drag, snaps everything back and removes the previews. Enemy units are not draggable.
-  - Card drag (`CardDragVisual`): inside the sidebar a lifted copy of the card follows the pointer (`BeginProxy`); the list is never reordered, and dropping there changes nothing. Once the pointer leaves the sidebar the copy is replaced by the character (`BattleBoard.ShowLifted`, the `LiftView`), lifted and swaying like a dragged unit, kept right of the sidebar edge (`sidebarEdgeMargin`). Sideways drags pick a card up; vertical ones scroll the list.
+  - Card drag (`CardDragVisual`): inside the sidebar a lifted copy of the card follows the pointer (`ShowDraggedCard`); the list is never reordered, and dropping there changes nothing. Once the pointer leaves the sidebar the copy is replaced by the character (`BattleBoard.ShowLifted`, the `LiftView`), lifted and swaying like a dragged unit, kept right of the sidebar edge (`sidebarEdgeMargin`). Sideways drags pick a card up; vertical ones scroll the list.
 - **`UnitSelectionInput`:** a separate component on `PlayerDropArea`, turned on and off by `LineupDragInput` with the setup. A press and release without a drag on any setup unit, player or enemy, selects it (`UnitAnimation.SetSelected`: a scale and wobble spring to the selected scale) and opens its ability window with the unit's own ability descriptions (`UnitView.AbilityDescriptions`), held until closed (`UnitView.ShowAbilities` / `HideAbilities`). A press anywhere else, or on the UI, closes it; so does clicking it again or starting a drag. Presses come from the project-wide input actions (`InputSystem_Actions`: `UI/Click` for press and release, `UI/Point` for the position); it only subscribes, defines no input of its own and has no `Update`, so enemy units need no collider.
   - Once on enable it scales `EventSystem.pixelDragThreshold` by `Screen.dpi / 160`.
 - **Editing:** the starting characters, the map file and `skipMap` are Inspector fields on `ExpeditionController`; the node visuals are on `MapController`; lift and hysteresis tuning is on `LineupDragInput`. Playback speed is on `BattleBoard`.
@@ -687,7 +687,7 @@ The party is written first and the expedition and map files are deleted after, a
 
 **`MapRun`** (Data, no Unity, data only) is where the player stands on one map: `mapId`, the current node id and the cleared node ids. It is also the shape of `MapProgress.json`, but it never touches the disk. `GetState(map, nodeId)` gives Current (the position), Cleared, Available (listed in the current node's `nextNodeIds`) or Locked. `Start(map)` puts the run on the Start node, which counts as cleared. `Clear(nodeId)` marks a node cleared and moves the position to it. `Matches(map)` checks the saved map id and nodes against the map.
 
-**`RunSaves`** (Data/Accessors, no Unity) is created with the folder path and owns the three accessors and the rules that tie them: `LoadParty()`, `TryResume(maps, out map, out run)` (resumes only when both run files load, the run id is above the party's last finished id, and the map is in the list and matches; otherwise it deletes both files), `BeginRun(drawnCrew)` (forms the expedition party; an empty party first becomes the drawn crew and is written), `SaveRun(run)` and `FinishRun(end)` (merge, write the party first, then delete the run files). It holds `Party`, `Expedition` and the departed list and run id. The random crew draw stays in `ExpeditionController`. Covered by `RunSavesTests`.
+**`RunSaves`** (Data/Accessors, no Unity) is created with the folder path and owns the three accessors and the rules that tie them: `LoadParty()`, `TryResume(maps, out map, out run)` (resumes only when both run files load, the run id is above the party's last finished id, and the map is in the list and matches; otherwise it deletes both files), `StartExpedition(drawnCrew)` (forms the expedition party; an empty party first becomes the drawn crew and is written), `SaveRun(run)` and `FinishExpedition(end)` (merge, write the party first, then delete the run files). It holds `Party`, `Expedition` and the departed list and run id. The random crew draw stays in `ExpeditionController`. Covered by `RunSavesTests`.
 
 **`MapRunAccessor`** (Data, no Unity) owns the progress file, like a repository between the run manager and the disk. It is a plain class created with the file path, with `Save(run)`, `TryLoad(out run)` and `Delete()`. `TryLoad` treats a missing, unreadable or incomplete file (null `mapId`, `currentNodeId` or `clearedNodeIds`) as no progress to resume. Progress without a matching `Expedition.json` (including an old `MapProgress.json` from before the menu) is discarded.
 

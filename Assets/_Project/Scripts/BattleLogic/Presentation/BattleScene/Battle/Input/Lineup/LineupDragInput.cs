@@ -15,7 +15,7 @@ namespace DesertFighters.Presentation
         [Header("References")]
         [SerializeField] private BattleBoard board;
         [SerializeField] private LineupChangeApplier changes;
-        [SerializeField] private InventorySidebar sidebar;
+        [SerializeField] private BenchSidebar sidebar;
         [SerializeField] private Camera worldCamera;
         [Tooltip("Selecting units to read their abilities. On only while the setup is.")]
         [SerializeField] private UnitSelectionInput selection;
@@ -145,7 +145,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Called by a card in the sidebar. Over the board the character replaces the unit in the target slot, or goes past the last unit. Dropped anywhere else, nothing changes.</summary>
-        public void BeginCardDrag(OwnedCharacter entry, PointerEventData eventData)
+        public void BeginSidebarCardDrag(OwnedCharacter ownedCharacter, PointerEventData eventData)
         {
             if (!enabled || dragging)
             {
@@ -156,7 +156,7 @@ namespace DesertFighters.Presentation
             dragging = true;
             isCardDrag = true;
             dragPointerId = eventData.pointerId;
-            dragEntry = entry;
+            dragEntry = ownedCharacter;
             originSlot = -1;
             targetSlot = -1;
             sidebar.SetDragged(dragEntry.InstanceId);
@@ -229,7 +229,7 @@ namespace DesertFighters.Presentation
         private void UpdatePointer(Vector2 screenPosition)
         {
             var point = hits.ToWorld(screenPosition);
-            overSidebar = sidebar.IsOver(screenPosition);
+            overSidebar = sidebar.IsPointerOverSidebar(screenPosition);
 
             if (isCardDrag)
             {

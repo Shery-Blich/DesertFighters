@@ -28,7 +28,7 @@ namespace DesertFighters.Data
 
         /// <summary>The lockout length is not saved, the menu owns it.</summary>
         [JsonProperty("emptiedAt", NullValueHandling = NullValueHandling.Ignore)]
-        public DateTime? EmptiedAt { get; private set; }
+        public DateTime? LostAllCharactersAt { get; private set; }
 
         [JsonIgnore]
         public bool IsEmpty => Lineup.Count == 0 && Bench.Count == 0;
@@ -88,7 +88,7 @@ namespace DesertFighters.Data
             return slots.Count == SLOT_COUNT && ownedCharacterIndexes.All(ownedCharacterIndex => ownedCharacterIndex >= 0 && ownedCharacterIndex < Size) && ownedCharacterIndexes.Distinct().Count() == ownedCharacterIndexes.Count;
         }
 
-        public void StoreSelection(IReadOnlyList<int?> slots)
+        public void SaveSelectedSlots(IReadOnlyList<int?> slots)
         {
             SelectedSlots = slots.ToList();
         }
@@ -96,18 +96,18 @@ namespace DesertFighters.Data
         /// <summary>An empty party without a record of when it emptied (old save, new player) has no lockout.</summary>
         public bool IsLockedOut(DateTime utcNow, TimeSpan lockout)
         {
-            return LockoutRemaining(utcNow, lockout) > TimeSpan.Zero;
+            return GetLockoutRemaining(utcNow, lockout) > TimeSpan.Zero;
         }
 
         /// <summary>Time left, never negative and never more than the lockout (a clock set back must not extend it).</summary>
-        public TimeSpan LockoutRemaining(DateTime utcNow, TimeSpan lockout)
+        public TimeSpan GetLockoutRemaining(DateTime utcNow, TimeSpan lockout)
         {
-            if (!IsEmpty || !EmptiedAt.HasValue)
+            if (!IsEmpty || !LostAllCharactersAt.HasValue)
             {
                 return TimeSpan.Zero;
             }
 
-            var remaining = EmptiedAt.Value + lockout - utcNow;
+            var remaining = LostAllCharactersAt.Value + lockout - utcNow;
 
             if (remaining < TimeSpan.Zero)
             {
@@ -162,7 +162,7 @@ namespace DesertFighters.Data
 
             if (merged.IsEmpty)
             {
-                merged.EmptiedAt = utcNow;
+                merged.LostAllCharactersAt = utcNow;
             }
             else
             {

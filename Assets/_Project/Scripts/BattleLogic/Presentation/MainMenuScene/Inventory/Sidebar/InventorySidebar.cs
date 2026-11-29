@@ -7,24 +7,24 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The inventory's side list: whoever is not in a slot in party order (everyone in view mode as a grid), with a ghost card while a slot's character is dragged over it. It decides who is listed and where the ghost goes; the cards, scrolling and events are the shared CharacterCardList's, whose keys here are owned character indexes.</summary>
-    public sealed class SidebarCardList
+    /// <summary>The inventory's side list: whoever is not in a slot in owned character order (everyone in view mode as a grid), with a ghost card while a slot's character is dragged over it. It decides who is listed and where the ghost goes; the cards, scrolling and events are the shared CharacterCardList's, whose keys here are owned character indexes.</summary>
+    public sealed class InventorySidebar
     {
         private readonly TMP_Text title;
         private readonly string titleFormat;
-        private readonly InventoryParty party;
+        private readonly InventoryOwnedCharacters ownedCharacters;
         private readonly CharacterCardList cards;
         private readonly List<int> listed = new List<int>();
-        private readonly List<CharacterInfo> infos = new List<CharacterInfo>();
+        private readonly List<CharacterCardInfo> infos = new List<CharacterCardInfo>();
         private bool selectMode;
         private int selectedOwnedCharacterIndex = -1;
         private int ghostOwnedCharacterIndex = -1;
 
-        public SidebarCardList(CharacterCard cardPrefab, GridLayoutGroup grid, RectTransform rect, TMP_Text title, ScrollRect scroll, string titleFormat, Vector2 cardSize, InventoryParty party)
+        public InventorySidebar(CharacterCard cardPrefab, GridLayoutGroup grid, RectTransform rect, TMP_Text title, ScrollRect scroll, string titleFormat, Vector2 cardSize, InventoryOwnedCharacters ownedCharacters)
         {
             this.title = title;
             this.titleFormat = titleFormat;
-            this.party = party;
+            this.ownedCharacters = ownedCharacters;
             cards = new CharacterCardList(cardPrefab, grid.transform, scroll, rect, cardSize);
             cards.DragStarted += (ownedCharacterIndex, eventData) => DragStarted?.Invoke(ownedCharacterIndex, eventData);
             cards.Dragged += eventData => Dragged?.Invoke(eventData);
@@ -68,30 +68,30 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Select mode lists whoever is not in a slot, view mode everyone (every drag scrolls). Starts without a ghost.</summary>
-        public void SetMode(bool select)
+        public void SetSelecting(bool isSelecting)
         {
-            selectMode = select;
-            cards.AlwaysScroll = !select;
+            selectMode = isSelecting;
+            cards.AlwaysScroll = !isSelecting;
             ghostOwnedCharacterIndex = -1;
         }
 
-        public void Refresh(ICollection<int> inSlots, int selected)
+        public void ShowOwnedCharacters(ICollection<int> inSlots, int selected)
         {
             selectedOwnedCharacterIndex = selected;
             listed.Clear();
             infos.Clear();
 
-            for (var ownedCharacterIndex = 0; ownedCharacterIndex < party.Count; ownedCharacterIndex++)
+            for (var ownedCharacterIndex = 0; ownedCharacterIndex < ownedCharacters.Count; ownedCharacterIndex++)
             {
                 if (!selectMode || !inSlots.Contains(ownedCharacterIndex))
                 {
                     listed.Add(ownedCharacterIndex);
-                    infos.Add(party.Describe(ownedCharacterIndex));
+                    infos.Add(ownedCharacters.GetCardInfo(ownedCharacterIndex));
                 }
             }
 
             title.text = string.Format(titleFormat, listed.Count);
-            Bind();
+            SubscribeToCards();
         }
 
         /// <summary>A ghost card at the place a card sent back would take. -1 removes it.</summary>
@@ -100,7 +100,7 @@ namespace DesertFighters.Presentation
             if (ghostOwnedCharacterIndex != ownedCharacterIndex)
             {
                 ghostOwnedCharacterIndex = ownedCharacterIndex;
-                Bind();
+                SubscribeToCards();
             }
         }
 
@@ -109,14 +109,14 @@ namespace DesertFighters.Presentation
             cards.SetDragged(ownedCharacterIndex);
         }
 
-        private void Bind()
+        private void SubscribeToCards()
         {
-            var ghostIndex = ghostOwnedCharacterIndex >= 0 ? GhostIndex() : -1;
-            cards.Show(listed, infos, selectedOwnedCharacterIndex, -1, ghostOwnedCharacterIndex >= 0 ? party.Describe(ghostOwnedCharacterIndex) : default, ghostIndex);
+            var ghostIndex = ghostOwnedCharacterIndex >= 0 ? GetGhostOwnedCharacterIndex() : -1;
+            cards.ShowCards(listed, infos, selectedOwnedCharacterIndex, -1, ghostOwnedCharacterIndex >= 0 ? ownedCharacters.GetCardInfo(ghostOwnedCharacterIndex) : default, ghostIndex);
         }
 
-        /// <summary>The ghost lands in party order.</summary>
-        private int GhostIndex()
+        /// <summary>The ghost lands in owned character order.</summary>
+        private int GetGhostOwnedCharacterIndex()
         {
             var index = 0;
 

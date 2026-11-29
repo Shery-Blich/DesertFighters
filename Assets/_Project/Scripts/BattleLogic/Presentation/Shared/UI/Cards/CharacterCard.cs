@@ -46,12 +46,12 @@ namespace DesertFighters.Presentation
 
         private void Awake()
         {
-            Prepare();
+            CaptureLayout();
         }
 
-        public void Bind(string displayName, int hp, int atk)
+        public void ShowCharacter(string displayName, int hp, int atk)
         {
-            Prepare();
+            CaptureLayout();
             nameLabel.text = displayName;
             hpLabel.text = hp.ToString();
             atkLabel.text = atk.ToString();
@@ -60,9 +60,9 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>A transparent card that shows where a character will land. It takes no input.</summary>
-        public void BindPreview(string displayName, int hp, int atk)
+        public void ShowCharacterPreview(string displayName, int hp, int atk)
         {
-            Bind(displayName, hp, atk);
+            ShowCharacter(displayName, hp, atk);
             TakesInput = false;
             group.alpha = PREVIEW_ALPHA;
         }
@@ -70,7 +70,7 @@ namespace DesertFighters.Presentation
         /// <summary>The stacked layout puts the face above the name and stats, for tall slots.</summary>
         public void SetStacked(bool stacked)
         {
-            Prepare();
+            CaptureLayout();
             var layout = stacked ? stackedLayout : sideLayout;
 
             for (var i = 0; i < parts.Length; i++)
@@ -81,7 +81,7 @@ namespace DesertFighters.Presentation
 
         public void SetSelected(bool selected)
         {
-            Prepare();
+            CaptureLayout();
             background.color = selected ? SELECTED_COLOR : backgroundColor;
         }
 
@@ -115,7 +115,7 @@ namespace DesertFighters.Presentation
             spring.Release();
         }
 
-        private void Prepare()
+        private void CaptureLayout()
         {
             if (prepared)
             {

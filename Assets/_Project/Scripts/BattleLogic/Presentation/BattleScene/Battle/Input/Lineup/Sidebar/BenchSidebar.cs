@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace DesertFighters.Presentation
 {
     /// <summary>The benched characters as a scrolling list of cards on the left edge. Listens to its cards: vertical drags scroll the list, sideways drags go to the arranger. Previews insert a transparent card and show the dragged card faded.</summary>
-    public sealed class InventorySidebar : MonoBehaviour
+    public sealed class BenchSidebar : MonoBehaviour
     {
         private const float OPEN_EPSILON = 0.001f;
 
@@ -26,11 +26,11 @@ namespace DesertFighters.Presentation
 
         private readonly Vector3[] parentCorners = new Vector3[4];
         private readonly List<int> listedKeys = new List<int>();
-        private readonly List<CharacterInfo> listedInfos = new List<CharacterInfo>();
+        private readonly List<CharacterCardInfo> listedInfos = new List<CharacterCardInfo>();
         private CharacterCardList cards;
         private Roster roster;
         private CharacterRepository repository;
-        private CardProxy proxy;
+        private DraggedCard proxy;
         private OwnedCharacter ghost;
         private int draggedInstanceId = -1;
         private bool available;
@@ -123,18 +123,18 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>A copy of the card that follows the pointer; shown on the first call of a drag.</summary>
-        public void FollowProxy(OwnedCharacter entry, Vector2 screenPosition)
+        public void ShowDraggedCard(OwnedCharacter entry, Vector2 screenPosition)
         {
-            proxy ??= new CardProxy(cardPrefab, canvas.transform, ((RectTransform)cardPrefab.transform).sizeDelta);
-            proxy.Follow(CharacterInfo.From(entry.CharacterId, repository, null), screenPosition, 1f);
+            proxy ??= new DraggedCard(cardPrefab, canvas.transform, ((RectTransform)cardPrefab.transform).sizeDelta);
+            proxy.FollowPointer(CharacterCardInfo.CreateFromCharacterId(entry.CharacterId, repository, null), screenPosition, 1f);
         }
 
-        public void EndProxy()
+        public void HideDraggedCard()
         {
             proxy?.Hide();
         }
 
-        public bool IsOver(Vector2 screenPosition)
+        public bool IsPointerOverSidebar(Vector2 screenPosition)
         {
             return IsShown && List.Contains(screenPosition);
         }
@@ -207,17 +207,17 @@ namespace DesertFighters.Presentation
             foreach (var entry in roster.Bench)
             {
                 listedKeys.Add(entry.InstanceId);
-                listedInfos.Add(CharacterInfo.From(entry.CharacterId, repository, null));
+                listedInfos.Add(CharacterCardInfo.CreateFromCharacterId(entry.CharacterId, repository, null));
             }
 
             var ghostIndex = ghost != null ? GhostDisplayIndex() : -1;
-            var ghostInfo = ghost != null ? CharacterInfo.From(ghost.CharacterId, repository, null) : default;
-            List.Show(listedKeys, listedInfos, -1, draggedInstanceId, ghostInfo, ghostIndex);
+            var ghostInfo = ghost != null ? CharacterCardInfo.CreateFromCharacterId(ghost.CharacterId, repository, null) : default;
+            List.ShowCards(listedKeys, listedInfos, -1, draggedInstanceId, ghostInfo, ghostIndex);
         }
 
         private void OnCardDragStarted(int instanceId, PointerEventData eventData)
         {
-            arranger.BeginCardDrag(roster.Find(instanceId), eventData);
+            arranger.BeginSidebarCardDrag(roster.Find(instanceId), eventData);
         }
 
         private void OnCardDragged(PointerEventData eventData)

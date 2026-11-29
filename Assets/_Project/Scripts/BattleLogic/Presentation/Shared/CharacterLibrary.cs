@@ -11,7 +11,7 @@ namespace DesertFighters.Presentation
         public const string RESOURCES_PATH = "Data/Characters";
 
         /// <summary>Sorted by name so error output is stable. A missing or broken character set is logged as an error and gives an empty repository, so callers can fall back.</summary>
-        public static CharacterRepository Load()
+        public static CharacterRepository LoadAllCharacters()
         {
             var assets = Resources.LoadAll<TextAsset>(RESOURCES_PATH);
 

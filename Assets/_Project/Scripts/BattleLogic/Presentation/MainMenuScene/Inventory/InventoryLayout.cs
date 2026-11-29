@@ -58,7 +58,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>The card scale that fits the sidebar, or 0 while the screen has no size yet.</summary>
-        public float Apply(bool selectMode)
+        public float Resize(bool selectMode)
         {
             var rootRect = layoutRoot.rect;
 

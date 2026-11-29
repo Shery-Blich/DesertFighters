@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DesertFighters.Presentation
 {
     /// <summary>The card copy that follows the pointer during a card drag, in the inventory and in the battle setup. Built on first use, then reused.</summary>
-    public sealed class CardProxy
+    public sealed class DraggedCard
     {
         private readonly CharacterCard prefab;
         private readonly Transform parent;
@@ -11,7 +11,7 @@ namespace DesertFighters.Presentation
         private RectTransform scaler;
         private CharacterCard card;
 
-        public CardProxy(CharacterCard prefab, Transform parent, Vector2 size)
+        public DraggedCard(CharacterCard prefab, Transform parent, Vector2 size)
         {
             this.prefab = prefab;
             this.parent = parent;
@@ -21,7 +21,7 @@ namespace DesertFighters.Presentation
         public bool IsShown => scaler != null && scaler.gameObject.activeSelf;
 
         /// <summary>Shows the copy on the first call of a drag and moves it on the next ones.</summary>
-        public void Follow(CharacterInfo info, Vector2 screenPosition, float scale)
+        public void FollowPointer(CharacterCardInfo info, Vector2 screenPosition, float scale)
         {
             if (!IsShown)
             {
@@ -35,7 +35,7 @@ namespace DesertFighters.Presentation
         {
             if (card == null)
             {
-                var holder = new GameObject("CardProxy", typeof(RectTransform));
+                var holder = new GameObject("DraggedCard", typeof(RectTransform));
                 holder.transform.SetParent(parent, false);
                 scaler = (RectTransform)holder.transform;
                 scaler.sizeDelta = size;
@@ -47,7 +47,7 @@ namespace DesertFighters.Presentation
                 rect.offsetMax = Vector2.zero;
             }
 
-            card.Bind(displayName, hp, atk);
+            card.ShowCharacter(displayName, hp, atk);
             card.TakesInput = false;
             card.SetFloating(true);
             SetScale(scale);
