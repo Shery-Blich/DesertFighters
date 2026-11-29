@@ -49,6 +49,10 @@ All agents implementing code in this repository must strictly adhere to these st
   - No field + pass-through getter pairs.
 - **Collections**:
   - Mutable internal lists exposed externally: `private readonly List<T> items = new List<T>();` paired with `public IReadOnlyList<T> Items => items;`.
+- **Function Names**: Say what the function does to what, verb first, in game words (character, slot, party, lineup, bench, sidebar). Reading the name with its parameters should explain the call without the body or a comment; a name that reads like a short sentence is fine (e.g. `SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex)`).
+  - When the result depends on a condition, the name says so (`GetSavedSlotsOrDefault`).
+  - A gate the UI asks is named for the action it allows (`CanStartExpedition`), so more conditions can join later.
+  - If a name needs "and"/"or", it does two things: split it, or name the one thing it really does.
 - **Enums**:
   - Suffix file with `Enum.cs` (e.g., `MapNodeTypeEnum.cs`, `MapNodeStateEnum.cs`).
   - Exactly one enum per file, located in the assembly's `Enums/` subfolder.

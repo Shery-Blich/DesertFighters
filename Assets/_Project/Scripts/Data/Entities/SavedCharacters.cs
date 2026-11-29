@@ -38,21 +38,21 @@ namespace DesertFighters.Data
             return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId };
         }
 
-        public string GetCharacterIdAt(int position)
+        public string GetCharacterIdAt(int partyIndex)
         {
-            return position < Lineup.Count ? Lineup[position] : Bench[position - Lineup.Count];
+            return partyIndex < Lineup.Count ? Lineup[partyIndex] : Bench[partyIndex - Lineup.Count];
         }
 
         /// <summary>Falls back to the party order when the saved slots no longer fit the party.</summary>
-        public int?[] GetStartingSlots()
+        public int?[] GetSavedSlotsOrDefault()
         {
-            return SelectedSlots != null && Fits(SelectedSlots) ? SelectedSlots.ToArray() : ExpeditionSlots.FillInPartyOrder(Size);
+            return SelectedSlots != null && Fits(SelectedSlots) ? SelectedSlots.ToArray() : ExpeditionSlots.CreateDefaultSlots(Size);
         }
 
         private bool Fits(List<int?> slots)
         {
-            var positions = slots.Where(position => position.HasValue).Select(position => position.Value).ToList();
-            return slots.Count == ExpeditionSlots.SLOT_COUNT && positions.All(position => position >= 0 && position < Size) && positions.Distinct().Count() == positions.Count;
+            var partyIndexes = slots.Where(partyIndex => partyIndex.HasValue).Select(partyIndex => partyIndex.Value).ToList();
+            return slots.Count == ExpeditionSlots.SLOT_COUNT && partyIndexes.All(partyIndex => partyIndex >= 0 && partyIndex < Size) && partyIndexes.Distinct().Count() == partyIndexes.Count;
         }
 
         public void StoreSelection(IReadOnlyList<int?> slots)
@@ -133,7 +133,7 @@ namespace DesertFighters.Data
             }
             else
             {
-                merged.SelectedSlots = ExpeditionSlots.FromLineupAndBench(backLineup.Count, backBench.Count).ToList();
+                merged.SelectedSlots = ExpeditionSlots.CreateSlotsFromReturningParty(backLineup.Count, backBench.Count).ToList();
             }
 
             return merged;

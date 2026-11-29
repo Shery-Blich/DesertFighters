@@ -17,29 +17,29 @@ namespace DesertFighters.Tests
         private static readonly TimeSpan Lockout = TimeSpan.FromMinutes(5);
 
         [Test]
-        public void GetStartingSlots_WithoutASelection_FillsInPartyOrder()
+        public void GetSavedSlotsOrDefault_WithoutASelection_FillsInPartyOrder()
         {
             var party = Party(new[] { "a", "b" }, new[] { "c" });
 
-            Assert.AreEqual(new int?[] { 0, 1, 2, null, null, null, null, null, null }, party.GetStartingSlots());
+            Assert.AreEqual(new int?[] { 0, 1, 2, null, null, null, null, null, null }, party.GetSavedSlotsOrDefault());
         }
 
         [Test]
-        public void GetStartingSlots_WithMoreThanNine_StopsAtNine()
+        public void GetSavedSlotsOrDefault_WithMoreThanNine_StopsAtNine()
         {
             var party = Party(new[] { "a", "b", "c" }, new[] { "d", "e", "f", "g", "h", "i", "j", "k" });
 
-            Assert.AreEqual(new int?[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, party.GetStartingSlots());
+            Assert.AreEqual(new int?[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 }, party.GetSavedSlotsOrDefault());
         }
 
         [Test]
-        public void GetStartingSlots_WithAValidSavedSelection_ReturnsIt()
+        public void GetSavedSlotsOrDefault_WithAValidSavedSelection_ReturnsIt()
         {
             var party = Party(new[] { "a", "b" }, new[] { "c" });
             var saved = new int?[] { 2, null, 0, null, null, null, null, null, null };
             party.StoreSelection(saved);
 
-            Assert.AreEqual(saved, party.GetStartingSlots());
+            Assert.AreEqual(saved, party.GetSavedSlotsOrDefault());
         }
 
         [Test]
@@ -53,7 +53,7 @@ namespace DesertFighters.Tests
                 Assert.IsTrue(new SavedCharactersAccessor(path).TryLoad(out var party));
                 Assert.IsNull(party.SelectedSlots);
                 Assert.IsNull(party.EmptiedAt);
-                Assert.AreEqual(new int?[] { 0, null, null, null, null, null, null, null, null }, party.GetStartingSlots());
+                Assert.AreEqual(new int?[] { 0, null, null, null, null, null, null, null, null }, party.GetSavedSlotsOrDefault());
             }
             finally
             {
@@ -103,7 +103,7 @@ namespace DesertFighters.Tests
 
             var merged = party.Merge(save, RunEnd.Extracted, Now);
 
-            Assert.AreEqual(new int?[] { 0, null, null, 1, null, null, null, null, null }, merged.GetStartingSlots());
+            Assert.AreEqual(new int?[] { 0, null, null, 1, null, null, null, null, null }, merged.GetSavedSlotsOrDefault());
         }
 
         [Test]
@@ -116,19 +116,19 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void GetStartingSlots_WithASelectionThatNoLongerFits_UsesTheDefault()
+        public void GetSavedSlotsOrDefault_WithASelectionThatNoLongerFits_UsesTheDefault()
         {
             var party = Party(new[] { "a", "b" }, new[] { "c" });
             var fallback = new int?[] { 0, 1, 2, null, null, null, null, null, null };
 
             party.StoreSelection(new int?[] { 0, 0, null, null, null, null, null, null, null });
-            Assert.AreEqual(fallback, party.GetStartingSlots());
+            Assert.AreEqual(fallback, party.GetSavedSlotsOrDefault());
 
             party.StoreSelection(new int?[] { 5, null, null, null, null, null, null, null, null });
-            Assert.AreEqual(fallback, party.GetStartingSlots());
+            Assert.AreEqual(fallback, party.GetSavedSlotsOrDefault());
 
             party.StoreSelection(new int?[] { 0, 1 });
-            Assert.AreEqual(fallback, party.GetStartingSlots());
+            Assert.AreEqual(fallback, party.GetSavedSlotsOrDefault());
         }
 
         [Test]
@@ -136,7 +136,7 @@ namespace DesertFighters.Tests
         {
             var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
 
-            var result = ExpeditionSlots.PutInSlot(slots, 0, 5);
+            var result = ExpeditionSlots.DropCharacterIntoPosition(slots, 0, 5);
 
             Assert.AreEqual(new int?[] { 5, 1, null, null, null, null, null, null, null }, result);
             Assert.AreEqual(0, slots[0]);
@@ -147,7 +147,7 @@ namespace DesertFighters.Tests
         {
             var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
 
-            Assert.AreEqual(new int?[] { null, 1, 0, null, null, null, null, null, null }, ExpeditionSlots.PutInSlot(slots, 2, 0));
+            Assert.AreEqual(new int?[] { null, 1, 0, null, null, null, null, null, null }, ExpeditionSlots.DropCharacterIntoPosition(slots, 2, 0));
         }
 
         [Test]
@@ -155,9 +155,9 @@ namespace DesertFighters.Tests
         {
             var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
 
-            Assert.AreEqual(new int?[] { null, 1, 0, null, null, null, null, null, null }, ExpeditionSlots.MoveOrSwap(slots, 0, 2));
-            Assert.AreEqual(new int?[] { 1, 0, null, null, null, null, null, null, null }, ExpeditionSlots.MoveOrSwap(slots, 0, 1));
-            Assert.AreEqual(slots, ExpeditionSlots.MoveOrSwap(slots, 2, 0));
+            Assert.AreEqual(new int?[] { null, 1, 0, null, null, null, null, null, null }, ExpeditionSlots.SwapCharactersPosition(slots, 0, 2));
+            Assert.AreEqual(new int?[] { 1, 0, null, null, null, null, null, null, null }, ExpeditionSlots.SwapCharactersPosition(slots, 0, 1));
+            Assert.AreEqual(slots, ExpeditionSlots.SwapCharactersPosition(slots, 2, 0));
         }
 
         [Test]
@@ -165,15 +165,15 @@ namespace DesertFighters.Tests
         {
             var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
 
-            Assert.AreEqual(new int?[] { 0, null, null, null, null, null, null, null, null }, ExpeditionSlots.ClearSlot(slots, 1));
+            Assert.AreEqual(new int?[] { 0, null, null, null, null, null, null, null, null }, ExpeditionSlots.RemoveCharacterFromPositionToSidebar(slots, 1));
         }
 
         [Test]
-        public void Slots_HasLineup_NeedsSomethingInSlotsOneToThree()
+        public void Slots_CanStartExpedition_NeedsSomethingInSlotsOneToThree()
         {
-            Assert.IsFalse(ExpeditionSlots.HasLineup(new int?[] { null, null, null, 0, 1, null, null, null, null }));
-            Assert.IsTrue(ExpeditionSlots.HasLineup(new int?[] { null, null, 2, 0, null, null, null, null, null }));
-            Assert.IsFalse(ExpeditionSlots.HasLineup(ExpeditionSlots.FillInPartyOrder(0)));
+            Assert.IsFalse(ExpeditionSlots.CanStartExpedition(new int?[] { null, null, null, 0, 1, null, null, null, null }));
+            Assert.IsTrue(ExpeditionSlots.CanStartExpedition(new int?[] { null, null, 2, 0, null, null, null, null, null }));
+            Assert.IsFalse(ExpeditionSlots.CanStartExpedition(ExpeditionSlots.CreateDefaultSlots(0)));
         }
 
         [Test]

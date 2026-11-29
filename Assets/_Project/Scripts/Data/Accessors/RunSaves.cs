@@ -101,7 +101,7 @@ namespace DesertFighters.Data
         /// <summary>Filled slots 1-3 in order are the lineup, filled slots 4-9 in order the bench. The party must exist.</summary>
         public void BeginRun()
         {
-            var slots = Party.GetStartingSlots();
+            var slots = Party.GetSavedSlotsOrDefault();
             var lineup = new List<string>();
             var bench = new List<string>();
 

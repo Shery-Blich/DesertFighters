@@ -76,9 +76,9 @@ namespace DesertFighters.Presentation
         private int?[] slots = new int?[ExpeditionSlots.SLOT_COUNT];
         private bool selectMode;
         private bool isOpen;
-        private int selectedPosition = -1;
+        private int selectedPartyIndex = -1;
 
-        /// <summary>Go was pressed with these nine slots (party positions or empty).</summary>
+        /// <summary>Go was pressed with these nine slots (party indexes or empty).</summary>
         public event Action<IReadOnlyList<int?>> GoClicked;
 
         private void Awake()
@@ -136,7 +136,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Opens the screen. The party is the character ids in party order (lineup, then bench); the slots hold positions in it. View mode ignores the slots.</summary>
+        /// <summary>Opens the screen. The party is the character ids in party order (lineup, then bench); the slots hold party indexes in it. View mode ignores the slots.</summary>
         public void Open(IReadOnlyList<string> partyIds, IReadOnlyList<int?> currentSlots, CharacterRepository characters, bool select)
         {
             if (isOpen)
@@ -147,7 +147,7 @@ namespace DesertFighters.Presentation
             isOpen = true;
             gameObject.SetActive(true);
             selectMode = select;
-            selectedPosition = -1;
+            selectedPartyIndex = -1;
             party.Load(partyIds, characters);
             slots = select ? currentSlots.ToArray() : new int?[ExpeditionSlots.SLOT_COUNT];
             slotsPanel.SetVisible(select);
@@ -181,51 +181,51 @@ namespace DesertFighters.Presentation
 
         private void OnGoClicked()
         {
-            if (ExpeditionSlots.HasLineup(slots))
+            if (ExpeditionSlots.CanStartExpedition(slots))
             {
                 GoClicked?.Invoke(slots);
             }
         }
 
-        private void Select(int position)
+        private void Select(int partyIndex)
         {
-            selectedPosition = position;
+            selectedPartyIndex = partyIndex;
             Refresh();
         }
 
-        private void OnDroppedOnSlot(int position, int fromSlot, int toSlot)
+        private void OnDroppedOnSlot(int partyIndex, int fromSlotIndex, int toSlotIndex)
         {
-            slots = fromSlot >= 0 ? ExpeditionSlots.MoveOrSwap(slots, fromSlot, toSlot) : ExpeditionSlots.PutInSlot(slots, toSlot, position);
+            slots = fromSlotIndex >= 0 ? ExpeditionSlots.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex) : ExpeditionSlots.DropCharacterIntoPosition(slots, toSlotIndex, partyIndex);
             Refresh();
         }
 
-        private void OnDroppedOnSidebar(int fromSlot)
+        private void OnDroppedOnSidebar(int fromSlotIndex)
         {
-            slots = ExpeditionSlots.ClearSlot(slots, fromSlot);
+            slots = ExpeditionSlots.RemoveCharacterFromPositionToSidebar(slots, fromSlotIndex);
             Refresh();
         }
 
         private void Refresh()
         {
-            sidebar.Refresh(PositionsInSlots(), selectedPosition);
-            slotsPanel.Show(slots, selectedPosition, selectMode);
+            sidebar.Refresh(PartyIndexesInSlots(), selectedPartyIndex);
+            slotsPanel.Show(slots, selectedPartyIndex, selectMode);
             RefreshAbilityBox();
         }
 
-        private HashSet<int> PositionsInSlots()
+        private HashSet<int> PartyIndexesInSlots()
         {
-            return slots.Where(position => position.HasValue).Select(position => position.Value).ToHashSet();
+            return slots.Where(partyIndex => partyIndex.HasValue).Select(partyIndex => partyIndex.Value).ToHashSet();
         }
 
         private void RefreshAbilityBox()
         {
-            if (selectedPosition < 0)
+            if (selectedPartyIndex < 0)
             {
                 abilityBox.ShowHint();
                 return;
             }
 
-            abilityBox.Show(party.GetCharacterIdAt(selectedPosition), party.DefinitionAt(selectedPosition));
+            abilityBox.Show(party.GetCharacterIdAt(selectedPartyIndex), party.DefinitionAt(selectedPartyIndex));
         }
 
         private void ApplySizing()

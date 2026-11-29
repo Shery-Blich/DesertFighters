@@ -3,7 +3,7 @@ using DesertFighters.Data;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The owned characters the inventory shows, by party position (lineup, then bench), and how each one looks. The parts of the screen share one instance.</summary>
+    /// <summary>The owned characters the inventory shows, by party partyIndex (lineup, then bench), and how each one looks. The parts of the screen share one instance.</summary>
     public sealed class InventoryParty
     {
         private readonly CharacterArtCatalog artCatalog;
@@ -24,21 +24,21 @@ namespace DesertFighters.Presentation
             repository = characters;
         }
 
-        public string GetCharacterIdAt(int position)
+        public string GetCharacterIdAt(int partyIndex)
         {
-            return ids[position];
+            return ids[partyIndex];
         }
 
         /// <summary>The character's definition, or null when its file is unknown.</summary>
-        public CharacterDefinition DefinitionAt(int position)
+        public CharacterDefinition DefinitionAt(int partyIndex)
         {
-            var id = ids[position];
+            var id = ids[partyIndex];
             return repository.Contains(id) ? repository.Get(id) : null;
         }
 
-        public CharacterInfo Describe(int position)
+        public CharacterInfo Describe(int partyIndex)
         {
-            return CharacterInfo.From(ids[position], repository, artCatalog);
+            return CharacterInfo.From(ids[partyIndex], repository, artCatalog);
         }
     }
 }

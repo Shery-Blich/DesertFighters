@@ -39,14 +39,14 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>A filled slot's drag began: the slot and the party position in it.</summary>
+        /// <summary>A filled slot's drag began: the slot and the party partyIndex in it.</summary>
         public event Action<int, int, PointerEventData> DragStarted;
 
         public event Action<PointerEventData> Dragged;
 
         public event Action<PointerEventData> DragEnded;
 
-        /// <summary>A filled slot was tapped: the party position in it.</summary>
+        /// <summary>A filled slot was tapped: the party partyIndex in it.</summary>
         public event Action<int> Clicked;
 
         public void Dispose()
@@ -67,28 +67,28 @@ namespace DesertFighters.Presentation
             goButton.gameObject.SetActive(visible);
         }
 
-        public void Show(IReadOnlyList<int?> slots, int selectedPosition, bool selectMode)
+        public void Show(IReadOnlyList<int?> slots, int selectedPartyIndex, bool selectMode)
         {
             shown = slots.ToArray();
 
             for (var i = 0; i < views.Length; i++)
             {
-                ShowSlot(i, selectedPosition);
+                ShowSlot(i, selectedPartyIndex);
             }
 
-            counter.text = string.Format(counterFormat, shown.Count(position => position.HasValue), ExpeditionSlots.SLOT_COUNT);
+            counter.text = string.Format(counterFormat, shown.Count(partyIndex => partyIndex.HasValue), ExpeditionSlots.SLOT_COUNT);
             SetGoInteractable(selectMode, true);
         }
 
         /// <summary>Go works in select mode with something in slots 1-3, unless all input is stopped.</summary>
         public void SetGoInteractable(bool selectMode, bool inputAllowed)
         {
-            goButton.interactable = inputAllowed && selectMode && ExpeditionSlots.HasLineup(shown);
+            goButton.interactable = inputAllowed && selectMode && ExpeditionSlots.CanStartExpedition(shown);
         }
 
-        public void SetDragged(int slot, bool dragged)
+        public void SetDragged(int slotIndex, bool dragged)
         {
-            views[slot].SetDragged(dragged);
+            views[slotIndex].SetDragged(dragged);
         }
 
         /// <summary>The slot under the screen point, or -1.</summary>
@@ -105,15 +105,15 @@ namespace DesertFighters.Presentation
             return -1;
         }
 
-        public void Highlight(int slot)
+        public void Highlight(int slotIndex)
         {
             for (var i = 0; i < views.Length; i++)
             {
-                views[i].SetHighlighted(i == slot);
+                views[i].SetHighlighted(i == slotIndex);
             }
         }
 
-        private void ShowSlot(int index, int selectedPosition)
+        private void ShowSlot(int index, int selectedPartyIndex)
         {
             var view = views[index];
             view.SetHighlighted(false);
@@ -124,19 +124,19 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            var position = shown[index].Value;
-            var info = party.Describe(position);
+            var partyIndex = shown[index].Value;
+            var info = party.Describe(partyIndex);
             view.SetCharacter(info.DisplayName, info.Hp, info.Atk, info.Sprite);
-            view.SetSelected(position == selectedPosition);
+            view.SetSelected(partyIndex == selectedPartyIndex);
         }
 
         private void OnDragStarted(ExpeditionSlotView view, PointerEventData eventData)
         {
-            var slot = Array.IndexOf(views, view);
+            var slotIndex = Array.IndexOf(views, view);
 
-            if (shown[slot].HasValue)
+            if (shown[slotIndex].HasValue)
             {
-                DragStarted?.Invoke(slot, shown[slot].Value, eventData);
+                DragStarted?.Invoke(slotIndex, shown[slotIndex].Value, eventData);
             }
         }
 
@@ -152,11 +152,11 @@ namespace DesertFighters.Presentation
 
         private void OnClicked(ExpeditionSlotView view, PointerEventData eventData)
         {
-            var slot = Array.IndexOf(views, view);
+            var slotIndex = Array.IndexOf(views, view);
 
-            if (shown[slot].HasValue)
+            if (shown[slotIndex].HasValue)
             {
-                Clicked?.Invoke(shown[slot].Value);
+                Clicked?.Invoke(shown[slotIndex].Value);
             }
         }
     }
