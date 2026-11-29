@@ -34,7 +34,6 @@ namespace DesertFighters.Presentation
         [SerializeField] private RectTransform layoutRoot;
         [SerializeField] private LayoutElement sidebarLayout;
         [SerializeField] private RectTransform sidebarRect;
-        [SerializeField] private GameObject sidebarHighlight;
         [SerializeField] private TMP_Text sidebarTitle;
         [SerializeField] private ScrollRect sidebarScroll;
         [SerializeField] private GridLayoutGroup sidebarGrid;
@@ -609,7 +608,6 @@ namespace DesertFighters.Presentation
             }
 
             var overSidebar = target < 0 && IsOverSidebar(eventData.position);
-            sidebarHighlight.SetActive(overSidebar);
             SetGhost(overSidebar && dragSlot >= 0 ? dragPosition : -1);
         }
 
@@ -644,7 +642,6 @@ namespace DesertFighters.Presentation
                 proxyScaler.gameObject.SetActive(false);
             }
 
-            sidebarHighlight.SetActive(false);
             dragging = false;
             SetGhost(-1);
         }
