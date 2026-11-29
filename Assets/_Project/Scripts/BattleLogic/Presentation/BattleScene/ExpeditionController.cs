@@ -130,7 +130,7 @@ namespace DesertFighters.Presentation
                 sources.Add(startMap);
             }
 
-            var characters = BattleController.LoadCharacters();
+            var characters = CharacterLibrary.Load();
 
             for (var i = 0; i < sources.Count; i++)
             {

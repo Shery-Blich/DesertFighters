@@ -10,8 +10,6 @@ namespace DesertFighters.Presentation
     /// <summary>Runs one battle at a time: setup, playback and result. Whoever drives it (ExpeditionController) decides what a result means.</summary>
     public sealed class BattleController : MonoBehaviour
     {
-        private const string RESOURCES_PATH = "Data/Characters";
-
         [Header("References")]
         [SerializeField] private BattleBoard board;
         [SerializeField] private LineupDragInput arranger;
@@ -190,7 +188,7 @@ namespace DesertFighters.Presentation
         {
             playerCapacity = PlayerCapacity;
             enemyCapacity = EnemyCapacity;
-            var repository = LoadCharacters();
+            var repository = CharacterLibrary.Load();
 
             if (!repository.IsValid)
             {
@@ -208,17 +206,6 @@ namespace DesertFighters.Presentation
             }
 
             return repository;
-        }
-
-        /// <summary>Sorted by name so error output is stable.</summary>
-        internal static CharacterRepository LoadCharacters()
-        {
-            var assets = Resources.LoadAll<TextAsset>(RESOURCES_PATH);
-            var sources = assets
-                .OrderBy(asset => asset.name, StringComparer.Ordinal)
-                .Select(asset => ($"{asset.name}.json", asset.text));
-
-            return CharacterLoader.Load(sources);
         }
 
         private void RequireInitialized(string method)

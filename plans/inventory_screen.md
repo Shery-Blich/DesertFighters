@@ -44,7 +44,7 @@ Canvas units at the 1920x1080 reference (scaler match 0.5, landscape). Check tab
   - Tap (no drag) any character, in the sidebar or a slot, to show it in the ability box.
   - Go needs at least one character in slots 1–3, so the first battle always has a lineup.
 - **View mode:** the expedition area (counter and slots 1–9) and Go are gone. The sidebar expands to fill everything left of the right column and shows **every** owned character as a centred grid of sidebar-size cards (the same size as the sidebar cards on that device), party order, row by row, vertical scroll. That gives 4 columns on a tablet and an old phone, 5 on a modern phone. No drags. Tapping a card shows it in the ability box, and Back stays at the top of the right column. It is the same screen with a mode switch, not a second screen.
-- **Who goes where:** slots 1–3 are the expedition lineup (filled slots in order, slot 1 front), slots 4–9 its bench (filled slots in order). The player can still rearrange in the first battle setup.
+- **Who goes where:** slots 1–3 are the expedition lineup (filled slots in order, slot 1 front), slots 4–9 its bench (filled slots in order). The player's order wins over the roster's own bench sort: the bench keeps slot order. When the player leaves the map overlay into the first battle, slots 1–3 already stand in their battle positions (slot 1 front) and the bench sidebar lists slots 4–9 in order. The player can still rearrange in the battle setup.
 - **Default selection:** the saved slots if there are any. Otherwise the party's first characters fill the slots in party order: slots 1–3 first, then 4–9.
 
 ## Step 1: folder restructure (its own commit, moves only)

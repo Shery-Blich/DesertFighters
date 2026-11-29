@@ -49,7 +49,10 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The expedition party save (departed, lineup, bench, run id) and `Expedition.json` | `Data/Entities/ExpeditionSave.cs`, `Data/Accessors/ExpeditionSaveAccessor.cs` |
 | The save orchestration (the three accessors, resume and discard rules, run id, the run-end merge and write order; engine-free, takes the folder path) | `Data/Accessors/RunSaves.cs` |
 | The run manager: maps list and browse/run phases, Go, expedition, starting list and draw, map and node clicks, battle result, calls `RunSaves` for the saves, resume, run end, leave, music requests, `skipMap` | `BattleLogic/Presentation/BattleScene/ExpeditionController.cs`, `Presentation/Enums/ExpeditionPhaseEnum.cs` |
-| The main menu (Go, Settings, quit confirm, menu music) | `BattleLogic/Presentation/MainMenuScene/MainMenuController.cs` |
+| The main menu (Go, Inventory, Settings, quit confirm, menu music, default crew list and random count, lockout length and Go countdown, inventory Go stores the selection) | `BattleLogic/Presentation/MainMenuScene/MainMenuController.cs` |
+| The inventory screen (select and view modes, sidebar of owned characters, nine slots, drags through `ExpeditionSlots`, ability box, Go with the slots; own canvas and prefab) | `BattleLogic/Presentation/MainMenuScene/InventoryScreen.cs`, `Assets/_Project/Prefabs/InventoryScreen.prefab` |
+| One expedition slot (big or card size, empty or filled, highlighted) | `BattleLogic/Presentation/MainMenuScene/ExpeditionSlotView.cs` |
+| Loading every character file from Resources (battles, run manager, inventory) | `BattleLogic/Presentation/Shared/CharacterLibrary.cs` |
 | Music and sound effects (singleton in MainMenu only and volumes: `SoundManager`; music table, crossfade, clip pick: `MusicPlayer`; SFX cues and source pool: `SfxPlayer`), button click (every button is a `UIButton`, which plays the click) | `BattleLogic/Presentation/Shared/Audio/SoundManager.cs`, `Shared/Audio/MusicPlayer.cs`, `Shared/Audio/SfxPlayer.cs`, `Shared/UI/UIButton.cs`, `Presentation/Enums/MusicTrackEnum.cs`, `Presentation/Enums/SfxCueEnum.cs` |
 | The Back key (Escape), its handler stack, and the shared on-screen Back button | `BattleLogic/Presentation/Shared/BackNavigation.cs`, `BattleScene/BackButton.cs` |
 | Settings panel, yes/no confirm popup | `BattleLogic/Presentation/MainMenuScene/SettingsPanel.cs`, `Shared/UI/ConfirmPopup.cs` |
@@ -88,6 +91,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Map Editor node popup (opened from right-click, Edit node) | `Editor/MapNodePopup.cs` |
 | Map Editor devices (Tablet, Old phone, Modern phone): each device's visible area, the shared safe area, clamping node positions | `Editor/MapDevices.cs` |
 | Hint under empty lists, warning for entries that are not character files (starting list) or map files (maps list) | `Editor/ExpeditionControllerEditor.cs` |
+| Hint and warning for the main menu default crew list | `Editor/MainMenuControllerEditor.cs` |
 
 ## Rules
 
@@ -100,7 +104,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 - **Presentation has no game logic.** It only displays the values the commands carry. Damage, targets and winners are decided in Simulation.
 - **Unit prefab layout:** `UnitView` (root) > `Visual` (holds `UnitAnimation`, the code animations) > `GFX` (art-owned) > `Body` (sprite renderer written by code). Never add art or change transforms outside `GFX` by hand; code never writes `GFX`. See `ARCHITECTURE.md` "Unit prefab layout".
 - **One unit type, behavior from data.** No per-character classes. A new target or effect is one enum value plus one `case` (in `TargetSelector` or `AbilityResolver`).
-- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController` and, in `skipMap` mode, the enemy roll in `Lineups`. Music clip picks in `MusicPlayer` are random too, but that is presentation only and never touches the simulation. Never iterate a dictionary or hash set in a way that affects gameplay order.
+- **Determinism:** the simulation has no randomness; the only random rolls are the starting lineup draw in `ExpeditionController`, the random default crew pick in `MainMenuController` (when its default crew list is empty) and, in `skipMap` mode, the enemy roll in `Lineups`. Music clip picks in `MusicPlayer` are random too, but that is presentation only and never touches the simulation. Never iterate a dictionary or hash set in a way that affects gameplay order.
 - **Commands are typed classes in `BattleCommands.cs`.** Don't turn them into a generic or flat event shape.
 
 **Folders**
