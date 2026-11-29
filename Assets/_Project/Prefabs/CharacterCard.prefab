@@ -133,6 +133,7 @@ MonoBehaviour:
   atkLabel: {fileID: 3190451370117276354}
   group: {fileID: 7669496259253659087}
   spring: {fileID: 735428710767262846}
+  background: {fileID: 5386842356327227722}
 --- !u!114 &735428710767262846
 MonoBehaviour:
   m_ObjectHideFlags: 0

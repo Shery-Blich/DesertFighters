@@ -43,7 +43,7 @@ namespace DesertFighters.Data
             return expedition;
         }
 
-        /// <summary>Restores an expedition from saved lineup and bench character ids.</summary>
+        /// <summary>Restores an expedition from saved lineup and bench character ids. The bench keeps the given order.</summary>
         public static Expedition Restore(IReadOnlyList<string> lineupCharacterIds, IReadOnlyList<string> benchCharacterIds)
         {
             var expedition = new Expedition();
@@ -60,7 +60,7 @@ namespace DesertFighters.Data
             {
                 foreach (var id in benchCharacterIds)
                 {
-                    expedition.Roster.Add(expedition.Roster.Create(id));
+                    expedition.Roster.AddToBenchInOrder(expedition.Roster.Create(id));
                 }
             }
 

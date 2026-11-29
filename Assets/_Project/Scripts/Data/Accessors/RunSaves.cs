@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -29,8 +30,34 @@ namespace DesertFighters.Data
         /// <summary>The crew of the run in progress. The run manager also sets it for the debug skip-map battles, which never save.</summary>
         public Expedition Expedition { get; set; }
 
-        /// <summary>No party yet, or it was lost in a defeat: Go needs a freshly drawn crew.</summary>
-        public bool NeedsCrew => Party == null || Party.IsEmpty;
+        /// <summary>No party yet, or the party has nobody and no lockout is running: the default crew is due. The lockout length belongs to the menu and is passed in.</summary>
+        public bool NeedsDefaultCrew(DateTime utcNow, TimeSpan lockout)
+        {
+            return Party == null || (Party.IsEmpty && !Party.IsLockedOut(utcNow, lockout));
+        }
+
+        /// <summary>The first part of the resume rule, without the map list: both run files load and the run is newer than the party's last finished run.</summary>
+        public bool CanResumeExpedition()
+        {
+            return expeditionAccessor.TryLoad(out var savedExpedition) && progressAccessor.TryLoad(out var savedRun) && IsRunInProgress(savedExpedition, savedRun);
+        }
+
+        private bool IsRunInProgress(ExpeditionSave savedExpedition, MapRun savedRun)
+        {
+            return savedExpedition != null && savedRun != null && Party != null && savedExpedition.RunId > Party.LastFinishedRunId;
+        }
+
+        public void SaveSelectedSlots(IReadOnlyList<int?> slots)
+        {
+            Party.SaveSelectedSlots(slots);
+            charactersAccessor.Save(Party);
+        }
+
+        public void GiveDefaultCrew(IEnumerable<string> characterIds)
+        {
+            Party = SavedCharacters.GenerateDefaultCrew(characterIds, Party == null ? 0 : Party.LastFinishedRunId);
+            charactersAccessor.Save(Party);
+        }
 
         public void LoadParty()
         {
@@ -51,7 +78,7 @@ namespace DesertFighters.Data
                 return false;
             }
 
-            var resumed = hasExpedition && hasProgress && Party != null && savedExpedition.RunId > Party.LastFinishedRunId;
+            var resumed = hasExpedition && hasProgress && IsRunInProgress(savedExpedition, savedRun);
             var mapId = savedRun?.MapId;
             var savedMap = resumed ? maps.FirstOrDefault(definition => definition.Id == mapId) : null;
             var restored = resumed ? Expedition.Restore(savedExpedition.Lineup, savedExpedition.Bench) : null;
@@ -71,17 +98,23 @@ namespace DesertFighters.Data
             return true;
         }
 
-        /// <summary>The whole party departs. When there is none, the drawn crew becomes the party and is written first.</summary>
-        public void BeginRun(Expedition drawnCrew)
+        /// <summary>Filled slots 1-3 in order are the lineup, filled slots 4-9 in order the bench. The party must exist.</summary>
+        public void StartExpedition()
         {
-            if (NeedsCrew)
+            var slots = Party.GetSavedSlotsOrDefault();
+            var lineup = new List<string>();
+            var bench = new List<string>();
+
+            for (var i = 0; i < slots.Length; i++)
             {
-                Party = SavedCharacters.From(drawnCrew, Party == null ? 0 : Party.LastFinishedRunId);
-                charactersAccessor.Save(Party);
+                if (slots[i].HasValue)
+                {
+                    (i < SavedCharacters.LINEUP_SLOT_COUNT ? lineup : bench).Add(Party.GetCharacterIdAt(slots[i].Value));
+                }
             }
 
-            Expedition = Expedition.Restore(Party.Lineup, Party.Bench);
-            departed = Party.Lineup.Concat(Party.Bench).ToList();
+            Expedition = Expedition.Restore(lineup, bench);
+            departed = lineup.Concat(bench).ToList();
             runId = Party.LastFinishedRunId + 1;
         }
 
@@ -92,9 +125,9 @@ namespace DesertFighters.Data
         }
 
         /// <summary>Merges the expedition back into the party. The party is written first, then the expedition and map files are deleted, so a crash in between never merges twice.</summary>
-        public void FinishRun(RunEnd end)
+        public void FinishExpedition(RunEnd end, DateTime utcNow)
         {
-            Party = Party.Merge(ExpeditionSave.From(runId, departed, Expedition), end);
+            Party = Party.Merge(ExpeditionSave.From(runId, departed, Expedition), end, utcNow);
             charactersAccessor.Save(Party);
             expeditionAccessor.Delete();
             progressAccessor.Delete();

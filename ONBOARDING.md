@@ -301,6 +301,35 @@ Tests run in under a second because they test the pure C# `DesertFighters.Data` 
   - Any scene `EventSystem` must use the `InputSystemUIInputModule` component (never legacy `StandaloneInputModule`).
   - Pointer and touch interactions (such as drag-and-drop lineup arranging in `LineupArranger`) use standard Unity EventSystem handler interfaces (`IBeginDragHandler`, `IDragHandler`, `IEndDragHandler`) backed by a `Physics2DRaycaster` on the main camera.
 
+## 9. Tuning the Main Menu & Inventory (Designers / Tech Artists)
+
+Paths were read from the scene and prefab through Unity MCP.
+
+### Default crew, random crew size, lockout
+Scene `Assets/Scenes/MainMenu.unity`, object `MainMenuController`, component **Main Menu Controller**, header **Default crew**:
+- **Default Crew**: the character JSON files a new player (or one who lost everybody and waited out the lockout) starts with. Currently empty.
+- **Random Crew Count** (currently 4): when Default Crew is empty, this many random characters are drawn.
+- **Lockout Minutes** (currently 5): real minutes before the default crew comes back after a run left the player with nobody.
+
+### Inventory screen layout
+Prefab `Assets/_Project/Prefabs/InventoryScreen.prefab`, root `InventoryScreen`, component **Inventory Screen**, header **Layout tuning**:
+- **Wide Aspect** / **Tablet Aspect**: the screen shapes (width / height) where the sidebar is widest and narrowest.
+- **Sidebar Min Width** / **Sidebar Max Width** / **Sidebar Padding**: the sidebar width range and its inner padding.
+- **Card Width** / **Card Height**: the size a sidebar card is built at (it is scaled to fit).
+- **Select Spacing** / **View Spacing**: gaps between sidebar cards while choosing the expedition and while only viewing.
+- **Min Go Padding**: the least room under the Go button.
+- **Ability Box Min Height**: the least height of the ability box.
+
+Size and spacing of the rows live on the prefab's layout components (path starts at `InventoryScreen/SafeArea/Layout`):
+- `ExpeditionArea/Group` (Vertical Layout Group): **Spacing** 40 between the big row and the bench row.
+- `ExpeditionArea/Group/BigRow` (Horizontal Layout Group, Layout Element): **Spacing** 16, **Preferred Height** 700 (the three big slots; each slot's `Content` is a Vertical Layout Group with `RenderBox` Preferred Height 288, `Name` 50, `Stats` 44).
+- `ExpeditionArea/Group/BenchRow` (Layout Element): **Min Height** / **Preferred Height** 150 (the row of six bench slots; spacing 16 on it and on each `Pair_1` to `Pair_3`).
+- `ExpeditionArea` (Vertical Layout Group): padding 24 left/right, 40 bottom, **Spacing** 16; `Counter` Preferred Height 100.
+- `Sidebar` (Layout Element): **Preferred Width** 360 (the code overrides it from the aspect fields above); Vertical Layout Group padding 20 left/right.
+- `RightColumn` (Layout Element): **Preferred Width** 400; `GoButton` Preferred Height 100; `HintArea/AbilityBox` Min/Preferred Height 260.
+
+The planned layout mockup `plans/inventory_screen_mockup.html` no longer exists in the repo, so there is no visual reference file. Check the layout in Game view at the tablet, old phone and modern phone landscape sizes.
+
 ---
 
 Have fun building on DesertFighters! If you run into any simulation issues, check `ARCHITECTURE.md` for in-depth mathematical step-by-step resolution traces.
