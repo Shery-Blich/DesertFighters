@@ -68,10 +68,12 @@ jobs:
           sudo swapon /swapfile
           free -h
 
+      # The repo keeps DLLs, art and audio in Git LFS; without this the runner gets pointer files and DOTween fails to compile.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          lfs: true
 
       # Hashed before the steps below edit Packages/Assets, so it reflects the committed project.
       # Each target has its own cache: the WebGL and Android Library folders differ.
