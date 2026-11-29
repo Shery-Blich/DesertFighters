@@ -10,14 +10,28 @@ namespace DesertFighters.Presentation
     {
         public const string RESOURCES_PATH = "Data/Characters";
 
-        /// <summary>Sorted by name so error output is stable.</summary>
+        /// <summary>Sorted by name so error output is stable. A missing or broken character set is logged as an error and gives an empty repository, so callers can fall back.</summary>
         public static CharacterRepository Load()
         {
-            var sources = Resources.LoadAll<TextAsset>(RESOURCES_PATH)
+            var assets = Resources.LoadAll<TextAsset>(RESOURCES_PATH);
+
+            if (assets.Length == 0)
+            {
+                Debug.LogError($"No character files found in Resources/{RESOURCES_PATH}.");
+            }
+
+            var sources = assets
                 .OrderBy(asset => asset.name, StringComparer.Ordinal)
                 .Select(asset => ($"{asset.name}.json", asset.text));
 
-            return CharacterLoader.Load(sources);
+            var repository = CharacterLoader.Load(sources);
+
+            if (!repository.IsValid)
+            {
+                Debug.LogError("Character files failed to load:\n" + string.Join("\n", repository.Errors));
+            }
+
+            return repository;
         }
     }
 }

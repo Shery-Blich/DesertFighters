@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
-using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,7 +9,7 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The main menu: Go, Inventory, Settings and the menu music. Go resumes a run in progress or opens the inventory to pick the crew. It gives the default crew to a new player and, after the lockout, to one who lost everything. The saves are RunSaves; the gameplay scene decides between resuming and browsing.</summary>
+    /// <summary>The main menu: Go, Inventory, Settings and the menu music. Go resumes a run in progress or opens the inventory to pick the crew. It gives the default crew to a new player and, after the lockout, to one who lost everything. The party, the saves and the lockout live in MainMenuParty; the gameplay scene decides between resuming and browsing.</summary>
     public sealed class MainMenuController : MonoBehaviour
     {
         private const string GAMEPLAY_SCENE = "GameplayScene";
@@ -38,9 +37,7 @@ namespace DesertFighters.Presentation
         [SerializeField] private string quitYesLabel = "Quit";
         [SerializeField] private string quitNoLabel = "Cancel";
 
-        private readonly System.Random random = new System.Random();
-        private RunSaves saves;
-        private CharacterRepository characters;
+        private MainMenuParty party;
         private string goLabelText;
         private bool loading;
 
@@ -48,7 +45,8 @@ namespace DesertFighters.Presentation
 
         private void Awake()
         {
-            saves = new RunSaves(Application.persistentDataPath);
+            var crewIds = defaultCrew.Where(asset => asset != null).Select(asset => asset.name).ToList();
+            party = new MainMenuParty(Application.persistentDataPath, crewIds, randomCrewCount, Lockout);
             goLabelText = goLabel.text;
         }
 
@@ -72,15 +70,9 @@ namespace DesertFighters.Presentation
         {
             SoundManager.TryPlayMusic(MusicTrack.Menu);
             BackNavigation.Push(OnBack);
-            characters = CharacterLibrary.Load();
-            saves.LoadParty();
+            party.Load();
 
-            if (saves.NeedsCrew(DateTime.UtcNow, Lockout))
-            {
-                GiveDefaultCrew();
-            }
-
-            if (saves.Party != null && saves.Party.IsLockedOut(DateTime.UtcNow, Lockout))
+            if (party.IsLockedOut)
             {
                 RunLockoutAsync().Forget();
             }
@@ -92,41 +84,21 @@ namespace DesertFighters.Presentation
             var token = this.GetCancellationTokenOnDestroy();
             goButton.interactable = false;
 
-            while (saves.Party.IsLockedOut(DateTime.UtcNow, Lockout))
+            while (party.IsLockedOut)
             {
-                var remaining = saves.Party.LockoutRemaining(DateTime.UtcNow, Lockout);
+                var remaining = party.LockoutRemaining;
                 goLabel.text = $"{(int)remaining.TotalMinutes}:{remaining.Seconds:00}";
                 await UniTask.Delay(LOCKOUT_REFRESH_MILLISECONDS, cancellationToken: token);
             }
 
-            GiveDefaultCrew();
+            party.GiveDefaultCrew();
             goLabel.text = goLabelText;
             goButton.interactable = !loading;
         }
 
-        /// <summary>The listed files, or a random few of all characters when the list is empty. The random pick is the only randomness in the menu and never touches the simulation.</summary>
-        private void GiveDefaultCrew()
-        {
-            var ids = defaultCrew.Where(asset => asset != null).Select(asset => asset.name).ToList();
-
-            if (defaultCrew.Count == 0)
-            {
-                var pool = characters.Ids.ToList();
-
-                while (ids.Count < randomCrewCount && pool.Count > 0)
-                {
-                    var index = random.Next(pool.Count);
-                    ids.Add(pool[index]);
-                    pool.RemoveAt(index);
-                }
-            }
-
-            saves.GiveDefaultCrew(ids);
-        }
-
         private void OnGoClicked()
         {
-            if (saves.HasRunInProgress())
+            if (party.HasRunInProgress())
             {
                 LoadGameplay();
                 return;
@@ -142,15 +114,12 @@ namespace DesertFighters.Presentation
 
         private void OpenInventory(bool select)
         {
-            var party = saves.Party;
-            var ids = party == null ? new List<string>() : party.Lineup.Concat(party.Bench).ToList();
-            var slots = party == null ? ExpeditionSlots.Default(0) : party.ResolveSlots();
-            inventoryScreen.Open(ids, slots, characters, select);
+            inventoryScreen.Open(party.PartyIds(), party.StartingSlots(), party.Characters, select);
         }
 
         private void OnInventoryGo(IReadOnlyList<int?> slots)
         {
-            saves.StoreSelection(slots);
+            party.StoreSelection(slots);
             inventoryScreen.SetInteractable(false);
             LoadGameplay();
         }
