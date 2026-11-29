@@ -122,18 +122,11 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>A copy of the card that follows the pointer.</summary>
-        public void BeginProxy(OwnedCharacter entry, Vector2 screenPosition)
+        /// <summary>A copy of the card that follows the pointer; shown on the first call of a drag.</summary>
+        public void FollowProxy(OwnedCharacter entry, Vector2 screenPosition)
         {
             proxy ??= new CardProxy(cardPrefab, canvas.transform, ((RectTransform)cardPrefab.transform).sizeDelta);
-            var info = CharacterInfo.From(entry.CharacterId, repository, null);
-            proxy.Show(info.DisplayName, info.Hp, info.Atk, 1f);
-            MoveProxy(screenPosition);
-        }
-
-        public void MoveProxy(Vector2 screenPosition)
-        {
-            proxy.MoveTo(screenPosition);
+            proxy.Follow(CharacterInfo.From(entry.CharacterId, repository, null), screenPosition, 1f);
         }
 
         public void EndProxy()

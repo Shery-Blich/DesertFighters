@@ -18,6 +18,19 @@ namespace DesertFighters.Presentation
             this.size = size;
         }
 
+        public bool IsShown => scaler != null && scaler.gameObject.activeSelf;
+
+        /// <summary>Shows the copy on the first call of a drag and moves it on the next ones.</summary>
+        public void Follow(CharacterInfo info, Vector2 screenPosition, float scale)
+        {
+            if (!IsShown)
+            {
+                Show(info.DisplayName, info.Hp, info.Atk, scale);
+            }
+
+            MoveTo(screenPosition);
+        }
+
         public void Show(string displayName, int hp, int atk, float scale)
         {
             if (card == null)

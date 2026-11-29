@@ -15,6 +15,7 @@ namespace DesertFighters.Presentation
         private bool dragging;
         private int dragPosition;
         private int dragSlot;
+        private CharacterInfo dragInfo;
 
         public InventoryDragController(InventorySlotsPanel slotsPanel, SidebarCardList sidebar, CardProxy proxy, InventoryParty party)
         {
@@ -80,8 +81,7 @@ namespace DesertFighters.Presentation
             dragging = true;
             dragPosition = position;
             dragSlot = fromSlot;
-            var info = party.Describe(position);
-            proxy.Show(info.DisplayName, info.Hp, info.Atk, cardScale);
+            dragInfo = party.Describe(position);
             Move(eventData);
         }
 
@@ -92,7 +92,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            proxy.MoveTo(eventData.position);
+            proxy.Follow(dragInfo, eventData.position, cardScale);
             var target = slotsPanel.FindSlot(eventData.position);
             slotsPanel.Highlight(target);
             sidebar.SetGhost(target < 0 && dragSlot >= 0 && sidebar.Contains(eventData.position) ? dragPosition : -1);

@@ -12,7 +12,6 @@ namespace DesertFighters.Presentation
         private readonly PointerSlotFinder hits;
 
         private UnitView liftView;
-        private bool proxyShown;
 
         public CardDragVisual(BattleBoard battleBoard, LineupChangeApplier setupChanges, InventorySidebar inventorySidebar, PointerSlotFinder slotHits)
         {
@@ -29,20 +28,11 @@ namespace DesertFighters.Presentation
             {
                 HideCharacter();
 
-                if (proxyShown)
-                {
-                    sidebar.MoveProxy(screenPosition);
-                }
-                else
-                {
-                    sidebar.BeginProxy(entry, screenPosition);
-                    proxyShown = true;
-                }
-
+                sidebar.FollowProxy(entry, screenPosition);
                 return;
             }
 
-            HideProxy();
+            sidebar.EndProxy();
             var position = hits.ToWorld(screenPosition) + Vector3.up * liftOffset;
             position.x = Mathf.Max(position.x, hits.GetViewLeftEdge(screenPosition.y) + edgeMargin);
 
@@ -59,7 +49,7 @@ namespace DesertFighters.Presentation
         public void Hide()
         {
             HideCharacter();
-            HideProxy();
+            sidebar.EndProxy();
         }
 
         private void HideCharacter()
@@ -68,15 +58,6 @@ namespace DesertFighters.Presentation
             {
                 board.HideLifted();
                 liftView = null;
-            }
-        }
-
-        private void HideProxy()
-        {
-            if (proxyShown)
-            {
-                sidebar.EndProxy();
-                proxyShown = false;
             }
         }
     }
