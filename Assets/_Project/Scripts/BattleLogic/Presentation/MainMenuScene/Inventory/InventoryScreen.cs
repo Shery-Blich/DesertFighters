@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Cysharp.Threading.Tasks;
 using DesertFighters.Data;
 using TMPro;
@@ -13,18 +12,6 @@ namespace DesertFighters.Presentation
     /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It applies slot edits through ExpeditionSlots, only displays, and reports Go with the slots.</summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
-        private const float WIDE_ASPECT = 16f / 9f;
-        private const float TABLET_ASPECT = 4f / 3f;
-        private const float SIDEBAR_MIN_WIDTH = 280f;
-        private const float SIDEBAR_MAX_WIDTH = 360f;
-        private const float SIDEBAR_PADDING = 40f;
-        private const float CARD_WIDTH = 320f;
-        private const float CARD_HEIGHT = 100f;
-        private const float SELECT_SPACING = 12f;
-        private const float VIEW_SPACING = 16f;
-        private const float MIN_GO_PADDING = 24f;
-        private const float ABILITY_BOX_MIN_HEIGHT = 260f;
-
         [Header("References")]
         [SerializeField] private Canvas canvas;
         [SerializeField] private CharacterCard cardPrefab;
@@ -57,18 +44,32 @@ namespace DesertFighters.Presentation
         [SerializeField] private TMP_Text abilityStats;
         [SerializeField] private TMP_Text abilityText;
 
+        [Header("Layout tuning")]
+        [Tooltip("Screen shape (width / height) where the sidebar is at its widest.")]
+        [SerializeField, Min(0.1f)] private float wideAspect = 16f / 9f;
+        [Tooltip("Screen shape (width / height) where the sidebar is at its narrowest.")]
+        [SerializeField, Min(0.1f)] private float tabletAspect = 4f / 3f;
+        [SerializeField, Min(0f)] private float sidebarMinWidth = 280f;
+        [SerializeField, Min(0f)] private float sidebarMaxWidth = 360f;
+        [SerializeField, Min(0f)] private float sidebarPadding = 40f;
+        [Tooltip("The size a card is built at. The sidebar scales it to fit.")]
+        [SerializeField, Min(1f)] private float cardWidth = 320f;
+        [SerializeField, Min(1f)] private float cardHeight = 100f;
+        [SerializeField, Min(0f)] private float selectSpacing = 12f;
+        [SerializeField, Min(0f)] private float viewSpacing = 16f;
+        [Tooltip("The least room under the Go button.")]
+        [SerializeField, Min(0f)] private float minGoPadding = 24f;
+        [SerializeField, Min(0f)] private float abilityBoxMinHeight = 260f;
+
         [Header("Text")]
         [SerializeField] private string counterFormat = "Expedition {0} / {1}";
         [SerializeField] private string sidebarTitleFormat = "Owned ({0})";
         [SerializeField] private string hintText = "Tap a character to see its abilities";
         [SerializeField] private string noAbilityText = "No ability";
 
-        private readonly List<SidebarCard> sidebarCards = new List<SidebarCard>();
         private readonly Dictionary<CharacterCard, int> positions = new Dictionary<CharacterCard, int>();
         private readonly List<string> party = new List<string>();
         private readonly List<int> listed = new List<int>();
-        private readonly StringBuilder builder = new StringBuilder();
-        private readonly Vector3[] corners = new Vector3[4];
 
         private CharacterRepository repository;
         private int?[] slots = new int?[ExpeditionSlots.SLOT_COUNT];
@@ -82,21 +83,22 @@ namespace DesertFighters.Presentation
         private int dragPosition;
         private int dragSlot;
         private int ghostPosition = -1;
-        private RectTransform proxyScaler;
-        private CharacterCard proxy;
+        private SidebarCardPool sidebarCards;
+        private InventoryAbilityBox abilityBox;
+        private InventoryLayout layout;
+        private CardProxy proxy;
 
         /// <summary>Go was pressed with these nine slots (party positions or empty).</summary>
         public event Action<IReadOnlyList<int?>> GoClicked;
 
-        private sealed class SidebarCard
-        {
-            public RectTransform Cell;
-            public RectTransform Scaler;
-            public CharacterCard Card;
-        }
-
         private void Awake()
         {
+            abilityBox = new InventoryAbilityBox(abilityBoxLayout, abilityContent, abilityName, abilityStats, abilityText, hintText, noAbilityText, abilityBoxMinHeight);
+            layout = new InventoryLayout(canvas, layoutRoot, sidebarLayout, sidebarGrid, benchRow, rightColumn, rightColumnLayout,
+                new InventoryLayout.Settings(wideAspect, tabletAspect, sidebarMinWidth, sidebarMaxWidth, sidebarPadding, cardWidth, cardHeight, selectSpacing, viewSpacing, minGoPadding));
+            sidebarCards = new SidebarCardPool(cardPrefab, sidebarGrid.transform, new Vector2(cardWidth, cardHeight), Subscribe);
+            proxy = new CardProxy(cardPrefab, transform, new Vector2(cardWidth, cardHeight));
+
             for (var i = 0; i < slotViews.Length; i++)
             {
                 slotViews[i].SetSlotNumber(i + 1);
@@ -126,9 +128,9 @@ namespace DesertFighters.Presentation
 
         private void OnDestroy()
         {
-            foreach (var entry in sidebarCards)
+            foreach (var card in sidebarCards.Cards)
             {
-                Unsubscribe(entry.Card);
+                Unsubscribe(card);
             }
 
             for (var i = 0; i < slotViews.Length; i++)
@@ -161,16 +163,7 @@ namespace DesertFighters.Presentation
             repository = characters;
             party.Clear();
             party.AddRange(partyIds);
-            slots = new int?[ExpeditionSlots.SLOT_COUNT];
-
-            if (select)
-            {
-                for (var i = 0; i < slots.Length && i < currentSlots.Count; i++)
-                {
-                    slots[i] = currentSlots[i];
-                }
-            }
-
+            LoadSlots(currentSlots);
             selectedPosition = -1;
             dragging = false;
             ghostPosition = -1;
@@ -181,6 +174,22 @@ namespace DesertFighters.Presentation
             sidebarScroll.verticalNormalizedPosition = 1f;
             Refresh();
             ApplySizing();
+        }
+
+        /// <summary>View mode ignores the given slots.</summary>
+        private void LoadSlots(IReadOnlyList<int?> currentSlots)
+        {
+            slots = new int?[ExpeditionSlots.SLOT_COUNT];
+
+            if (!selectMode)
+            {
+                return;
+            }
+
+            for (var i = 0; i < slots.Length && i < currentSlots.Count; i++)
+            {
+                slots[i] = currentSlots[i];
+            }
         }
 
         public void Close()
@@ -214,31 +223,14 @@ namespace DesertFighters.Presentation
 
         private void Refresh()
         {
-            var inSlots = new HashSet<int>();
-
-            foreach (var slot in slots)
-            {
-                if (slot.HasValue)
-                {
-                    inSlots.Add(slot.Value);
-                }
-            }
+            var inSlots = PositionsInSlots();
 
             if (selectedPosition >= party.Count)
             {
                 selectedPosition = -1;
             }
 
-            listed.Clear();
-
-            for (var position = 0; position < party.Count; position++)
-            {
-                if (!selectMode || !inSlots.Contains(position))
-                {
-                    listed.Add(position);
-                }
-            }
-
+            ListSidebarPositions(inSlots);
             RefreshSidebar();
             sidebarTitle.text = string.Format(sidebarTitleFormat, listed.Count);
 
@@ -252,43 +244,61 @@ namespace DesertFighters.Presentation
             RefreshAbilityBox();
         }
 
+        private HashSet<int> PositionsInSlots()
+        {
+            var inSlots = new HashSet<int>();
+
+            foreach (var slot in slots)
+            {
+                if (slot.HasValue)
+                {
+                    inSlots.Add(slot.Value);
+                }
+            }
+
+            return inSlots;
+        }
+
+        /// <summary>The sidebar lists everyone in view mode, and in select mode whoever is not in a slot.</summary>
+        private void ListSidebarPositions(HashSet<int> inSlots)
+        {
+            listed.Clear();
+
+            for (var position = 0; position < party.Count; position++)
+            {
+                if (!selectMode || !inSlots.Contains(position))
+                {
+                    listed.Add(position);
+                }
+            }
+        }
+
         private void RefreshSidebar()
         {
             positions.Clear();
             var ghostIndex = ghostPosition >= 0 ? GhostIndex() : -1;
             var count = listed.Count + (ghostIndex >= 0 ? 1 : 0);
 
-            while (sidebarCards.Count < count)
-            {
-                sidebarCards.Add(CreateSidebarCard());
-            }
-
+            sidebarCards.Show(count);
             var listedIndex = 0;
 
-            for (var i = 0; i < sidebarCards.Count; i++)
+            for (var i = 0; i < count; i++)
             {
-                var entry = sidebarCards[i];
-                entry.Cell.gameObject.SetActive(i < count);
-
-                if (i >= count)
-                {
-                    continue;
-                }
-
+                var card = sidebarCards.Card(i);
                 var preview = i == ghostIndex;
                 var position = preview ? ghostPosition : listed[listedIndex++];
                 Describe(position, out var displayName, out var hp, out var atk, out _);
-                entry.Card.SetSelected(!preview && position == selectedPosition);
+                card.SetSelected(!preview && position == selectedPosition);
 
                 if (preview)
                 {
-                    entry.Card.BindPreview(displayName, hp, atk);
+                    card.BindPreview(displayName, hp, atk);
                     continue;
                 }
 
-                positions[entry.Card] = position;
-                entry.Card.TakesInput = true;
-                entry.Card.Bind(displayName, hp, atk);
+                positions[card] = position;
+                card.TakesInput = true;
+                card.Bind(displayName, hp, atk);
             }
         }
 
@@ -345,68 +355,28 @@ namespace DesertFighters.Presentation
         {
             if (selectedPosition < 0)
             {
-                abilityName.text = string.Empty;
-                abilityStats.text = string.Empty;
-                abilityText.text = hintText;
-            }
-            else
-            {
-                var id = party[selectedPosition];
-                var known = repository.Contains(id);
-                var definition = known ? repository.Get(id) : null;
-                abilityName.text = known ? definition.DisplayName : id;
-                abilityStats.text = known ? $"HP {definition.Hp} / ATK {definition.Atk}" : string.Empty;
-                builder.Clear();
-
-                if (known)
-                {
-                    foreach (var ability in definition.Abilities)
-                    {
-                        if (!string.IsNullOrWhiteSpace(ability.Description))
-                        {
-                            builder.Append(builder.Length > 0 ? "\n\n" : string.Empty).Append(ability.Description);
-                        }
-                    }
-                }
-
-                abilityText.text = builder.Length > 0 ? builder.ToString() : noAbilityText;
+                abilityBox.ShowHint();
+                return;
             }
 
-            abilityName.gameObject.SetActive(selectedPosition >= 0);
-            abilityStats.gameObject.SetActive(selectedPosition >= 0);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(abilityContent);
-            abilityBoxLayout.preferredHeight = Mathf.Max(ABILITY_BOX_MIN_HEIGHT, abilityContent.rect.height);
+            var id = party[selectedPosition];
+            abilityBox.Show(id, repository.Contains(id) ? repository.Get(id) : null);
         }
 
         private void ApplySizing()
         {
-            var rootRect = layoutRoot.rect;
+            var scale = layout.Apply(selectMode);
 
-            if (rootRect.height <= 0f)
+            if (scale <= 0f)
             {
                 return;
             }
 
-            var shape = Mathf.Clamp01((rootRect.width / rootRect.height - TABLET_ASPECT) / (WIDE_ASPECT - TABLET_ASPECT));
-            var selectWidth = Mathf.Round(Mathf.Lerp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH, shape));
-            cardScale = (selectWidth - SIDEBAR_PADDING) / CARD_WIDTH;
-            sidebarLayout.preferredWidth = selectWidth;
-            sidebarLayout.flexibleWidth = selectMode ? 0f : 1f;
-            sidebarGrid.cellSize = new Vector2(CARD_WIDTH * cardScale, CARD_HEIGHT * cardScale);
-            sidebarGrid.spacing = new Vector2(VIEW_SPACING, selectMode ? SELECT_SPACING : VIEW_SPACING);
+            cardScale = scale;
 
-            foreach (var entry in sidebarCards)
-            {
-                entry.Scaler.localScale = new Vector3(cardScale, cardScale, 1f);
-            }
-
-            if (proxyScaler != null)
-            {
-                proxyScaler.localScale = new Vector3(cardScale, cardScale, 1f);
-            }
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(layoutRoot);
-            AlignGoWithBench();
+            sidebarCards.SetScale(cardScale);
+            proxy.SetScale(cardScale);
+            layout.Rebuild(selectMode);
             AlignGoNextFrameAsync().Forget();
         }
 
@@ -417,48 +387,16 @@ namespace DesertFighters.Presentation
 
             if (isOpen)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(layoutRoot);
-                AlignGoWithBench();
+                layout.Rebuild(selectMode);
             }
         }
 
-        /// <summary>Go's bottom lines up with the bottom of the row of six card slots.</summary>
-        private void AlignGoWithBench()
+        private void Subscribe(CharacterCard card)
         {
-            var padding = rightColumnLayout.padding;
-            var bottom = MIN_GO_PADDING;
-
-            if (selectMode)
-            {
-                benchRow.GetWorldCorners(corners);
-                var benchBottom = corners[0].y;
-                rightColumn.GetWorldCorners(corners);
-                bottom = Mathf.Max(MIN_GO_PADDING, (benchBottom - corners[0].y) / canvas.scaleFactor);
-            }
-
-            if (!Mathf.Approximately(padding.bottom, bottom))
-            {
-                padding.bottom = Mathf.RoundToInt(bottom);
-                LayoutRebuilder.ForceRebuildLayoutImmediate(rightColumn);
-            }
-        }
-
-        private SidebarCard CreateSidebarCard()
-        {
-            var cell = new GameObject("Cell", typeof(RectTransform));
-            cell.transform.SetParent(sidebarGrid.transform, false);
-            var scaler = new GameObject("Scaler", typeof(RectTransform));
-            scaler.transform.SetParent(cell.transform, false);
-            var scalerRect = (RectTransform)scaler.transform;
-            scalerRect.sizeDelta = new Vector2(CARD_WIDTH, CARD_HEIGHT);
-            scalerRect.localScale = new Vector3(cardScale, cardScale, 1f);
-            var card = Instantiate(cardPrefab, scaler.transform);
-            Stretch((RectTransform)card.transform);
             card.DragStarted += OnSidebarDragStarted;
             card.Dragged += OnSidebarDragged;
             card.DragEnded += OnSidebarDragEnded;
             card.Clicked += OnSidebarClicked;
-            return new SidebarCard { Cell = (RectTransform)cell.transform, Scaler = scalerRect, Card = card };
         }
 
         private void Unsubscribe(CharacterCard card)
@@ -467,14 +405,6 @@ namespace DesertFighters.Presentation
             card.Dragged -= OnSidebarDragged;
             card.DragEnded -= OnSidebarDragEnded;
             card.Clicked -= OnSidebarClicked;
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
         }
 
         private void OnSidebarClicked(CharacterCard card, PointerEventData eventData)
@@ -558,23 +488,8 @@ namespace DesertFighters.Presentation
                 }
             }
 
-            if (proxy == null)
-            {
-                var holder = new GameObject("CardProxy", typeof(RectTransform));
-                holder.transform.SetParent(transform, false);
-                proxyScaler = (RectTransform)holder.transform;
-                proxyScaler.sizeDelta = new Vector2(CARD_WIDTH, CARD_HEIGHT);
-                proxy = Instantiate(cardPrefab, holder.transform);
-                Stretch((RectTransform)proxy.transform);
-            }
-
             Describe(position, out var displayName, out var hp, out var atk, out _);
-            proxy.Bind(displayName, hp, atk);
-            proxy.TakesInput = false;
-            proxy.SetFloating(true);
-            proxyScaler.localScale = new Vector3(cardScale, cardScale, 1f);
-            proxyScaler.gameObject.SetActive(true);
-            proxyScaler.SetAsLastSibling();
+            proxy.Show(displayName, hp, atk, cardScale);
             UpdateDrag(eventData);
         }
 
@@ -585,7 +500,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            proxyScaler.position = eventData.position;
+            proxy.MoveTo(eventData.position);
             var target = FindSlot(eventData.position);
 
             for (var i = 0; i < slotViews.Length; i++)
@@ -623,11 +538,7 @@ namespace DesertFighters.Presentation
 
         private void EndProxy()
         {
-            if (proxyScaler != null)
-            {
-                proxyScaler.gameObject.SetActive(false);
-            }
-
+            proxy.Hide();
             dragging = false;
             SetGhost(-1);
         }

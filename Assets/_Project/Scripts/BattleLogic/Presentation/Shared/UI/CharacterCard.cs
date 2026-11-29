@@ -1,14 +1,12 @@
-using System;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
     /// <summary>A character card showing display data only. It raises events for drags and taps and never knows who listens.</summary>
     [RequireComponent(typeof(CanvasGroup))]
-    public sealed class CharacterCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    public sealed class CharacterCard : DragTapSource<CharacterCard>
     {
         private const float DRAGGED_ALPHA = 0.4f;
         private const float PREVIEW_ALPHA = 0.5f;
@@ -33,13 +31,7 @@ namespace DesertFighters.Presentation
         private RectLayout[] stackedLayout;
         private Color backgroundColor;
         private bool takesInput = true;
-        private bool dragging;
         private bool prepared;
-
-        public event Action<CharacterCard, PointerEventData> DragStarted;
-        public event Action<CharacterCard, PointerEventData> Dragged;
-        public event Action<CharacterCard, PointerEventData> DragEnded;
-        public event Action<CharacterCard, PointerEventData> Clicked;
 
         /// <summary>Set by the owner. A card that takes no input ignores drags and taps and lets the pointer through.</summary>
         public bool TakesInput
@@ -115,44 +107,12 @@ namespace DesertFighters.Presentation
             }
         }
 
-        public void OnBeginDrag(PointerEventData eventData)
-        {
-            if (!takesInput)
-            {
-                return;
-            }
+        protected override bool AcceptsInput => takesInput;
 
-            // The held card springs back: the floating copy (or the character on the board) takes over.
+        /// <summary>The held card springs back: the floating copy (or the character on the board) takes over.</summary>
+        protected override void OnDragAccepted()
+        {
             spring.Release();
-            dragging = true;
-            DragStarted?.Invoke(this, eventData);
-        }
-
-        public void OnDrag(PointerEventData eventData)
-        {
-            if (dragging)
-            {
-                Dragged?.Invoke(this, eventData);
-            }
-        }
-
-        public void OnEndDrag(PointerEventData eventData)
-        {
-            if (!dragging)
-            {
-                return;
-            }
-
-            dragging = false;
-            DragEnded?.Invoke(this, eventData);
-        }
-
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (takesInput)
-            {
-                Clicked?.Invoke(this, eventData);
-            }
         }
 
         private void Prepare()

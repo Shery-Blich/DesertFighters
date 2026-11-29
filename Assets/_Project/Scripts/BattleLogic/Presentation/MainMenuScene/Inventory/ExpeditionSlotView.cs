@@ -1,13 +1,11 @@
-using System;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
     /// <summary>One expedition slot, big (full render, name, stats) or card size (a stacked card). Empty or filled, highlighted while a drag is over it. It only displays; the screen decides what a drag or a tap means.</summary>
-    public sealed class ExpeditionSlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    public sealed class ExpeditionSlotView : DragTapSource<ExpeditionSlotView>
     {
         private const float DRAGGED_ALPHA = 0.4f;
         private const float MAX_CARD_SCALE = 1.05f;
@@ -45,11 +43,6 @@ namespace DesertFighters.Presentation
         private float renderAspect = DEFAULT_ASPECT;
         private bool occupied;
 
-        public event Action<ExpeditionSlotView, PointerEventData> DragStarted;
-        public event Action<ExpeditionSlotView, PointerEventData> Dragged;
-        public event Action<ExpeditionSlotView, PointerEventData> DragEnded;
-        public event Action<ExpeditionSlotView, PointerEventData> Clicked;
-
         public RectTransform Rect
         {
             get
@@ -65,26 +58,15 @@ namespace DesertFighters.Presentation
 
         private bool IsBig => card == null;
 
+        protected override bool AcceptsInput => occupied;
+
         private void Awake()
         {
             if (!IsBig)
             {
+                // The slot takes the drags and taps itself, so the card inside only displays.
+                card.TakesInput = false;
                 cardReferenceWidth = cardScaler.sizeDelta.x;
-                card.DragStarted += OnCardDragStarted;
-                card.Dragged += OnCardDragged;
-                card.DragEnded += OnCardDragEnded;
-                card.Clicked += OnCardClicked;
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (!IsBig)
-            {
-                card.DragStarted -= OnCardDragStarted;
-                card.Dragged -= OnCardDragged;
-                card.DragEnded -= OnCardDragEnded;
-                card.Clicked -= OnCardClicked;
             }
         }
 
@@ -196,58 +178,6 @@ namespace DesertFighters.Presentation
                 cardScaler.sizeDelta = size / scale;
                 cardScaler.localScale = new Vector3(scale, scale, 1f);
             }
-        }
-
-        public void OnBeginDrag(PointerEventData eventData)
-        {
-            if (IsBig && occupied)
-            {
-                DragStarted?.Invoke(this, eventData);
-            }
-        }
-
-        public void OnDrag(PointerEventData eventData)
-        {
-            if (IsBig && occupied)
-            {
-                Dragged?.Invoke(this, eventData);
-            }
-        }
-
-        public void OnEndDrag(PointerEventData eventData)
-        {
-            if (IsBig && occupied)
-            {
-                DragEnded?.Invoke(this, eventData);
-            }
-        }
-
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (IsBig && occupied)
-            {
-                Clicked?.Invoke(this, eventData);
-            }
-        }
-
-        private void OnCardDragStarted(CharacterCard source, PointerEventData eventData)
-        {
-            DragStarted?.Invoke(this, eventData);
-        }
-
-        private void OnCardDragged(CharacterCard source, PointerEventData eventData)
-        {
-            Dragged?.Invoke(this, eventData);
-        }
-
-        private void OnCardDragEnded(CharacterCard source, PointerEventData eventData)
-        {
-            DragEnded?.Invoke(this, eventData);
-        }
-
-        private void OnCardClicked(CharacterCard source, PointerEventData eventData)
-        {
-            Clicked?.Invoke(this, eventData);
         }
     }
 }
