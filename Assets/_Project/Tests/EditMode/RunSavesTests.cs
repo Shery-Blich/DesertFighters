@@ -211,8 +211,6 @@ namespace DesertFighters.Tests
             var saves = PartyOf("a", "b", "c");
             saves.StoreSelection(new int?[] { 2, null, null, 0, null, null, null, null, null });
 
-            ExpeditionSlots.SwapCharactersPosition(saves.Party.GetSavedSlotsOrDefault(), 0, 3);
-
             var reloaded = new RunSaves(folder);
             reloaded.LoadParty();
             Assert.AreEqual(new int?[] { 2, null, null, 0, null, null, null, null, null }, reloaded.Party.GetSavedSlotsOrDefault());

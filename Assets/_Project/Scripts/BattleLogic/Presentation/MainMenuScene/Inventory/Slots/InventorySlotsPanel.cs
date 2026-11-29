@@ -18,7 +18,7 @@ namespace DesertFighters.Presentation
         private readonly Button goButton;
         private readonly string counterFormat;
         private readonly InventoryParty party;
-        private int?[] shown = new int?[ExpeditionSlots.SLOT_COUNT];
+        private int?[] shown = new int?[SavedCharacters.SLOT_COUNT];
 
         public InventorySlotsPanel(ExpeditionSlotView[] views, TMP_Text counter, GameObject area, Button goButton, string counterFormat, InventoryParty party)
         {
@@ -76,14 +76,14 @@ namespace DesertFighters.Presentation
                 ShowSlot(i, selectedOwnedCharacterIndex);
             }
 
-            counter.text = string.Format(counterFormat, shown.Count(ownedCharacterIndex => ownedCharacterIndex.HasValue), ExpeditionSlots.SLOT_COUNT);
+            counter.text = string.Format(counterFormat, shown.Count(ownedCharacterIndex => ownedCharacterIndex.HasValue), SavedCharacters.SLOT_COUNT);
             SetGoInteractable(selectMode, true);
         }
 
         /// <summary>Go works in select mode with something in slots 1-3, unless all input is stopped.</summary>
         public void SetGoInteractable(bool selectMode, bool inputAllowed)
         {
-            goButton.interactable = inputAllowed && selectMode && ExpeditionSlots.CanStartExpedition(shown);
+            goButton.interactable = inputAllowed && selectMode && InventorySlotEdits.CanStartExpedition(shown);
         }
 
         public void SetDragged(int slotIndex, bool dragged)

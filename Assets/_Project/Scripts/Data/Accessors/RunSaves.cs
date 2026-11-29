@@ -109,7 +109,7 @@ namespace DesertFighters.Data
             {
                 if (slots[i].HasValue)
                 {
-                    (i < ExpeditionSlots.LINEUP_SLOT_COUNT ? lineup : bench).Add(Party.GetCharacterIdAt(slots[i].Value));
+                    (i < SavedCharacters.LINEUP_SLOT_COUNT ? lineup : bench).Add(Party.GetCharacterIdAt(slots[i].Value));
                 }
             }
 

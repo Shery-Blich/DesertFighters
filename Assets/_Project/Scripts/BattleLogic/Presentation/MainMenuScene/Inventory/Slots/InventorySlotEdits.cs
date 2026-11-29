@@ -1,43 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
+using DesertFighters.Data;
 
-namespace DesertFighters.Data
+namespace DesertFighters.Presentation
 {
-    /// <summary>A slot holds an owned character index (lineup, then bench) or nothing. Slots 1-3 (indices 0-2) are the lineup, slots 4-9 the bench. Every edit returns a new array.</summary>
-    public static class ExpeditionSlots
+    /// <summary>The edits the inventory makes to the nine expedition slots. Every edit returns a new array.</summary>
+    public static class InventorySlotEdits
     {
-        public const int SLOT_COUNT = 9;
-        public const int LINEUP_SLOT_COUNT = 3;
-
-        public static int?[] CreateDefaultSlots(int partySize)
-        {
-            var slots = new int?[SLOT_COUNT];
-
-            for (var i = 0; i < slots.Length && i < partySize; i++)
-            {
-                slots[i] = i;
-            }
-
-            return slots;
-        }
-
-        public static int?[] CreateSlotsFromReturningParty(int lineupCount, int benchCount)
-        {
-            var slots = new int?[SLOT_COUNT];
-
-            for (var i = 0; i < lineupCount && i < LINEUP_SLOT_COUNT; i++)
-            {
-                slots[i] = i;
-            }
-
-            for (var i = 0; i < benchCount && LINEUP_SLOT_COUNT + i < SLOT_COUNT; i++)
-            {
-                slots[LINEUP_SLOT_COUNT + i] = lineupCount + i;
-            }
-
-            return slots;
-        }
-
         /// <summary>The previous occupant goes back to the sidebar. An owned character index already in another slot leaves that slot.</summary>
         public static int?[] DropCharacterIntoPosition(IReadOnlyList<int?> slots, int targetSlotIndex, int ownedCharacterIndex)
         {
@@ -78,7 +47,7 @@ namespace DesertFighters.Data
 
         public static bool CanStartExpedition(IReadOnlyList<int?> slots)
         {
-            return slots.Take(LINEUP_SLOT_COUNT).Any(ownedCharacterIndex => ownedCharacterIndex.HasValue);
+            return slots.Take(SavedCharacters.LINEUP_SLOT_COUNT).Any(ownedCharacterIndex => ownedCharacterIndex.HasValue);
         }
     }
 }

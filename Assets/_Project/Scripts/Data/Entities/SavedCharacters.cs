@@ -8,6 +8,10 @@ namespace DesertFighters.Data
     /// <summary>This is also the saved file.</summary>
     public sealed class SavedCharacters
     {
+        /// <summary>A slot holds an owned character index (lineup, then bench) or nothing. Slots 1-3 (indices 0-2) are the lineup, slots 4-9 the bench.</summary>
+        public const int SLOT_COUNT = 9;
+        public const int LINEUP_SLOT_COUNT = 3;
+
         [JsonProperty("lineup")]
         public List<string> Lineup { get; private set; } = new List<string>();
 
@@ -38,6 +42,35 @@ namespace DesertFighters.Data
             return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId };
         }
 
+        public static int?[] CreateDefaultSlots(int ownedCharacterCount)
+        {
+            var slots = new int?[SLOT_COUNT];
+
+            for (var i = 0; i < slots.Length && i < ownedCharacterCount; i++)
+            {
+                slots[i] = i;
+            }
+
+            return slots;
+        }
+
+        public static int?[] CreateSlotsFromReturningParty(int lineupCount, int benchCount)
+        {
+            var slots = new int?[SLOT_COUNT];
+
+            for (var i = 0; i < lineupCount && i < LINEUP_SLOT_COUNT; i++)
+            {
+                slots[i] = i;
+            }
+
+            for (var i = 0; i < benchCount && LINEUP_SLOT_COUNT + i < SLOT_COUNT; i++)
+            {
+                slots[LINEUP_SLOT_COUNT + i] = lineupCount + i;
+            }
+
+            return slots;
+        }
+
         public string GetCharacterIdAt(int ownedCharacterIndex)
         {
             return ownedCharacterIndex < Lineup.Count ? Lineup[ownedCharacterIndex] : Bench[ownedCharacterIndex - Lineup.Count];
@@ -46,13 +79,13 @@ namespace DesertFighters.Data
         /// <summary>Falls back to the party order when the saved slots no longer fit the party.</summary>
         public int?[] GetSavedSlotsOrDefault()
         {
-            return SelectedSlots != null && Fits(SelectedSlots) ? SelectedSlots.ToArray() : ExpeditionSlots.CreateDefaultSlots(Size);
+            return SelectedSlots != null && Fits(SelectedSlots) ? SelectedSlots.ToArray() : CreateDefaultSlots(Size);
         }
 
         private bool Fits(List<int?> slots)
         {
             var ownedCharacterIndexes = slots.Where(ownedCharacterIndex => ownedCharacterIndex.HasValue).Select(ownedCharacterIndex => ownedCharacterIndex.Value).ToList();
-            return slots.Count == ExpeditionSlots.SLOT_COUNT && ownedCharacterIndexes.All(ownedCharacterIndex => ownedCharacterIndex >= 0 && ownedCharacterIndex < Size) && ownedCharacterIndexes.Distinct().Count() == ownedCharacterIndexes.Count;
+            return slots.Count == SLOT_COUNT && ownedCharacterIndexes.All(ownedCharacterIndex => ownedCharacterIndex >= 0 && ownedCharacterIndex < Size) && ownedCharacterIndexes.Distinct().Count() == ownedCharacterIndexes.Count;
         }
 
         public void StoreSelection(IReadOnlyList<int?> slots)
@@ -133,7 +166,7 @@ namespace DesertFighters.Data
             }
             else
             {
-                merged.SelectedSlots = ExpeditionSlots.CreateSlotsFromReturningParty(backLineup.Count, backBench.Count).ToList();
+                merged.SelectedSlots = CreateSlotsFromReturningParty(backLineup.Count, backBench.Count).ToList();
             }
 
             return merged;

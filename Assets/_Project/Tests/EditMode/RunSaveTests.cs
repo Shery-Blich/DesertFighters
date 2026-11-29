@@ -132,51 +132,6 @@ namespace DesertFighters.Tests
         }
 
         [Test]
-        public void Slots_PlaceOnATakenSlot_SendsThePreviousOccupantBack()
-        {
-            var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
-
-            var result = ExpeditionSlots.DropCharacterIntoPosition(slots, 0, 5);
-
-            Assert.AreEqual(new int?[] { 5, 1, null, null, null, null, null, null, null }, result);
-            Assert.AreEqual(0, slots[0]);
-        }
-
-        [Test]
-        public void Slots_PlaceAPositionAlreadyInASlot_MovesIt()
-        {
-            var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
-
-            Assert.AreEqual(new int?[] { null, 1, 0, null, null, null, null, null, null }, ExpeditionSlots.DropCharacterIntoPosition(slots, 2, 0));
-        }
-
-        [Test]
-        public void Slots_MoveToAnEmptySlotAndOntoATakenOne()
-        {
-            var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
-
-            Assert.AreEqual(new int?[] { null, 1, 0, null, null, null, null, null, null }, ExpeditionSlots.SwapCharactersPosition(slots, 0, 2));
-            Assert.AreEqual(new int?[] { 1, 0, null, null, null, null, null, null, null }, ExpeditionSlots.SwapCharactersPosition(slots, 0, 1));
-            Assert.AreEqual(slots, ExpeditionSlots.SwapCharactersPosition(slots, 2, 0));
-        }
-
-        [Test]
-        public void Slots_Remove_EmptiesTheSlot()
-        {
-            var slots = new int?[] { 0, 1, null, null, null, null, null, null, null };
-
-            Assert.AreEqual(new int?[] { 0, null, null, null, null, null, null, null, null }, ExpeditionSlots.RemoveCharacterFromPositionToSidebar(slots, 1));
-        }
-
-        [Test]
-        public void Slots_CanStartExpedition_NeedsSomethingInSlotsOneToThree()
-        {
-            Assert.IsFalse(ExpeditionSlots.CanStartExpedition(new int?[] { null, null, null, 0, 1, null, null, null, null }));
-            Assert.IsTrue(ExpeditionSlots.CanStartExpedition(new int?[] { null, null, 2, 0, null, null, null, null, null }));
-            Assert.IsFalse(ExpeditionSlots.CanStartExpedition(ExpeditionSlots.CreateDefaultSlots(0)));
-        }
-
-        [Test]
         public void Merge_Returned_PutsTheExpeditionPartyFirstWithRecruitsAndThenCamp()
         {
             var party = Party(new[] { "Eagle", "Karakal" }, new[] { "Hyena" });

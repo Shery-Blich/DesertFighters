@@ -53,7 +53,7 @@ namespace DesertFighters.Presentation
 
         public int?[] StartingSlots()
         {
-            return saves.Party == null ? ExpeditionSlots.CreateDefaultSlots(0) : saves.Party.GetSavedSlotsOrDefault();
+            return saves.Party == null ? SavedCharacters.CreateDefaultSlots(0) : saves.Party.GetSavedSlotsOrDefault();
         }
 
         public void StoreSelection(IReadOnlyList<int?> slots)

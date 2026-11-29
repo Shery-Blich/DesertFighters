@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It opens and closes, wires its parts together (party, slots panel, sidebar list, drag controller, ability box, layout), applies slot edits through ExpeditionSlots and reports Go with the slots.</summary>
+    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It opens and closes, wires its parts together (party, slots panel, sidebar list, drag controller, ability box, layout), applies slot edits through InventorySlotEdits and reports Go with the slots.</summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
         [Header("References")]
@@ -31,7 +31,7 @@ namespace DesertFighters.Presentation
 
         [Header("Expedition")]
         [SerializeField] private TMP_Text counter;
-        [SerializeField] private ExpeditionSlotView[] slotViews = new ExpeditionSlotView[ExpeditionSlots.SLOT_COUNT];
+        [SerializeField] private ExpeditionSlotView[] slotViews = new ExpeditionSlotView[SavedCharacters.SLOT_COUNT];
 
         [Header("Buttons")]
         [SerializeField] private Button goButton;
@@ -73,7 +73,7 @@ namespace DesertFighters.Presentation
         private InventoryDragController drag;
         private InventoryAbilityBox abilityBox;
         private InventoryLayout layout;
-        private int?[] slots = new int?[ExpeditionSlots.SLOT_COUNT];
+        private int?[] slots = new int?[SavedCharacters.SLOT_COUNT];
         private bool selectMode;
         private bool isOpen;
         private int selectedOwnedCharacterIndex = -1;
@@ -149,7 +149,7 @@ namespace DesertFighters.Presentation
             selectMode = select;
             selectedOwnedCharacterIndex = -1;
             party.Load(partyIds, characters);
-            slots = select ? currentSlots.ToArray() : new int?[ExpeditionSlots.SLOT_COUNT];
+            slots = select ? currentSlots.ToArray() : new int?[SavedCharacters.SLOT_COUNT];
             slotsPanel.SetVisible(select);
             BackNavigation.Push(Close);
             sidebar.ScrollToTop();
@@ -181,7 +181,7 @@ namespace DesertFighters.Presentation
 
         private void OnGoClicked()
         {
-            if (ExpeditionSlots.CanStartExpedition(slots))
+            if (InventorySlotEdits.CanStartExpedition(slots))
             {
                 GoClicked?.Invoke(slots);
             }
@@ -195,13 +195,13 @@ namespace DesertFighters.Presentation
 
         private void OnDroppedOnSlot(int ownedCharacterIndex, int fromSlotIndex, int toSlotIndex)
         {
-            slots = fromSlotIndex >= 0 ? ExpeditionSlots.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex) : ExpeditionSlots.DropCharacterIntoPosition(slots, toSlotIndex, ownedCharacterIndex);
+            slots = fromSlotIndex >= 0 ? InventorySlotEdits.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex) : InventorySlotEdits.DropCharacterIntoPosition(slots, toSlotIndex, ownedCharacterIndex);
             Refresh();
         }
 
         private void OnDroppedOnSidebar(int fromSlotIndex)
         {
-            slots = ExpeditionSlots.RemoveCharacterFromPositionToSidebar(slots, fromSlotIndex);
+            slots = InventorySlotEdits.RemoveCharacterFromPositionToSidebar(slots, fromSlotIndex);
             Refresh();
         }
 
