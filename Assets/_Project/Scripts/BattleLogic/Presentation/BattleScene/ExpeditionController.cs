@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
@@ -223,19 +225,28 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            Expedition crew = null;
-
-            if (saves.NeedsCrew && !TryDraw(out crew))
+            if ((saves.Party == null || saves.Party.IsEmpty) && !TryGiveDrawnCrew())
             {
                 return;
             }
 
-            saves.BeginRun(crew);
+            saves.BeginRun();
             run = MapRun.Start(map);
             saves.SaveRun(run);
             phase = ExpeditionPhase.Run;
             selectionBar.Hide();
             mapController.Show(map, run);
+        }
+
+        private bool TryGiveDrawnCrew()
+        {
+            if (!TryDraw(out var drawn))
+            {
+                return false;
+            }
+
+            saves.GiveDefaultCrew(drawn.Lineup.Concat(drawn.Roster.Bench).Select(unit => unit.CharacterId));
+            return true;
         }
 
         private bool TryDraw(out Expedition drawn)
@@ -278,7 +289,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            saves.FinishRun(RunEnd.Left);
+            saves.FinishRun(RunEnd.Left, DateTime.UtcNow);
             LoadMainMenu();
         }
 
@@ -387,7 +398,7 @@ namespace DesertFighters.Presentation
 
         private void EndRun(RunEnd end)
         {
-            saves.FinishRun(end);
+            saves.FinishRun(end, DateTime.UtcNow);
             popups.ShowRunEnd(end);
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
@@ -17,9 +18,67 @@ namespace DesertFighters.Data
         [JsonProperty("lastFinishedRunId")]
         public int LastFinishedRunId { get; private set; }
 
+        /// <summary>The expedition slots: nine entries, each a party position (lineup, then bench) or null. Absent in old files and after a run end, which means the default slots.</summary>
+        [JsonProperty("selected", NullValueHandling = NullValueHandling.Ignore)]
+        public List<int?> Selected { get; private set; }
+
+        /// <summary>The UTC time a run end left the party empty. Absent otherwise. The lockout length is not saved, the menu owns it.</summary>
+        [JsonProperty("emptiedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public DateTime? EmptiedAt { get; private set; }
+
         /// <summary>Holds nobody, which counts as no party.</summary>
         [JsonIgnore]
         public bool IsEmpty => Lineup.Count == 0 && Bench.Count == 0;
+
+        [JsonIgnore]
+        public int Size => Lineup.Count + Bench.Count;
+
+        /// <summary>The default crew replaces the party. The selection and the lockout are cleared, the last finished run id is kept (resetting it would make a later run look already finished).</summary>
+        public static SavedCharacters DefaultCrew(IEnumerable<string> characterIds, int lastFinishedRunId)
+        {
+            return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId };
+        }
+
+        /// <summary>The character id at a party position (lineup, then bench).</summary>
+        public string IdAt(int position)
+        {
+            return position < Lineup.Count ? Lineup[position] : Bench[position - Lineup.Count];
+        }
+
+        /// <summary>The saved slots when they are valid, otherwise the default slots.</summary>
+        public int?[] ResolveSlots()
+        {
+            return ExpeditionSlots.IsValid(Selected, Size) ? Selected.ToArray() : ExpeditionSlots.Default(Size);
+        }
+
+        public void SetSelected(IReadOnlyList<int?> slots)
+        {
+            Selected = slots.ToList();
+        }
+
+        /// <summary>An empty party with a record of when it emptied. An empty party without one (old save, new player) has no lockout.</summary>
+        public bool IsLockedOut(DateTime utcNow, TimeSpan lockout)
+        {
+            return LockoutRemaining(utcNow, lockout) > TimeSpan.Zero;
+        }
+
+        /// <summary>Time left, never negative and never more than the lockout (a clock set back must not extend it).</summary>
+        public TimeSpan LockoutRemaining(DateTime utcNow, TimeSpan lockout)
+        {
+            if (!IsEmpty || !EmptiedAt.HasValue)
+            {
+                return TimeSpan.Zero;
+            }
+
+            var remaining = EmptiedAt.Value + lockout - utcNow;
+
+            if (remaining < TimeSpan.Zero)
+            {
+                return TimeSpan.Zero;
+            }
+
+            return remaining > lockout ? lockout : remaining;
+        }
 
         public static SavedCharacters From(Expedition expedition, int lastFinishedRunId = 0)
         {
@@ -31,8 +90,8 @@ namespace DesertFighters.Data
             };
         }
 
-        /// <summary>The party after a run: (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
-        public SavedCharacters Merge(ExpeditionSave expedition, RunEnd end)
+        /// <summary>The party after a run (the selection is cleared and, when the result is empty and a time is given, emptiedAt is set): (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
+        public SavedCharacters Merge(ExpeditionSave expedition, RunEnd end, DateTime? utcNow = null)
         {
             var camp = new List<string>();
             var departed = CountIds(expedition.Departed);
@@ -62,7 +121,14 @@ namespace DesertFighters.Data
 
             backBench.AddRange(camp);
 
-            return new SavedCharacters { Lineup = backLineup, Bench = backBench, LastFinishedRunId = expedition.RunId };
+            var merged = new SavedCharacters { Lineup = backLineup, Bench = backBench, LastFinishedRunId = expedition.RunId };
+
+            if (merged.IsEmpty && utcNow.HasValue)
+            {
+                merged.EmptiedAt = utcNow;
+            }
+
+            return merged;
         }
 
         private static Dictionary<string, int> CountIds(IEnumerable<string> ids)
