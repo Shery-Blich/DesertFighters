@@ -43,13 +43,12 @@ namespace DesertFighters.Presentation
         private RectTransform rect;
         private float cardReferenceWidth;
         private float renderAspect = DEFAULT_ASPECT;
+        private bool occupied;
 
         public event Action<ExpeditionSlotView, PointerEventData> DragStarted;
         public event Action<ExpeditionSlotView, PointerEventData> Dragged;
         public event Action<ExpeditionSlotView, PointerEventData> DragEnded;
         public event Action<ExpeditionSlotView, PointerEventData> Clicked;
-
-        public bool Occupied { get; private set; }
 
         public RectTransform Rect
         {
@@ -102,7 +101,7 @@ namespace DesertFighters.Presentation
 
         public void SetCharacter(string displayName, int hp, int atk, Sprite sprite)
         {
-            Occupied = true;
+            occupied = true;
             background.color = FILLED_COLOR;
             number.gameObject.SetActive(false);
             badge.SetActive(true);
@@ -129,7 +128,7 @@ namespace DesertFighters.Presentation
 
         public void Clear()
         {
-            Occupied = false;
+            occupied = false;
             background.color = EMPTY_COLOR;
             number.gameObject.SetActive(true);
             badge.SetActive(false);
@@ -151,13 +150,13 @@ namespace DesertFighters.Presentation
 
         public void SetSelected(bool selected)
         {
-            background.color = !Occupied ? EMPTY_COLOR : selected ? SELECTED_COLOR : FILLED_COLOR;
+            background.color = !occupied ? EMPTY_COLOR : selected ? SELECTED_COLOR : FILLED_COLOR;
         }
 
         /// <summary>The character is being dragged out of this slot.</summary>
         public void SetDragged(bool dragged)
         {
-            if (!Occupied)
+            if (!occupied)
             {
                 return;
             }
@@ -175,7 +174,7 @@ namespace DesertFighters.Presentation
         /// <summary>Big slot: the render is the largest area with the art's own aspect that fits above the name and stats, so the group centres in the slot with equal room above and below. Card slot: the card scales with the slot.</summary>
         private void Fit()
         {
-            if (!Occupied)
+            if (!occupied)
             {
                 return;
             }
@@ -201,7 +200,7 @@ namespace DesertFighters.Presentation
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (IsBig && Occupied)
+            if (IsBig && occupied)
             {
                 DragStarted?.Invoke(this, eventData);
             }
@@ -209,7 +208,7 @@ namespace DesertFighters.Presentation
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (IsBig && Occupied)
+            if (IsBig && occupied)
             {
                 Dragged?.Invoke(this, eventData);
             }
@@ -217,7 +216,7 @@ namespace DesertFighters.Presentation
 
         public void OnEndDrag(PointerEventData eventData)
         {
-            if (IsBig && Occupied)
+            if (IsBig && occupied)
             {
                 DragEnded?.Invoke(this, eventData);
             }
@@ -225,7 +224,7 @@ namespace DesertFighters.Presentation
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (IsBig && Occupied)
+            if (IsBig && occupied)
             {
                 Clicked?.Invoke(this, eventData);
             }

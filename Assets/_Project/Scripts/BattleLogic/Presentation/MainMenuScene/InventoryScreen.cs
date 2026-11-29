@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It applies slot edits through ExpeditionSlots, only displays, and reports Go with the slots. Following the finger during a drag is its only per-frame work.</summary>
+    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It applies slot edits through ExpeditionSlots, only displays, and reports Go with the slots.</summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
         private const float WIDE_ASPECT = 16f / 9f;
@@ -212,8 +212,6 @@ namespace DesertFighters.Presentation
                 GoClicked?.Invoke(slots);
             }
         }
-
-        // ---- Display ----
 
         private void Refresh()
         {
@@ -429,7 +427,7 @@ namespace DesertFighters.Presentation
         private void AlignGoWithBench()
         {
             var padding = rightColumnLayout.padding;
-            var bottom = (float)MIN_GO_PADDING;
+            var bottom = MIN_GO_PADDING;
 
             if (selectMode)
             {
@@ -480,8 +478,6 @@ namespace DesertFighters.Presentation
             rect.offsetMax = Vector2.zero;
         }
 
-        // ---- Taps ----
-
         private void OnSidebarClicked(CharacterCard card, PointerEventData eventData)
         {
             Select(positions[card]);
@@ -497,8 +493,6 @@ namespace DesertFighters.Presentation
             selectedPosition = position;
             Refresh();
         }
-
-        // ---- Drags ----
 
         private void OnSidebarDragStarted(CharacterCard card, PointerEventData eventData)
         {
