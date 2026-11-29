@@ -25,9 +25,9 @@ namespace DesertFighters.Presentation
         [SerializeField] private ConfirmPopup confirmPopup;
 
         [Header("Default crew")]
-        [Tooltip("Character JSON files from Resources/Data/Characters. A new player, or one who lost everything and waited out the lockout, gets these. When empty, the random count below is picked from all character files.")]
+        [Tooltip("Character JSON files from Resources/Data/Characters. A new player, or one who lost everything and waited out the lockout, gets these. Empty list = the random crew size below.")]
         [SerializeField] private List<TextAsset> defaultCrew = new List<TextAsset>();
-        [Tooltip("How many characters are picked at random when the default crew list is empty.")]
+        [Tooltip("Empty list = this many random characters.")]
         [SerializeField, Min(1)] private int randomCrewCount = 4;
         [Tooltip("Real minutes before the default crew comes back after a run end left the player with nobody. The device clock is trusted.")]
         [SerializeField, Min(0f)] private float lockoutMinutes = 5f;

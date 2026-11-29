@@ -83,7 +83,7 @@ namespace DesertFighters.Presentation
         /// <summary>Go works in select mode with something in slots 1-3, unless all input is stopped.</summary>
         public void SetGoInteractable(bool selectMode, bool inputAllowed)
         {
-            goButton.interactable = inputAllowed && selectMode && ExpeditionSlots.CanGo(shown);
+            goButton.interactable = inputAllowed && selectMode && ExpeditionSlots.HasLineup(shown);
         }
 
         public void SetDragged(int slot, bool dragged)

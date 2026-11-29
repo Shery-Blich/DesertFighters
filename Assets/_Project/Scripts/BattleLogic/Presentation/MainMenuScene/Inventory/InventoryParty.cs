@@ -24,7 +24,7 @@ namespace DesertFighters.Presentation
             repository = characters;
         }
 
-        public string IdAt(int position)
+        public string GetCharacterIdAt(int position)
         {
             return ids[position];
         }

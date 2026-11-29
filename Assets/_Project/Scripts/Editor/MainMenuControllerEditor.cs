@@ -32,7 +32,7 @@ namespace DesertFighters.EditorTools
         {
             if (crew.arraySize == 0)
             {
-                EditorGUILayout.HelpBox("Empty: the default crew is picked at random from all character files.", MessageType.Info);
+                EditorGUILayout.HelpBox("Empty list: the default crew is Random Crew Count characters picked at random from all character files.", MessageType.Info);
                 return;
             }
 

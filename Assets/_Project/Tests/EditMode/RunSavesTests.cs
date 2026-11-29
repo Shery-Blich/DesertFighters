@@ -187,7 +187,7 @@ namespace DesertFighters.Tests
             var reloaded = new RunSaves(folder);
             reloaded.LoadParty();
 
-            Assert.AreEqual(new int?[] { null, 1, null, 0, null, null, null, null, null }, reloaded.Party.ResolveSlots());
+            Assert.AreEqual(new int?[] { null, 1, null, 0, null, null, null, null, null }, reloaded.Party.GetStartingSlots());
         }
 
         [Test]
@@ -202,7 +202,7 @@ namespace DesertFighters.Tests
 
             var reloaded = new RunSaves(folder);
             reloaded.LoadParty();
-            Assert.AreEqual(new int?[] { 0, null, null, 1, null, null, null, null, null }, reloaded.Party.ResolveSlots());
+            Assert.AreEqual(new int?[] { 0, null, null, 1, null, null, null, null, null }, reloaded.Party.GetStartingSlots());
         }
 
         [Test]
@@ -211,11 +211,11 @@ namespace DesertFighters.Tests
             var saves = PartyOf("a", "b", "c");
             saves.StoreSelection(new int?[] { 2, null, null, 0, null, null, null, null, null });
 
-            ExpeditionSlots.Move(saves.Party.ResolveSlots(), 0, 3);
+            ExpeditionSlots.MoveOrSwap(saves.Party.GetStartingSlots(), 0, 3);
 
             var reloaded = new RunSaves(folder);
             reloaded.LoadParty();
-            Assert.AreEqual(new int?[] { 2, null, null, 0, null, null, null, null, null }, reloaded.Party.ResolveSlots());
+            Assert.AreEqual(new int?[] { 2, null, null, 0, null, null, null, null, null }, reloaded.Party.GetStartingSlots());
         }
 
         [Test]
@@ -291,7 +291,7 @@ namespace DesertFighters.Tests
             Assert.AreEqual(1, saves.Party.LastFinishedRunId);
             Assert.IsNull(saves.Party.EmptiedAt);
             Assert.AreEqual(new[] { "x", "y" }, saves.Party.Lineup);
-            Assert.IsNull(saves.Party.Selected);
+            Assert.IsNull(saves.Party.SelectedSlots);
         }
 
         [Test]

@@ -47,17 +47,15 @@ namespace DesertFighters.Data
             return savedExpedition != null && savedRun != null && Party != null && savedExpedition.RunId > Party.LastFinishedRunId;
         }
 
-        /// <summary>Saves the nine expedition slots in the party.</summary>
         public void StoreSelection(IReadOnlyList<int?> slots)
         {
-            Party.SetSelected(slots);
+            Party.StoreSelection(slots);
             charactersAccessor.Save(Party);
         }
 
-        /// <summary>The character ids become the whole party (lineup list), the lockout and selection are cleared and the last finished run id is kept. The party is saved.</summary>
         public void GiveDefaultCrew(IEnumerable<string> characterIds)
         {
-            Party = SavedCharacters.DefaultCrew(characterIds, Party == null ? 0 : Party.LastFinishedRunId);
+            Party = SavedCharacters.GenerateDefaultCrew(characterIds, Party == null ? 0 : Party.LastFinishedRunId);
             charactersAccessor.Save(Party);
         }
 
@@ -100,10 +98,10 @@ namespace DesertFighters.Data
             return true;
         }
 
-        /// <summary>Forms the expedition from the selection: filled slots 1-3 in order are the lineup, filled slots 4-9 in order the bench, and they are who departs. The party must exist.</summary>
+        /// <summary>Filled slots 1-3 in order are the lineup, filled slots 4-9 in order the bench. The party must exist.</summary>
         public void BeginRun()
         {
-            var slots = Party.ResolveSlots();
+            var slots = Party.GetStartingSlots();
             var lineup = new List<string>();
             var bench = new List<string>();
 
@@ -111,7 +109,7 @@ namespace DesertFighters.Data
             {
                 if (slots[i].HasValue)
                 {
-                    (i < ExpeditionSlots.LINEUP_SLOT_COUNT ? lineup : bench).Add(Party.IdAt(slots[i].Value));
+                    (i < ExpeditionSlots.LINEUP_SLOT_COUNT ? lineup : bench).Add(Party.GetCharacterIdAt(slots[i].Value));
                 }
             }
 

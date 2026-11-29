@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 
 namespace DesertFighters.Data
 {
-    /// <summary>The party: everything the player owns, as lineup (arranged order) and bench character ids, plus the id of the last finished run. This is also the saved file.</summary>
+    /// <summary>This is also the saved file.</summary>
     public sealed class SavedCharacters
     {
         [JsonProperty("lineup")]
@@ -18,37 +18,35 @@ namespace DesertFighters.Data
         [JsonProperty("lastFinishedRunId")]
         public int LastFinishedRunId { get; private set; }
 
-        /// <summary>The slots the inventory opens with: nine entries, each a party position (lineup, then bench) or null. Written when Go is pressed and at a run end (the returning party's arrangement), never while the player is still choosing. Absent when the party is empty or in old files, which means the default slots.</summary>
+        /// <summary>Written when Go is pressed and at a run end, never while the player is still choosing. Absent in old files and for an empty party, which means the party order.</summary>
         [JsonProperty("selected", NullValueHandling = NullValueHandling.Ignore)]
-        public List<int?> Selected { get; private set; }
+        public List<int?> SelectedSlots { get; private set; }
 
-        /// <summary>The UTC time a run end left the party empty. Absent otherwise. The lockout length is not saved, the menu owns it.</summary>
+        /// <summary>The lockout length is not saved, the menu owns it.</summary>
         [JsonProperty("emptiedAt", NullValueHandling = NullValueHandling.Ignore)]
         public DateTime? EmptiedAt { get; private set; }
 
-        /// <summary>Holds nobody, which counts as no party.</summary>
         [JsonIgnore]
         public bool IsEmpty => Lineup.Count == 0 && Bench.Count == 0;
 
         [JsonIgnore]
         public int Size => Lineup.Count + Bench.Count;
 
-        /// <summary>The default crew replaces the party. The selection and the lockout are cleared, the last finished run id is kept (resetting it would make a later run look already finished).</summary>
-        public static SavedCharacters DefaultCrew(IEnumerable<string> characterIds, int lastFinishedRunId)
+        /// <summary>Resetting the last finished run id would make a later run look already finished, so it is kept.</summary>
+        public static SavedCharacters GenerateDefaultCrew(IEnumerable<string> characterIds, int lastFinishedRunId)
         {
             return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId };
         }
 
-        /// <summary>The character id at a party position (lineup, then bench).</summary>
-        public string IdAt(int position)
+        public string GetCharacterIdAt(int position)
         {
             return position < Lineup.Count ? Lineup[position] : Bench[position - Lineup.Count];
         }
 
-        /// <summary>The saved slots, or the default slots when none are saved or they no longer fit the party.</summary>
-        public int?[] ResolveSlots()
+        /// <summary>Falls back to the party order when the saved slots no longer fit the party.</summary>
+        public int?[] GetStartingSlots()
         {
-            return Selected != null && Fits(Selected) ? Selected.ToArray() : ExpeditionSlots.Default(Size);
+            return SelectedSlots != null && Fits(SelectedSlots) ? SelectedSlots.ToArray() : ExpeditionSlots.FillInPartyOrder(Size);
         }
 
         private bool Fits(List<int?> slots)
@@ -57,12 +55,12 @@ namespace DesertFighters.Data
             return slots.Count == ExpeditionSlots.SLOT_COUNT && positions.All(position => position >= 0 && position < Size) && positions.Distinct().Count() == positions.Count;
         }
 
-        public void SetSelected(IReadOnlyList<int?> slots)
+        public void StoreSelection(IReadOnlyList<int?> slots)
         {
-            Selected = slots.ToList();
+            SelectedSlots = slots.ToList();
         }
 
-        /// <summary>An empty party with a record of when it emptied. An empty party without one (old save, new player) has no lockout.</summary>
+        /// <summary>An empty party without a record of when it emptied (old save, new player) has no lockout.</summary>
         public bool IsLockedOut(DateTime utcNow, TimeSpan lockout)
         {
             return LockoutRemaining(utcNow, lockout) > TimeSpan.Zero;
@@ -96,7 +94,7 @@ namespace DesertFighters.Data
             };
         }
 
-        /// <summary>The party after a run (its arrangement becomes the saved slots and, when the result is empty, emptiedAt is set to utcNow): (party - departed) + what comes back. Matching is by id, counted per id. What comes back keeps its lineup-then-bench order and goes first, then the characters that stayed in camp (on the bench).</summary>
+        /// <summary>(party - departed) + what comes back, matched by id and counted per id. What comes back goes first, then the characters that stayed in camp (on the bench).</summary>
         public SavedCharacters Merge(ExpeditionSave expedition, RunEnd end, DateTime utcNow)
         {
             var camp = new List<string>();
@@ -135,7 +133,7 @@ namespace DesertFighters.Data
             }
             else
             {
-                merged.Selected = ExpeditionSlots.Arrangement(backLineup.Count, backBench.Count).ToList();
+                merged.SelectedSlots = ExpeditionSlots.FromLineupAndBench(backLineup.Count, backBench.Count).ToList();
             }
 
             return merged;

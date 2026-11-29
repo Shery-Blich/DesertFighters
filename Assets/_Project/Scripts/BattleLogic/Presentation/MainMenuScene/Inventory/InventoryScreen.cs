@@ -181,7 +181,7 @@ namespace DesertFighters.Presentation
 
         private void OnGoClicked()
         {
-            if (ExpeditionSlots.CanGo(slots))
+            if (ExpeditionSlots.HasLineup(slots))
             {
                 GoClicked?.Invoke(slots);
             }
@@ -195,13 +195,13 @@ namespace DesertFighters.Presentation
 
         private void OnDroppedOnSlot(int position, int fromSlot, int toSlot)
         {
-            slots = fromSlot >= 0 ? ExpeditionSlots.Move(slots, fromSlot, toSlot) : ExpeditionSlots.Place(slots, toSlot, position);
+            slots = fromSlot >= 0 ? ExpeditionSlots.MoveOrSwap(slots, fromSlot, toSlot) : ExpeditionSlots.PutInSlot(slots, toSlot, position);
             Refresh();
         }
 
         private void OnDroppedOnSidebar(int fromSlot)
         {
-            slots = ExpeditionSlots.Remove(slots, fromSlot);
+            slots = ExpeditionSlots.ClearSlot(slots, fromSlot);
             Refresh();
         }
 
@@ -225,7 +225,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            abilityBox.Show(party.IdAt(selectedPosition), party.DefinitionAt(selectedPosition));
+            abilityBox.Show(party.GetCharacterIdAt(selectedPosition), party.DefinitionAt(selectedPosition));
         }
 
         private void ApplySizing()

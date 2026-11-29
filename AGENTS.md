@@ -93,6 +93,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | Map Editor node popup (opened from right-click, Edit node) | `Editor/MapNodePopup.cs` |
 | Map Editor devices (Tablet, Old phone, Modern phone): each device's visible area, the shared safe area, clamping node positions | `Editor/MapDevices.cs` |
 | Hint under empty lists, warning for entries that are not character files (starting list) or map files (maps list) | `Editor/ExpeditionControllerEditor.cs` |
+| Edit the default crew (character files list, random crew size, 4 by default; empty list = random characters), set on the `MainMenuController` in `MainMenu.unity` | `BattleLogic/Presentation/MainMenuScene/MainMenuController.cs`, `Assets/Scenes/MainMenu.unity` |
 | Hint and warning for the main menu default crew list | `Editor/MainMenuControllerEditor.cs` |
 
 ## Rules
