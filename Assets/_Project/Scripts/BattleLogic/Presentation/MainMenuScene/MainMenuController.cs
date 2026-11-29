@@ -13,6 +13,7 @@ namespace DesertFighters.Presentation
     public sealed class MainMenuController : MonoBehaviour
     {
         private const string GAMEPLAY_SCENE = "GameplayScene";
+        private const string MAIN_MENU_SCENE = "MainMenu";
         private const int LOCKOUT_REFRESH_MILLISECONDS = 250;
 
         [Header("References")]
@@ -56,6 +57,7 @@ namespace DesertFighters.Presentation
             inventoryButton.onClick.AddListener(OnInventoryClicked);
             settingsButton.onClick.AddListener(OnSettingsClicked);
             inventoryScreen.GoClicked += OnInventoryGoClicked;
+            inventoryScreen.ResetToDefaultClicked += OnInventoryResetToDefaultClicked;
         }
 
         private void OnDisable()
@@ -64,6 +66,7 @@ namespace DesertFighters.Presentation
             inventoryButton.onClick.RemoveListener(OnInventoryClicked);
             settingsButton.onClick.RemoveListener(OnSettingsClicked);
             inventoryScreen.GoClicked -= OnInventoryGoClicked;
+            inventoryScreen.ResetToDefaultClicked -= OnInventoryResetToDefaultClicked;
         }
 
         private void Start()
@@ -122,6 +125,14 @@ namespace DesertFighters.Presentation
             party.SaveSelectedSlots(slots);
             inventoryScreen.SetInteractable(false);
             LoadGameplayScene();
+        }
+
+        private void OnInventoryResetToDefaultClicked()
+        {
+            party.ResetToDefault();
+            inventoryScreen.SetInteractable(false);
+            BackNavigation.Block();
+            SceneManager.LoadScene(MAIN_MENU_SCENE);
         }
 
         private void LoadGameplayScene()

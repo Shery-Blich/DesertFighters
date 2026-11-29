@@ -124,6 +124,16 @@ namespace DesertFighters.Data
             progressAccessor.Save(run);
         }
 
+        /// <summary>The developer reset cheat. The run files go first and the party last, so a crash in between never leaves a run that beats a fresh party's last finished run id.</summary>
+        public void ResetToDefault()
+        {
+            expeditionAccessor.Delete();
+            progressAccessor.Delete();
+            charactersAccessor.Delete();
+            Party = null;
+            Expedition = null;
+        }
+
         /// <summary>Merges the expedition back into the party. The party is written first, then the expedition and map files are deleted, so a crash in between never merges twice.</summary>
         public void FinishExpedition(RunEnd end, DateTime utcNow)
         {
