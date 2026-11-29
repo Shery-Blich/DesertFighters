@@ -29,7 +29,7 @@ namespace DesertFighters.Presentation
         private readonly Dictionary<CharacterCard, OwnedCharacter> entries = new Dictionary<CharacterCard, OwnedCharacter>();
         private Roster roster;
         private CharacterRepository repository;
-        private CharacterCard proxy;
+        private CardProxy proxy;
         private OwnedCharacter ghost;
         private int draggedInstanceId = -1;
         private readonly ScrollDragRouter scrollRouter = new ScrollDragRouter();
@@ -124,31 +124,21 @@ namespace DesertFighters.Presentation
         /// <summary>A copy of the card that follows the pointer.</summary>
         public void BeginProxy(OwnedCharacter entry, Vector2 screenPosition)
         {
-            if (proxy == null)
-            {
-                proxy = Instantiate(cardPrefab, canvas.transform);
-                proxy.name = "CardProxy";
-            }
-
-            BindCard(proxy, entry, false);
-            proxy.TakesInput = false;
-            proxy.SetFloating(true);
-            proxy.gameObject.SetActive(true);
-            proxy.transform.SetAsLastSibling();
+            proxy ??= new CardProxy(cardPrefab, canvas.transform, ((RectTransform)cardPrefab.transform).sizeDelta);
+            var known = repository.Contains(entry.CharacterId);
+            var definition = known ? repository.Get(entry.CharacterId) : null;
+            proxy.Show(known ? definition.DisplayName : entry.CharacterId, known ? definition.Hp : 0, known ? definition.Atk : 0, 1f);
             MoveProxy(screenPosition);
         }
 
         public void MoveProxy(Vector2 screenPosition)
         {
-            proxy.transform.position = screenPosition;
+            proxy.MoveTo(screenPosition);
         }
 
         public void EndProxy()
         {
-            if (proxy != null)
-            {
-                proxy.gameObject.SetActive(false);
-            }
+            proxy?.Hide();
         }
 
         public bool IsOver(Vector2 screenPosition)

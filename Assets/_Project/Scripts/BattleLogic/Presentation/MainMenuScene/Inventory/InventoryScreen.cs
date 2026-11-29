@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It applies slot edits through ExpeditionSlots, only displays, and reports Go with the slots.</summary>
+    /// <summary>The inventory on its own canvas. Select mode: the owned characters not in a slot sit in a sidebar and are dragged into nine expedition slots (3 big, 6 card size). View mode: every owned character as a grid, nothing can be dragged. It opens and closes, wires its parts together (party, slots panel, sidebar list, drag controller, ability box, layout), applies slot edits through ExpeditionSlots and reports Go with the slots.</summary>
     public sealed class InventoryScreen : MonoBehaviour
     {
         [Header("References")]
@@ -67,46 +67,36 @@ namespace DesertFighters.Presentation
         [SerializeField] private string hintText = "Tap a character to see its abilities";
         [SerializeField] private string noAbilityText = "No ability";
 
-        private readonly Dictionary<CharacterCard, int> positions = new Dictionary<CharacterCard, int>();
-        private readonly List<string> party = new List<string>();
-        private readonly List<int> listed = new List<int>();
-
-        private CharacterRepository repository;
+        private InventoryParty party;
+        private InventorySlotsPanel slotsPanel;
+        private SidebarCardList sidebar;
+        private InventoryDragController drag;
+        private InventoryAbilityBox abilityBox;
+        private InventoryLayout layout;
         private int?[] slots = new int?[ExpeditionSlots.SLOT_COUNT];
         private bool selectMode;
         private bool isOpen;
         private int selectedPosition = -1;
-        private float cardScale = 1f;
-
-        private bool dragging;
-        private readonly ScrollDragRouter scrollRouter = new ScrollDragRouter();
-        private int dragPosition;
-        private int dragSlot;
-        private int ghostPosition = -1;
-        private SidebarCardPool sidebarCards;
-        private InventoryAbilityBox abilityBox;
-        private InventoryLayout layout;
-        private CardProxy proxy;
 
         /// <summary>Go was pressed with these nine slots (party positions or empty).</summary>
         public event Action<IReadOnlyList<int?>> GoClicked;
 
         private void Awake()
         {
+            var cardSize = new Vector2(cardWidth, cardHeight);
+            party = new InventoryParty(artCatalog);
             abilityBox = new InventoryAbilityBox(abilityBoxLayout, abilityContent, abilityName, abilityStats, abilityText, hintText, noAbilityText, abilityBoxMinHeight);
             layout = new InventoryLayout(canvas, layoutRoot, sidebarLayout, sidebarGrid, benchRow, rightColumn, rightColumnLayout,
                 new InventoryLayout.Settings(wideAspect, tabletAspect, sidebarMinWidth, sidebarMaxWidth, sidebarPadding, cardWidth, cardHeight, selectSpacing, viewSpacing, minGoPadding));
-            sidebarCards = new SidebarCardPool(cardPrefab, sidebarGrid.transform, new Vector2(cardWidth, cardHeight), Subscribe);
-            proxy = new CardProxy(cardPrefab, transform, new Vector2(cardWidth, cardHeight));
+            slotsPanel = new InventorySlotsPanel(slotViews, counter, expeditionArea, goButton, counterFormat, party);
+            sidebar = new SidebarCardList(cardPrefab, sidebarGrid, sidebarRect, sidebarTitle, sidebarScroll, sidebarTitleFormat, cardSize, party);
+            drag = new InventoryDragController(slotsPanel, sidebar, new CardProxy(cardPrefab, transform, cardSize), party);
 
-            for (var i = 0; i < slotViews.Length; i++)
-            {
-                slotViews[i].SetSlotNumber(i + 1);
-                slotViews[i].DragStarted += OnSlotDragStarted;
-                slotViews[i].Dragged += OnSlotDragged;
-                slotViews[i].DragEnded += OnSlotDragEnded;
-                slotViews[i].Clicked += OnSlotClicked;
-            }
+            slotsPanel.Clicked += Select;
+            sidebar.Clicked += Select;
+            drag.DroppedOnSlot += OnDroppedOnSlot;
+            drag.DroppedOnSidebar += OnDroppedOnSidebar;
+            drag.DragCancelled += Refresh;
 
             if (!isOpen)
             {
@@ -128,18 +118,14 @@ namespace DesertFighters.Presentation
 
         private void OnDestroy()
         {
-            foreach (var card in sidebarCards.Cards)
-            {
-                Unsubscribe(card);
-            }
-
-            for (var i = 0; i < slotViews.Length; i++)
-            {
-                slotViews[i].DragStarted -= OnSlotDragStarted;
-                slotViews[i].Dragged -= OnSlotDragged;
-                slotViews[i].DragEnded -= OnSlotDragEnded;
-                slotViews[i].Clicked -= OnSlotClicked;
-            }
+            slotsPanel.Clicked -= Select;
+            sidebar.Clicked -= Select;
+            drag.DroppedOnSlot -= OnDroppedOnSlot;
+            drag.DroppedOnSidebar -= OnDroppedOnSidebar;
+            drag.DragCancelled -= Refresh;
+            drag.Dispose();
+            sidebar.Dispose();
+            slotsPanel.Dispose();
         }
 
         private void OnRectTransformDimensionsChange()
@@ -160,36 +146,16 @@ namespace DesertFighters.Presentation
 
             isOpen = true;
             selectMode = select;
-            repository = characters;
-            party.Clear();
-            party.AddRange(partyIds);
-            LoadSlots(currentSlots);
             selectedPosition = -1;
-            dragging = false;
-            ghostPosition = -1;
-            expeditionArea.SetActive(select);
-            goButton.gameObject.SetActive(select);
+            party.Load(partyIds, characters);
+            slots = select ? currentSlots.ToArray() : new int?[ExpeditionSlots.SLOT_COUNT];
+            slotsPanel.SetVisible(select);
             gameObject.SetActive(true);
             BackNavigation.Push(Close);
-            sidebarScroll.verticalNormalizedPosition = 1f;
+            sidebar.ScrollToTop();
+            sidebar.SetMode(select);
             Refresh();
             ApplySizing();
-        }
-
-        /// <summary>View mode ignores the given slots.</summary>
-        private void LoadSlots(IReadOnlyList<int?> currentSlots)
-        {
-            slots = new int?[ExpeditionSlots.SLOT_COUNT];
-
-            if (!selectMode)
-            {
-                return;
-            }
-
-            for (var i = 0; i < slots.Length && i < currentSlots.Count; i++)
-            {
-                slots[i] = currentSlots[i];
-            }
         }
 
         public void Close()
@@ -200,7 +166,7 @@ namespace DesertFighters.Presentation
             }
 
             isOpen = false;
-            EndProxy();
+            drag.Cancel();
             BackNavigation.Pop(Close);
             gameObject.SetActive(false);
         }
@@ -208,9 +174,9 @@ namespace DesertFighters.Presentation
         /// <summary>Stops all input (a scene is loading).</summary>
         public void SetInteractable(bool interactable)
         {
-            goButton.interactable = interactable && selectMode && ExpeditionSlots.CanGo(slots);
+            slotsPanel.SetGoInteractable(selectMode, interactable);
             backButton.interactable = interactable;
-            sidebarScroll.enabled = interactable;
+            sidebar.SetInteractable(interactable);
         }
 
         private void OnGoClicked()
@@ -221,134 +187,34 @@ namespace DesertFighters.Presentation
             }
         }
 
+        private void Select(int position)
+        {
+            selectedPosition = position;
+            Refresh();
+        }
+
+        private void OnDroppedOnSlot(int position, int fromSlot, int toSlot)
+        {
+            slots = fromSlot >= 0 ? ExpeditionSlots.Move(slots, fromSlot, toSlot) : ExpeditionSlots.Place(slots, toSlot, position);
+            Refresh();
+        }
+
+        private void OnDroppedOnSidebar(int fromSlot)
+        {
+            slots = ExpeditionSlots.Remove(slots, fromSlot);
+            Refresh();
+        }
+
         private void Refresh()
         {
-            var inSlots = PositionsInSlots();
-
-            if (selectedPosition >= party.Count)
-            {
-                selectedPosition = -1;
-            }
-
-            ListSidebarPositions(inSlots);
-            RefreshSidebar();
-            sidebarTitle.text = string.Format(sidebarTitleFormat, listed.Count);
-
-            for (var i = 0; i < slotViews.Length; i++)
-            {
-                RefreshSlot(i);
-            }
-
-            counter.text = string.Format(counterFormat, inSlots.Count, ExpeditionSlots.SLOT_COUNT);
-            goButton.interactable = selectMode && ExpeditionSlots.CanGo(slots);
+            sidebar.Refresh(PositionsInSlots(), selectedPosition);
+            slotsPanel.Show(slots, selectedPosition, selectMode);
             RefreshAbilityBox();
         }
 
         private HashSet<int> PositionsInSlots()
         {
-            var inSlots = new HashSet<int>();
-
-            foreach (var slot in slots)
-            {
-                if (slot.HasValue)
-                {
-                    inSlots.Add(slot.Value);
-                }
-            }
-
-            return inSlots;
-        }
-
-        /// <summary>The sidebar lists everyone in view mode, and in select mode whoever is not in a slot.</summary>
-        private void ListSidebarPositions(HashSet<int> inSlots)
-        {
-            listed.Clear();
-
-            for (var position = 0; position < party.Count; position++)
-            {
-                if (!selectMode || !inSlots.Contains(position))
-                {
-                    listed.Add(position);
-                }
-            }
-        }
-
-        private void RefreshSidebar()
-        {
-            positions.Clear();
-            var ghostIndex = ghostPosition >= 0 ? GhostIndex() : -1;
-            var count = listed.Count + (ghostIndex >= 0 ? 1 : 0);
-
-            sidebarCards.Show(count);
-            var listedIndex = 0;
-
-            for (var i = 0; i < count; i++)
-            {
-                var card = sidebarCards.Card(i);
-                var preview = i == ghostIndex;
-                var position = preview ? ghostPosition : listed[listedIndex++];
-                Describe(position, out var displayName, out var hp, out var atk, out _);
-                card.SetSelected(!preview && position == selectedPosition);
-
-                if (preview)
-                {
-                    card.BindPreview(displayName, hp, atk);
-                    continue;
-                }
-
-                positions[card] = position;
-                card.TakesInput = true;
-                card.Bind(displayName, hp, atk);
-            }
-        }
-
-        /// <summary>The ghost lands in party order, like a card sent back to the sidebar.</summary>
-        private int GhostIndex()
-        {
-            var index = 0;
-
-            while (index < listed.Count && listed[index] < ghostPosition)
-            {
-                index++;
-            }
-
-            return index;
-        }
-
-        private void SetGhost(int position)
-        {
-            if (ghostPosition != position)
-            {
-                ghostPosition = position;
-                RefreshSidebar();
-            }
-        }
-
-        private void RefreshSlot(int index)
-        {
-            var view = slotViews[index];
-            view.SetHighlighted(false);
-
-            if (!slots[index].HasValue)
-            {
-                view.Clear();
-                return;
-            }
-
-            var position = slots[index].Value;
-            Describe(position, out var displayName, out var hp, out var atk, out var sprite);
-            view.SetCharacter(displayName, hp, atk, sprite);
-            view.SetSelected(position == selectedPosition);
-        }
-
-        private void Describe(int position, out string displayName, out int hp, out int atk, out Sprite sprite)
-        {
-            var id = party[position];
-            var known = repository.Contains(id);
-            displayName = known ? repository.Get(id).DisplayName : id;
-            hp = known ? repository.Get(id).Hp : 0;
-            atk = known ? repository.Get(id).Atk : 0;
-            sprite = artCatalog != null && artCatalog.TryGetEntry(id, out var entry) ? entry.Sprite : null;
+            return slots.Where(position => position.HasValue).Select(position => position.Value).ToHashSet();
         }
 
         private void RefreshAbilityBox()
@@ -359,8 +225,7 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            var id = party[selectedPosition];
-            abilityBox.Show(id, repository.Contains(id) ? repository.Get(id) : null);
+            abilityBox.Show(party.IdAt(selectedPosition), party.DefinitionAt(selectedPosition));
         }
 
         private void ApplySizing()
@@ -372,10 +237,8 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            cardScale = scale;
-
-            sidebarCards.SetScale(cardScale);
-            proxy.SetScale(cardScale);
+            sidebar.SetScale(scale);
+            drag.SetScale(scale);
             layout.Rebuild(selectMode);
             AlignGoNextFrameAsync().Forget();
         }
@@ -389,176 +252,6 @@ namespace DesertFighters.Presentation
             {
                 layout.Rebuild(selectMode);
             }
-        }
-
-        private void Subscribe(CharacterCard card)
-        {
-            card.DragStarted += OnSidebarDragStarted;
-            card.Dragged += OnSidebarDragged;
-            card.DragEnded += OnSidebarDragEnded;
-            card.Clicked += OnSidebarClicked;
-        }
-
-        private void Unsubscribe(CharacterCard card)
-        {
-            card.DragStarted -= OnSidebarDragStarted;
-            card.Dragged -= OnSidebarDragged;
-            card.DragEnded -= OnSidebarDragEnded;
-            card.Clicked -= OnSidebarClicked;
-        }
-
-        private void OnSidebarClicked(CharacterCard card, PointerEventData eventData)
-        {
-            Select(positions[card]);
-        }
-
-        private void OnSlotClicked(ExpeditionSlotView view, PointerEventData eventData)
-        {
-            Select(slots[Array.IndexOf(slotViews, view)].Value);
-        }
-
-        private void Select(int position)
-        {
-            selectedPosition = position;
-            Refresh();
-        }
-
-        private void OnSidebarDragStarted(CharacterCard card, PointerEventData eventData)
-        {
-            if (!scrollRouter.Begin(sidebarScroll, eventData, !selectMode))
-            {
-                BeginDrag(positions[card], -1, eventData);
-            }
-        }
-
-        private void OnSidebarDragged(CharacterCard card, PointerEventData eventData)
-        {
-            if (!scrollRouter.Drag(sidebarScroll, eventData))
-            {
-                UpdateDrag(eventData);
-            }
-        }
-
-        private void OnSidebarDragEnded(CharacterCard card, PointerEventData eventData)
-        {
-            if (!scrollRouter.End(sidebarScroll, eventData))
-            {
-                EndDrag(eventData);
-            }
-        }
-
-        private void OnSlotDragStarted(ExpeditionSlotView view, PointerEventData eventData)
-        {
-            var index = Array.IndexOf(slotViews, view);
-
-            if (selectMode && slots[index].HasValue)
-            {
-                BeginDrag(slots[index].Value, index, eventData);
-            }
-        }
-
-        private void OnSlotDragged(ExpeditionSlotView view, PointerEventData eventData)
-        {
-            UpdateDrag(eventData);
-        }
-
-        private void OnSlotDragEnded(ExpeditionSlotView view, PointerEventData eventData)
-        {
-            EndDrag(eventData);
-        }
-
-        private void BeginDrag(int position, int fromSlot, PointerEventData eventData)
-        {
-            dragging = true;
-            dragPosition = position;
-            dragSlot = fromSlot;
-
-            if (fromSlot >= 0)
-            {
-                slotViews[fromSlot].SetDragged(true);
-            }
-            else
-            {
-                foreach (var pair in positions)
-                {
-                    if (pair.Value == position)
-                    {
-                        pair.Key.SetDragged(true);
-                    }
-                }
-            }
-
-            Describe(position, out var displayName, out var hp, out var atk, out _);
-            proxy.Show(displayName, hp, atk, cardScale);
-            UpdateDrag(eventData);
-        }
-
-        private void UpdateDrag(PointerEventData eventData)
-        {
-            if (!dragging)
-            {
-                return;
-            }
-
-            proxy.MoveTo(eventData.position);
-            var target = FindSlot(eventData.position);
-
-            for (var i = 0; i < slotViews.Length; i++)
-            {
-                slotViews[i].SetHighlighted(i == target);
-            }
-
-            var overSidebar = target < 0 && IsOverSidebar(eventData.position);
-            SetGhost(overSidebar && dragSlot >= 0 ? dragPosition : -1);
-        }
-
-        private void EndDrag(PointerEventData eventData)
-        {
-            if (!dragging)
-            {
-                return;
-            }
-
-            dragging = false;
-            var target = FindSlot(eventData.position);
-            var overSidebar = target < 0 && IsOverSidebar(eventData.position);
-            EndProxy();
-
-            if (target >= 0)
-            {
-                slots = dragSlot >= 0 ? ExpeditionSlots.Move(slots, dragSlot, target) : ExpeditionSlots.Place(slots, target, dragPosition);
-            }
-            else if (overSidebar && dragSlot >= 0)
-            {
-                slots = ExpeditionSlots.Remove(slots, dragSlot);
-            }
-
-            Refresh();
-        }
-
-        private void EndProxy()
-        {
-            proxy.Hide();
-            dragging = false;
-            SetGhost(-1);
-        }
-
-        private int FindSlot(Vector2 screenPosition)
-        {
-            for (var i = 0; i < slotViews.Length; i++)
-            {
-                if (RectTransformUtility.RectangleContainsScreenPoint(slotViews[i].Rect, screenPosition, null))
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
-
-        private bool IsOverSidebar(Vector2 screenPosition)
-        {
-            return RectTransformUtility.RectangleContainsScreenPoint(sidebarRect, screenPosition, null);
         }
     }
 }

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The card copy that follows the pointer during an inventory drag. Built on first use, then reused.</summary>
+    /// <summary>The card copy that follows the pointer during a card drag, in the inventory and in the battle setup. Built on first use, then reused.</summary>
     public sealed class CardProxy
     {
         private readonly CharacterCard prefab;
