@@ -15,7 +15,7 @@ namespace DesertFighters.Presentation
         private const string MAIN_MENU_SCENE = "MainMenu";
 
         [Header("Starting characters")]
-        [Tooltip("Character JSON files from Resources/Data/Characters. When the party is empty, Go owns all of them; as many as the player has slots are drawn at random into the lineup, the rest go on the bench.")]
+        [Tooltip("Debug crew, used only by skipMap and by playing GameplayScene directly in the Editor with no party. The files are owned, as many as the lineup holds are drawn at random into it and the rest go on the bench. A normal run uses the party selected on the inventory screen.")]
         [SerializeField] private List<TextAsset> startingCharacters = new List<TextAsset>();
 
         [Header("Maps")]
@@ -217,7 +217,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Commits the run: forms the expedition party from the party (an empty party first draws a fresh crew), then writes the expedition and map saves.</summary>
+        /// <summary>Commits the run: forms the expedition from the saved slot selection, then writes the expedition and map saves. Only a direct Editor play with no party first takes the drawn debug crew as the party.</summary>
         private void OnGoClicked()
         {
             if (phase != ExpeditionPhase.Browse || loading || browseMaps.Count == 0)
@@ -225,9 +225,18 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            if ((saves.Party == null || saves.Party.IsEmpty) && !TryGiveDrawnCrew())
+            if (saves.NeedsCrew(DateTime.UtcNow, TimeSpan.Zero))
             {
-                return;
+                if (!Application.isEditor)
+                {
+                    Debug.LogError("ExpeditionController has no party to begin a run with.");
+                    return;
+                }
+
+                if (!TryGiveDrawnCrew())
+                {
+                    return;
+                }
             }
 
             saves.BeginRun();
