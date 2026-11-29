@@ -13,7 +13,7 @@ namespace DesertFighters.Presentation
         private readonly InventoryParty party;
         private float cardScale = 1f;
         private bool dragging;
-        private int dragPartyIndex;
+        private int dragOwnedCharacterIndex;
         private int dragSlotIndex;
         private CharacterInfo dragInfo;
 
@@ -31,7 +31,7 @@ namespace DesertFighters.Presentation
             slotsPanel.DragEnded += End;
         }
 
-        /// <summary>The character at a party partyIndex was dropped on a slot. fromSlotIndex is the slot it came from, or -1 when it came from the sidebar.</summary>
+        /// <summary>The character at an owned character index was dropped on a slot. fromSlotIndex is the slot it came from, or -1 when it came from the sidebar.</summary>
         public event Action<int, int, int> DroppedOnSlot;
 
         /// <summary>A slot's character was dropped on the sidebar: the slot it came from.</summary>
@@ -64,24 +64,24 @@ namespace DesertFighters.Presentation
             sidebar.SetGhost(-1);
         }
 
-        private void OnSidebarDragStarted(int partyIndex, PointerEventData eventData)
+        private void OnSidebarDragStarted(int ownedCharacterIndex, PointerEventData eventData)
         {
-            Begin(partyIndex, -1, eventData);
-            sidebar.SetDragged(partyIndex);
+            Begin(ownedCharacterIndex, -1, eventData);
+            sidebar.SetDragged(ownedCharacterIndex);
         }
 
-        private void OnSlotDragStarted(int slotIndex, int partyIndex, PointerEventData eventData)
+        private void OnSlotDragStarted(int slotIndex, int ownedCharacterIndex, PointerEventData eventData)
         {
-            Begin(partyIndex, slotIndex, eventData);
+            Begin(ownedCharacterIndex, slotIndex, eventData);
             slotsPanel.SetDragged(slotIndex, true);
         }
 
-        private void Begin(int partyIndex, int fromSlotIndex, PointerEventData eventData)
+        private void Begin(int ownedCharacterIndex, int fromSlotIndex, PointerEventData eventData)
         {
             dragging = true;
-            dragPartyIndex = partyIndex;
+            dragOwnedCharacterIndex = ownedCharacterIndex;
             dragSlotIndex = fromSlotIndex;
-            dragInfo = party.Describe(partyIndex);
+            dragInfo = party.Describe(ownedCharacterIndex);
             Move(eventData);
         }
 
@@ -95,7 +95,7 @@ namespace DesertFighters.Presentation
             proxy.Follow(dragInfo, eventData.position, cardScale);
             var target = slotsPanel.FindSlot(eventData.position);
             slotsPanel.Highlight(target);
-            sidebar.SetGhost(target < 0 && dragSlotIndex >= 0 && sidebar.Contains(eventData.position) ? dragPartyIndex : -1);
+            sidebar.SetGhost(target < 0 && dragSlotIndex >= 0 && sidebar.Contains(eventData.position) ? dragOwnedCharacterIndex : -1);
         }
 
         private void End(PointerEventData eventData)
@@ -111,7 +111,7 @@ namespace DesertFighters.Presentation
 
             if (target >= 0)
             {
-                DroppedOnSlot?.Invoke(dragPartyIndex, dragSlotIndex, target);
+                DroppedOnSlot?.Invoke(dragOwnedCharacterIndex, dragSlotIndex, target);
             }
             else if (overSidebar && dragSlotIndex >= 0)
             {

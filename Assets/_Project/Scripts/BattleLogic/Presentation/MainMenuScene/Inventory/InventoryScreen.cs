@@ -76,9 +76,9 @@ namespace DesertFighters.Presentation
         private int?[] slots = new int?[ExpeditionSlots.SLOT_COUNT];
         private bool selectMode;
         private bool isOpen;
-        private int selectedPartyIndex = -1;
+        private int selectedOwnedCharacterIndex = -1;
 
-        /// <summary>Go was pressed with these nine slots (party indexes or empty).</summary>
+        /// <summary>Go was pressed with these nine slots (owned character indexes or empty).</summary>
         public event Action<IReadOnlyList<int?>> GoClicked;
 
         private void Awake()
@@ -136,7 +136,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>Opens the screen. The party is the character ids in party order (lineup, then bench); the slots hold party indexes in it. View mode ignores the slots.</summary>
+        /// <summary>Opens the screen. The party is the character ids in party order (lineup, then bench); the slots hold owned character indexes in it. View mode ignores the slots.</summary>
         public void Open(IReadOnlyList<string> partyIds, IReadOnlyList<int?> currentSlots, CharacterRepository characters, bool select)
         {
             if (isOpen)
@@ -147,7 +147,7 @@ namespace DesertFighters.Presentation
             isOpen = true;
             gameObject.SetActive(true);
             selectMode = select;
-            selectedPartyIndex = -1;
+            selectedOwnedCharacterIndex = -1;
             party.Load(partyIds, characters);
             slots = select ? currentSlots.ToArray() : new int?[ExpeditionSlots.SLOT_COUNT];
             slotsPanel.SetVisible(select);
@@ -187,15 +187,15 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void Select(int partyIndex)
+        private void Select(int ownedCharacterIndex)
         {
-            selectedPartyIndex = partyIndex;
+            selectedOwnedCharacterIndex = ownedCharacterIndex;
             Refresh();
         }
 
-        private void OnDroppedOnSlot(int partyIndex, int fromSlotIndex, int toSlotIndex)
+        private void OnDroppedOnSlot(int ownedCharacterIndex, int fromSlotIndex, int toSlotIndex)
         {
-            slots = fromSlotIndex >= 0 ? ExpeditionSlots.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex) : ExpeditionSlots.DropCharacterIntoPosition(slots, toSlotIndex, partyIndex);
+            slots = fromSlotIndex >= 0 ? ExpeditionSlots.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex) : ExpeditionSlots.DropCharacterIntoPosition(slots, toSlotIndex, ownedCharacterIndex);
             Refresh();
         }
 
@@ -207,25 +207,25 @@ namespace DesertFighters.Presentation
 
         private void Refresh()
         {
-            sidebar.Refresh(PartyIndexesInSlots(), selectedPartyIndex);
-            slotsPanel.Show(slots, selectedPartyIndex, selectMode);
+            sidebar.Refresh(OwnedCharacterIndexesInSlots(), selectedOwnedCharacterIndex);
+            slotsPanel.Show(slots, selectedOwnedCharacterIndex, selectMode);
             RefreshAbilityBox();
         }
 
-        private HashSet<int> PartyIndexesInSlots()
+        private HashSet<int> OwnedCharacterIndexesInSlots()
         {
-            return slots.Where(partyIndex => partyIndex.HasValue).Select(partyIndex => partyIndex.Value).ToHashSet();
+            return slots.Where(ownedCharacterIndex => ownedCharacterIndex.HasValue).Select(ownedCharacterIndex => ownedCharacterIndex.Value).ToHashSet();
         }
 
         private void RefreshAbilityBox()
         {
-            if (selectedPartyIndex < 0)
+            if (selectedOwnedCharacterIndex < 0)
             {
                 abilityBox.ShowHint();
                 return;
             }
 
-            abilityBox.Show(party.GetCharacterIdAt(selectedPartyIndex), party.DefinitionAt(selectedPartyIndex));
+            abilityBox.Show(party.GetCharacterIdAt(selectedOwnedCharacterIndex), party.DefinitionAt(selectedOwnedCharacterIndex));
         }
 
         private void ApplySizing()

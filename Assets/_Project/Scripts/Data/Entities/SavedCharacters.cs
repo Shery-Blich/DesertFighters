@@ -38,9 +38,9 @@ namespace DesertFighters.Data
             return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId };
         }
 
-        public string GetCharacterIdAt(int partyIndex)
+        public string GetCharacterIdAt(int ownedCharacterIndex)
         {
-            return partyIndex < Lineup.Count ? Lineup[partyIndex] : Bench[partyIndex - Lineup.Count];
+            return ownedCharacterIndex < Lineup.Count ? Lineup[ownedCharacterIndex] : Bench[ownedCharacterIndex - Lineup.Count];
         }
 
         /// <summary>Falls back to the party order when the saved slots no longer fit the party.</summary>
@@ -51,8 +51,8 @@ namespace DesertFighters.Data
 
         private bool Fits(List<int?> slots)
         {
-            var partyIndexes = slots.Where(partyIndex => partyIndex.HasValue).Select(partyIndex => partyIndex.Value).ToList();
-            return slots.Count == ExpeditionSlots.SLOT_COUNT && partyIndexes.All(partyIndex => partyIndex >= 0 && partyIndex < Size) && partyIndexes.Distinct().Count() == partyIndexes.Count;
+            var ownedCharacterIndexes = slots.Where(ownedCharacterIndex => ownedCharacterIndex.HasValue).Select(ownedCharacterIndex => ownedCharacterIndex.Value).ToList();
+            return slots.Count == ExpeditionSlots.SLOT_COUNT && ownedCharacterIndexes.All(ownedCharacterIndex => ownedCharacterIndex >= 0 && ownedCharacterIndex < Size) && ownedCharacterIndexes.Distinct().Count() == ownedCharacterIndexes.Count;
         }
 
         public void StoreSelection(IReadOnlyList<int?> slots)

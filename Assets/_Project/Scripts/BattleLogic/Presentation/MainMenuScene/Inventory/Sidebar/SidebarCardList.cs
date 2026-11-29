@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The inventory's side list: whoever is not in a slot in party order (everyone in view mode as a grid), with a ghost card while a slot's character is dragged over it. It decides who is listed and where the ghost goes; the cards, scrolling and events are the shared CharacterCardList's, whose keys here are party indexes.</summary>
+    /// <summary>The inventory's side list: whoever is not in a slot in party order (everyone in view mode as a grid), with a ghost card while a slot's character is dragged over it. It decides who is listed and where the ghost goes; the cards, scrolling and events are the shared CharacterCardList's, whose keys here are owned character indexes.</summary>
     public sealed class SidebarCardList
     {
         private readonly TMP_Text title;
@@ -17,8 +17,8 @@ namespace DesertFighters.Presentation
         private readonly List<int> listed = new List<int>();
         private readonly List<CharacterInfo> infos = new List<CharacterInfo>();
         private bool selectMode;
-        private int selectedPartyIndex = -1;
-        private int ghostPartyIndex = -1;
+        private int selectedOwnedCharacterIndex = -1;
+        private int ghostOwnedCharacterIndex = -1;
 
         public SidebarCardList(CharacterCard cardPrefab, GridLayoutGroup grid, RectTransform rect, TMP_Text title, ScrollRect scroll, string titleFormat, Vector2 cardSize, InventoryParty party)
         {
@@ -26,20 +26,20 @@ namespace DesertFighters.Presentation
             this.titleFormat = titleFormat;
             this.party = party;
             cards = new CharacterCardList(cardPrefab, grid.transform, scroll, rect, cardSize);
-            cards.DragStarted += (partyIndex, eventData) => DragStarted?.Invoke(partyIndex, eventData);
+            cards.DragStarted += (ownedCharacterIndex, eventData) => DragStarted?.Invoke(ownedCharacterIndex, eventData);
             cards.Dragged += eventData => Dragged?.Invoke(eventData);
             cards.DragEnded += eventData => DragEnded?.Invoke(eventData);
-            cards.Clicked += partyIndex => Clicked?.Invoke(partyIndex);
+            cards.Clicked += ownedCharacterIndex => Clicked?.Invoke(ownedCharacterIndex);
         }
 
-        /// <summary>A card's drag began (not a scroll): the party partyIndex on it.</summary>
+        /// <summary>A card's drag began (not a scroll): the owned character index on it.</summary>
         public event Action<int, PointerEventData> DragStarted;
 
         public event Action<PointerEventData> Dragged;
 
         public event Action<PointerEventData> DragEnded;
 
-        /// <summary>A card was tapped: its party partyIndex.</summary>
+        /// <summary>A card was tapped: its owned character index.</summary>
         public event Action<int> Clicked;
 
         public void Dispose()
@@ -72,21 +72,21 @@ namespace DesertFighters.Presentation
         {
             selectMode = select;
             cards.AlwaysScroll = !select;
-            ghostPartyIndex = -1;
+            ghostOwnedCharacterIndex = -1;
         }
 
         public void Refresh(ICollection<int> inSlots, int selected)
         {
-            selectedPartyIndex = selected;
+            selectedOwnedCharacterIndex = selected;
             listed.Clear();
             infos.Clear();
 
-            for (var partyIndex = 0; partyIndex < party.Count; partyIndex++)
+            for (var ownedCharacterIndex = 0; ownedCharacterIndex < party.Count; ownedCharacterIndex++)
             {
-                if (!selectMode || !inSlots.Contains(partyIndex))
+                if (!selectMode || !inSlots.Contains(ownedCharacterIndex))
                 {
-                    listed.Add(partyIndex);
-                    infos.Add(party.Describe(partyIndex));
+                    listed.Add(ownedCharacterIndex);
+                    infos.Add(party.Describe(ownedCharacterIndex));
                 }
             }
 
@@ -95,24 +95,24 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>A ghost card at the place a card sent back would take. -1 removes it.</summary>
-        public void SetGhost(int partyIndex)
+        public void SetGhost(int ownedCharacterIndex)
         {
-            if (ghostPartyIndex != partyIndex)
+            if (ghostOwnedCharacterIndex != ownedCharacterIndex)
             {
-                ghostPartyIndex = partyIndex;
+                ghostOwnedCharacterIndex = ownedCharacterIndex;
                 Bind();
             }
         }
 
-        public void SetDragged(int partyIndex)
+        public void SetDragged(int ownedCharacterIndex)
         {
-            cards.SetDragged(partyIndex);
+            cards.SetDragged(ownedCharacterIndex);
         }
 
         private void Bind()
         {
-            var ghostIndex = ghostPartyIndex >= 0 ? GhostIndex() : -1;
-            cards.Show(listed, infos, selectedPartyIndex, -1, ghostPartyIndex >= 0 ? party.Describe(ghostPartyIndex) : default, ghostIndex);
+            var ghostIndex = ghostOwnedCharacterIndex >= 0 ? GhostIndex() : -1;
+            cards.Show(listed, infos, selectedOwnedCharacterIndex, -1, ghostOwnedCharacterIndex >= 0 ? party.Describe(ghostOwnedCharacterIndex) : default, ghostIndex);
         }
 
         /// <summary>The ghost lands in party order.</summary>
@@ -120,7 +120,7 @@ namespace DesertFighters.Presentation
         {
             var index = 0;
 
-            while (index < listed.Count && listed[index] < ghostPartyIndex)
+            while (index < listed.Count && listed[index] < ghostOwnedCharacterIndex)
             {
                 index++;
             }

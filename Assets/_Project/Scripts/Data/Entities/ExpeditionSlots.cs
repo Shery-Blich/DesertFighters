@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace DesertFighters.Data
 {
-    /// <summary>A slot holds a party index (lineup, then bench) or nothing. Slots 1-3 (indices 0-2) are the lineup, slots 4-9 the bench. Every edit returns a new array.</summary>
+    /// <summary>A slot holds an owned character index (lineup, then bench) or nothing. Slots 1-3 (indices 0-2) are the lineup, slots 4-9 the bench. Every edit returns a new array.</summary>
     public static class ExpeditionSlots
     {
         public const int SLOT_COUNT = 9;
@@ -38,20 +38,20 @@ namespace DesertFighters.Data
             return slots;
         }
 
-        /// <summary>The previous occupant goes back to the sidebar. A party index already in another slot leaves that slot.</summary>
-        public static int?[] DropCharacterIntoPosition(IReadOnlyList<int?> slots, int targetSlotIndex, int partyIndex)
+        /// <summary>The previous occupant goes back to the sidebar. An owned character index already in another slot leaves that slot.</summary>
+        public static int?[] DropCharacterIntoPosition(IReadOnlyList<int?> slots, int targetSlotIndex, int ownedCharacterIndex)
         {
             var result = slots.ToArray();
 
             for (var i = 0; i < result.Length; i++)
             {
-                if (result[i] == partyIndex)
+                if (result[i] == ownedCharacterIndex)
                 {
                     result[i] = null;
                 }
             }
 
-            result[targetSlotIndex] = partyIndex;
+            result[targetSlotIndex] = ownedCharacterIndex;
             return result;
         }
 
@@ -78,7 +78,7 @@ namespace DesertFighters.Data
 
         public static bool CanStartExpedition(IReadOnlyList<int?> slots)
         {
-            return slots.Take(LINEUP_SLOT_COUNT).Any(partyIndex => partyIndex.HasValue);
+            return slots.Take(LINEUP_SLOT_COUNT).Any(ownedCharacterIndex => ownedCharacterIndex.HasValue);
         }
     }
 }

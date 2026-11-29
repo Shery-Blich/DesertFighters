@@ -39,14 +39,14 @@ namespace DesertFighters.Presentation
             }
         }
 
-        /// <summary>A filled slot's drag began: the slot and the party partyIndex in it.</summary>
+        /// <summary>A filled slot's drag began: the slot and the owned character index in it.</summary>
         public event Action<int, int, PointerEventData> DragStarted;
 
         public event Action<PointerEventData> Dragged;
 
         public event Action<PointerEventData> DragEnded;
 
-        /// <summary>A filled slot was tapped: the party partyIndex in it.</summary>
+        /// <summary>A filled slot was tapped: the owned character index in it.</summary>
         public event Action<int> Clicked;
 
         public void Dispose()
@@ -67,16 +67,16 @@ namespace DesertFighters.Presentation
             goButton.gameObject.SetActive(visible);
         }
 
-        public void Show(IReadOnlyList<int?> slots, int selectedPartyIndex, bool selectMode)
+        public void Show(IReadOnlyList<int?> slots, int selectedOwnedCharacterIndex, bool selectMode)
         {
             shown = slots.ToArray();
 
             for (var i = 0; i < views.Length; i++)
             {
-                ShowSlot(i, selectedPartyIndex);
+                ShowSlot(i, selectedOwnedCharacterIndex);
             }
 
-            counter.text = string.Format(counterFormat, shown.Count(partyIndex => partyIndex.HasValue), ExpeditionSlots.SLOT_COUNT);
+            counter.text = string.Format(counterFormat, shown.Count(ownedCharacterIndex => ownedCharacterIndex.HasValue), ExpeditionSlots.SLOT_COUNT);
             SetGoInteractable(selectMode, true);
         }
 
@@ -113,7 +113,7 @@ namespace DesertFighters.Presentation
             }
         }
 
-        private void ShowSlot(int index, int selectedPartyIndex)
+        private void ShowSlot(int index, int selectedOwnedCharacterIndex)
         {
             var view = views[index];
             view.SetHighlighted(false);
@@ -124,10 +124,10 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            var partyIndex = shown[index].Value;
-            var info = party.Describe(partyIndex);
+            var ownedCharacterIndex = shown[index].Value;
+            var info = party.Describe(ownedCharacterIndex);
             view.SetCharacter(info.DisplayName, info.Hp, info.Atk, info.Sprite);
-            view.SetSelected(partyIndex == selectedPartyIndex);
+            view.SetSelected(ownedCharacterIndex == selectedOwnedCharacterIndex);
         }
 
         private void OnDragStarted(ExpeditionSlotView view, PointerEventData eventData)
