@@ -130,7 +130,7 @@ namespace DesertFighters.Presentation
 
         private void OnRectTransformDimensionsChange()
         {
-            if (isOpen)
+            if (isOpen && layout != null)
             {
                 ApplySizing();
             }
@@ -145,12 +145,12 @@ namespace DesertFighters.Presentation
             }
 
             isOpen = true;
+            gameObject.SetActive(true);
             selectMode = select;
             selectedPosition = -1;
             party.Load(partyIds, characters);
             slots = select ? currentSlots.ToArray() : new int?[ExpeditionSlots.SLOT_COUNT];
             slotsPanel.SetVisible(select);
-            gameObject.SetActive(true);
             BackNavigation.Push(Close);
             sidebar.ScrollToTop();
             sidebar.SetMode(select);
