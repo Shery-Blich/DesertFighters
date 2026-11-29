@@ -1,0 +1,160 @@
+# Manual Unity development build (WebGL / Android) using GameCI.
+#
+# Run it from GitHub: Actions tab -> "Build" -> "Run workflow", then pick the branch and target.
+# The build is uploaded as a zip artifact on the run page (kept for 3 days).
+#   WebGL   -> zip with index.html at its root, upload it to itch.io by hand.
+#   Android -> signed dev APK (ARM64), sideload it.
+#
+# One-time setup: add these repository secrets (Settings -> Secrets and variables -> Actions):
+#   UNITY_LICENSE  - full contents of C:\ProgramData\Unity\Unity_lic.ulf (Unity Personal, activated via Unity Hub)
+#   UNITY_EMAIL    - Unity account email
+#   UNITY_PASSWORD - Unity account password
+#   ANDROID_KEYSTORE_BASE64 - the dev keystore file, base64 encoded (keep the file itself outside the repo)
+#   ANDROID_KEYSTORE_PASS   - keystore password
+#   ANDROID_KEYALIAS_NAME   - key alias name
+#   ANDROID_KEYALIAS_PASS   - key alias password
+# Use the same keystore every time, so each APK installs over the last one and keeps its save.
+# If activation starts failing later, re-copy the .ulf file into UNITY_LICENSE.
+
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Build target
+        type: choice
+        options:
+          - WebGL
+          - Android
+          - Both
+        default: WebGL
+
+permissions:
+  contents: read
+  actions: write # delete old Library caches
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.target == 'Both' && '["WebGL","Android"]' || format('["{0}"]', inputs.target)) }}
+    concurrency:
+      group: build-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: true
+    env:
+      TARGET_PLATFORM: ${{ matrix.target }}
+      BUILD_PROFILE: ${{ matrix.target == 'WebGL' && 'Assets/Settings/Build Profiles/WebGL Dev.asset' || 'Assets/Settings/Build Profiles/Android Dev.asset' }}
+
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          swap-storage: false
+
+      # Runners have ~8 GB RAM; IL2CPP codegen can exceed that and the runner gets killed.
+      - name: Add swap space
+        run: |
+          sudo swapoff -a
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Hashed before the steps below edit Packages/Assets, so it reflects the committed project.
+      # Each target has its own cache: the WebGL and Android Library folders differ.
+      - name: Compute cache key
+        id: cache-key
+        run: echo "prefix=Library-${{ matrix.target }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Library cache
+        id: library-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: Library
+          # Unique per run (cache keys are immutable); restore picks the newest matching prefix.
+          key: ${{ steps.cache-key.outputs.prefix }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ steps.cache-key.outputs.prefix }}-
+            Library-${{ matrix.target }}-
+
+      # The runner checkout is disposable, so these edits never reach the repo.
+      # The editor-only MCP plugin tries to reach its server during the build; it isn't needed here.
+      - name: Remove MCP packages
+        run: |
+          for file in Packages/manifest.json Packages/packages-lock.json; do
+            jq '.dependencies |= with_entries(select(.key | startswith("com.ivanmurzak") | not))' "$file" > "$file.tmp"
+            mv "$file.tmp" "$file"
+          done
+
+      - name: Build
+        uses: game-ci/unity-builder@v5
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: ${{ env.TARGET_PLATFORM }}
+          buildName: DesertFighters
+          versioning: None
+          androidVersionCode: ${{ github.run_number }}
+          customParameters: -Development
+          allowDirtyBuild: true
+          buildProfile: ${{ env.BUILD_PROFILE }}
+          androidExportType: androidPackage
+          androidKeystoreName: dev.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+
+      # Only after a successful build, and skipped when the restored cache already matches the
+      # current project (nothing new to store).
+      - name: Save Library cache
+        id: save-cache
+        if: ${{ success() && !startsWith(steps.library-cache.outputs.cache-matched-key, format('{0}-', steps.cache-key.outputs.prefix)) }}
+        uses: actions/cache/save@v4
+        with:
+          path: Library
+          key: ${{ steps.library-cache.outputs.cache-primary-key }}
+
+      # Keep only the newest cache per target on this branch, so they can't evict each other.
+      # Housekeeping only: never let it fail the job or block the artifact upload.
+      - name: Delete older Library caches
+        if: ${{ steps.save-cache.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_KEY: ${{ steps.library-cache.outputs.cache-primary-key }}
+        run: |
+          caches=$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "Library-${{ matrix.target }}-" --limit 100 --json id,key)
+          # The save step only warns on failure, so confirm the new cache exists before deleting anything.
+          if ! jq -e --arg k "$NEW_KEY" 'any(.[]; .key == $k)' <<< "$caches" > /dev/null; then
+            echo "New cache $NEW_KEY not found; keeping older caches."
+            exit 0
+          fi
+          jq -r --arg k "$NEW_KEY" '.[] | select(.key != $k) | .id' <<< "$caches" |
+            xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
+
+      - name: Short commit SHA
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DesertFighters-${{ matrix.target }}-dev-${{ env.SHORT_SHA }}
+          path: build/${{ env.TARGET_PLATFORM }}
+          retention-days: 3
+          if-no-files-found: error

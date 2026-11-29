@@ -46,7 +46,7 @@ namespace DesertFighters.Presentation
         private void Awake()
         {
             var crewIds = defaultCrew.Where(asset => asset != null).Select(asset => asset.name).ToList();
-            party = new MainMenuCharacterController(Application.persistentDataPath, crewIds, randomCrewCount, Lockout);
+            party = new MainMenuCharacterController(SaveFolder.GetSaveFolder(), crewIds, randomCrewCount, Lockout);
             goLabelText = goLabel.text;
         }
 

@@ -54,7 +54,7 @@ namespace DesertFighters.Presentation
 
         private void Awake()
         {
-            saves = new RunSaves(Application.persistentDataPath);
+            saves = new RunSaves(SaveFolder.GetSaveFolder());
         }
 
         private void OnEnable()

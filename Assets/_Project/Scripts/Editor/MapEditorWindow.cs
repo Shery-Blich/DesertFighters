@@ -655,7 +655,7 @@ namespace DesertFighters.EditorTools
                 return;
             }
 
-            var progressPath = Path.Combine(Application.persistentDataPath, RunSaves.PROGRESS_FILE_NAME);
+            var progressPath = Path.Combine(SaveFolder.GetSaveFolder(), RunSaves.PROGRESS_FILE_NAME);
 
             if (File.Exists(progressPath))
             {
