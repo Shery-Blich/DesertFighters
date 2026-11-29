@@ -2,11 +2,12 @@ using System.Collections.Generic;
 using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The benched characters as a scrolling list of cards on the left edge. Previews insert a transparent card and show the dragged card faded.</summary>
+    /// <summary>The benched characters as a scrolling list of cards on the left edge. Listens to its cards: vertical drags scroll the list, sideways drags go to the arranger. Previews insert a transparent card and show the dragged card faded.</summary>
     public sealed class InventorySidebar : MonoBehaviour
     {
         private const float OPEN_EPSILON = 0.001f;
@@ -25,11 +26,13 @@ namespace DesertFighters.Presentation
 
         private readonly Vector3[] parentCorners = new Vector3[4];
         private readonly List<CharacterCard> cards = new List<CharacterCard>();
+        private readonly Dictionary<CharacterCard, OwnedCharacter> entries = new Dictionary<CharacterCard, OwnedCharacter>();
         private Roster roster;
         private CharacterRepository repository;
         private CharacterCard proxy;
         private OwnedCharacter ghost;
         private int draggedInstanceId = -1;
+        private bool scrolling;
         private bool available;
         private bool open = true;
 
@@ -44,6 +47,16 @@ namespace DesertFighters.Presentation
         private void OnDisable()
         {
             toggleButton.onClick.RemoveListener(OnToggleClicked);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var card in cards)
+            {
+                card.DragStarted -= OnCardDragStarted;
+                card.Dragged -= OnCardDragged;
+                card.DragEnded -= OnCardDragEnded;
+            }
         }
 
         private void LateUpdate()
@@ -118,6 +131,7 @@ namespace DesertFighters.Presentation
             }
 
             BindCard(proxy, entry, false);
+            proxy.TakesInput = false;
             proxy.SetFloating(true);
             proxy.gameObject.SetActive(true);
             proxy.transform.SetAsLastSibling();
@@ -194,7 +208,9 @@ namespace DesertFighters.Presentation
             while (cards.Count < count)
             {
                 var card = Instantiate(cardPrefab, content);
-                card.Initialize(arranger, scroll);
+                card.DragStarted += OnCardDragStarted;
+                card.Dragged += OnCardDragged;
+                card.DragEnded += OnCardDragEnded;
                 cards.Add(card);
             }
 
@@ -211,12 +227,15 @@ namespace DesertFighters.Presentation
 
                 if (i == ghostIndex)
                 {
+                    entries.Remove(cards[i]);
                     BindCard(cards[i], ghost, true);
                     continue;
                 }
 
                 var entry = roster.Bench[entryIndex];
                 entryIndex++;
+                entries[cards[i]] = entry;
+                cards[i].TakesInput = true;
                 BindCard(cards[i], entry, false);
                 cards[i].SetDragged(entry.InstanceId == draggedInstanceId);
             }
@@ -236,7 +255,45 @@ namespace DesertFighters.Presentation
             }
             else
             {
-                card.Bind(entry, displayName, hp, atk);
+                card.Bind(displayName, hp, atk);
+            }
+        }
+
+        private void OnCardDragStarted(CharacterCard card, PointerEventData eventData)
+        {
+            scrolling = Mathf.Abs(eventData.delta.y) > Mathf.Abs(eventData.delta.x);
+
+            if (scrolling)
+            {
+                scroll.OnBeginDrag(eventData);
+            }
+            else
+            {
+                arranger.BeginCardDrag(entries[card], eventData);
+            }
+        }
+
+        private void OnCardDragged(CharacterCard card, PointerEventData eventData)
+        {
+            if (scrolling)
+            {
+                scroll.OnDrag(eventData);
+            }
+            else
+            {
+                arranger.DragCard(eventData);
+            }
+        }
+
+        private void OnCardDragEnded(CharacterCard card, PointerEventData eventData)
+        {
+            if (scrolling)
+            {
+                scroll.OnEndDrag(eventData);
+            }
+            else
+            {
+                arranger.EndCardDrag(eventData);
             }
         }
     }

@@ -65,7 +65,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | One node on the map (position, state badges, its type visual and player visual, set in the prefab variant) | `BattleLogic/Presentation/BattleScene/Map/MapNodeView.cs` |
 | The line between two nodes | `BattleLogic/Presentation/BattleScene/Map/MapConnectionLine.cs` |
 | Applying one setup edit (reorder, replace, bench, append) | `BattleLogic/Presentation/BattleScene/Battle/Input/Lineup/LineupChangeApplier.cs` |
-| Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/BattleScene/Battle/Input/Lineup/Sidebar/InventorySidebar.cs`, `BattleScene/Battle/Input/Lineup/Sidebar/CharacterCard.cs` |
+| Bench sidebar (cards, ghost card, hide/show, camera inset) | `BattleLogic/Presentation/BattleScene/Battle/Input/Lineup/Sidebar/InventorySidebar.cs`, `Shared/UI/CharacterCard.cs` (the card: display data, input flag, stacked layout, selected look, drag and click events) |
 | The UI buttons, slider and labels | `BattleLogic/Presentation/BattleScene/Battle/BattleHud.cs` |
 | The press spring on UI (Start button, sidebar cards) | `BattleLogic/Presentation/Shared/UI/UIPressAnimation.cs` |
 | All setup drags (reorder, bench, replace from a card, append) | `BattleLogic/Presentation/BattleScene/Battle/Input/Lineup/LineupDragInput.cs` |

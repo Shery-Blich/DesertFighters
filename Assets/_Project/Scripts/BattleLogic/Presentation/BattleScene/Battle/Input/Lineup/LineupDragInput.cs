@@ -145,7 +145,7 @@ namespace DesertFighters.Presentation
         }
 
         /// <summary>Called by a card in the sidebar. Over the board the character replaces the unit in the target slot, or goes past the last unit. Dropped anywhere else, nothing changes.</summary>
-        public void BeginCardDrag(CharacterCard card, PointerEventData eventData)
+        public void BeginCardDrag(OwnedCharacter entry, PointerEventData eventData)
         {
             if (!enabled || dragging)
             {
@@ -156,7 +156,7 @@ namespace DesertFighters.Presentation
             dragging = true;
             isCardDrag = true;
             dragPointerId = eventData.pointerId;
-            dragEntry = card.Entry;
+            dragEntry = entry;
             originSlot = -1;
             targetSlot = -1;
             sidebar.SetDragged(dragEntry.InstanceId);
