@@ -10,7 +10,6 @@ namespace DesertFighters.Presentation
     /// <summary>The run manager: browses the maps, owns the expedition and the map run and their saves, and is the only class that connects the map to the battle.</summary>
     public sealed class ExpeditionController : MonoBehaviour
     {
-        public const string PROGRESS_FILE_NAME = RunSaves.PROGRESS_FILE_NAME;
         private const string MAIN_MENU_SCENE = "MainMenu";
 
         [Header("Starting characters")]
