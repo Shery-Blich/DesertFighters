@@ -54,19 +54,21 @@ jobs:
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
-          tool-cache: false
+          tool-cache: true
           swap-storage: false
 
       # Runners have ~8 GB RAM; IL2CPP codegen can exceed that and the runner gets killed.
+      # The swap file goes on the runner's second disk (/mnt) so it doesn't eat the main disk, which the Android Docker image and the Library cache need.
       - name: Add swap space
         run: |
           sudo swapoff -a
           sudo rm -f /mnt/swapfile /swapfile
-          sudo fallocate -l 16G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 16G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
           free -h
+          df -h / /mnt
 
       - name: Checkout
         uses: actions/checkout@v4
