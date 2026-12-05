@@ -1,7 +1,7 @@
 # Manual Unity development build (WebGL / Android) using GameCI.
 #
 # Run it from GitHub: Actions tab -> "Build" -> "Run workflow", then pick the target.
-# Only main builds: a run started on any other branch is skipped.
+# Only main builds, and only when Shery-Blich starts it: any other branch or person is skipped.
 # The build is uploaded as a zip artifact on the run page (kept for 3 days).
 #   WebGL   -> zip with index.html at its root, upload it to itch.io by hand.
 #   Android -> signed dev APK (ARM64), sideload it.
@@ -38,7 +38,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.target }}
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.triggering_actor == 'Shery-Blich' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
