@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace DesertFighters.Presentation
 {
-    /// <summary>The run manager: browses the maps, owns the expedition and the map run and their saves, and is the only class that connects the map to the battle.</summary>
+    /// <summary>The run manager: starts the run on the map the party is on at once (only in the Editor, with browsing on, are the maps browsed and Go pressed), owns the expedition and the map run and their saves, and is the only class that connects the map to the battle.</summary>
     public sealed class ExpeditionController : MonoBehaviour
     {
         private const string MAIN_MENU_SCENE = "MainMenu";
@@ -19,14 +19,16 @@ namespace DesertFighters.Presentation
         [SerializeField] private List<TextAsset> startingCharacters = new List<TextAsset>();
 
         [Header("Maps")]
-        [Tooltip("Map JSON files in browse order. The first valid one is the default.")]
+        [Tooltip("Map JSON files in progression order: the party moves to the next one after each boss win and starts over after the last.")]
         [SerializeField] private List<TextAsset> maps = new List<TextAsset>();
-        [Tooltip("Debug: browse opens on this map instead of the first entry (the Map Editor Play sets it). It is added to the browse list when it is not in Maps.")]
+        [Tooltip("Editor only, used only when Allow Map Browsing is on: browse opens on this map instead of the one the party is on (the Map Editor Play sets it). It is added to the browse list when it is not in Maps.")]
         [SerializeField] private TextAsset startMap;
 
         [Header("Debug")]
         [Tooltip("Skip the map: battles loop against a random enemy team, rolled again at every setup.")]
         [SerializeField] private bool skipMap;
+        [Tooltip("Editor only, ignored in builds: show the Previous/Next arrows and use Start Map. Turn off to see the build flow, where the run starts at once on the map the party is on.")]
+        [SerializeField] private bool allowMapBrowsing = true;
 
         [Header("Leave message")]
         [TextArea]
@@ -51,6 +53,18 @@ namespace DesertFighters.Presentation
         private MapNodeDefinition targetNode;
         private bool loading;
         private RunSaves saves;
+
+        private bool CanBrowseMaps
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return allowMapBrowsing;
+#else
+                return false;
+#endif
+            }
+        }
 
         private void Awake()
         {
@@ -115,9 +129,13 @@ namespace DesertFighters.Presentation
             {
                 EnterRun();
             }
-            else
+            else if (CanBrowseMaps)
             {
                 EnterBrowse();
+            }
+            else
+            {
+                StartProgressionRun();
             }
         }
 
@@ -125,7 +143,7 @@ namespace DesertFighters.Presentation
         {
             var sources = new List<TextAsset>(maps);
 
-            if (startMap != null && !sources.Contains(startMap))
+            if (CanBrowseMaps && startMap != null && !sources.Contains(startMap))
             {
                 sources.Add(startMap);
             }
@@ -176,7 +194,9 @@ namespace DesertFighters.Presentation
                 return;
             }
 
-            if (startMap != null)
+            mapIndex = saves.GetProgressionMapIndex(browseMaps.Count);
+
+            if (CanBrowseMaps && startMap != null)
             {
                 mapIndex = Mathf.Max(0, browseMaps.FindIndex(definition => definition.Id == startMap.name));
             }
@@ -189,7 +209,8 @@ namespace DesertFighters.Presentation
             map = browseMaps[mapIndex];
             mapController.ShowPreview(map);
             selectionBar.ShowBrowse(map.DisplayName, true);
-            selectionBar.SetArrows(mapIndex > 0, mapIndex < browseMaps.Count - 1);
+
+            selectionBar.SetArrows(CanBrowseMaps && mapIndex > 0, CanBrowseMaps && mapIndex < browseMaps.Count - 1);
         }
 
         private void EnterRun()
@@ -201,23 +222,26 @@ namespace DesertFighters.Presentation
 
         private void OnPreviousClicked()
         {
-            if (phase == ExpeditionPhase.Browse && mapIndex > 0)
+            if (!CanBrowseMaps || phase != ExpeditionPhase.Browse || mapIndex <= 0)
             {
-                mapIndex--;
-                ShowBrowseMap();
+                return;
             }
+
+            mapIndex--;
+            ShowBrowseMap();
         }
 
         private void OnNextClicked()
         {
-            if (phase == ExpeditionPhase.Browse && mapIndex < browseMaps.Count - 1)
+            if (!CanBrowseMaps || phase != ExpeditionPhase.Browse || mapIndex >= browseMaps.Count - 1)
             {
-                mapIndex++;
-                ShowBrowseMap();
+                return;
             }
+
+            mapIndex++;
+            ShowBrowseMap();
         }
 
-        /// <summary>Commits the run: forms the expedition from the saved slot selection, then writes the expedition and map saves. Only a direct Editor play with no party first takes the drawn debug crew as the party.</summary>
         private void OnGoClicked()
         {
             if (phase != ExpeditionPhase.Browse || loading || browseMaps.Count == 0)
@@ -225,26 +249,50 @@ namespace DesertFighters.Presentation
                 return;
             }
 
+            TryStartRun();
+        }
+
+        /// <summary>Commits the run on the current map: forms the expedition from the saved slot selection, then writes the expedition and map saves. Only a direct Editor play with no party first takes the drawn debug crew as the party. Returns false, with the error logged, when no run can start.</summary>
+        private bool TryStartRun()
+        {
             if (saves.NeedsDefaultCrew(DateTime.UtcNow, TimeSpan.Zero))
             {
                 if (!Application.isEditor)
                 {
                     Debug.LogError("ExpeditionController has no party to begin a run with.");
-                    return;
+                    return false;
                 }
 
                 if (!TryGiveRandomDefaultCrew())
                 {
-                    return;
+                    return false;
                 }
             }
 
             saves.StartExpedition();
             run = MapRun.Start(map);
             saves.SaveRun(run);
-            phase = ExpeditionPhase.Run;
-            selectionBar.Hide();
-            mapController.Show(map, run);
+            EnterRun();
+            return true;
+        }
+
+        private void StartProgressionRun()
+        {
+            if (browseMaps.Count == 0)
+            {
+                phase = ExpeditionPhase.Browse;
+                Debug.LogError("ExpeditionController has no valid map to start.");
+                selectionBar.ShowBrowse("No valid map", false);
+                selectionBar.SetArrows(false, false);
+                return;
+            }
+
+            map = browseMaps[saves.GetProgressionMapIndex(browseMaps.Count)];
+
+            if (!TryStartRun())
+            {
+                LoadMainMenu();
+            }
         }
 
         private bool TryGiveRandomDefaultCrew()

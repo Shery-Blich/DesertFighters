@@ -14,6 +14,7 @@ namespace DesertFighters.Presentation
     {
         private const int CHEAT_TAP_COUNT = 5;
         private const float CHEAT_TAP_INTERVAL_SECONDS = 1.5f;
+        private const int ABILITY_BOX_TAP_ID = -2;
 
         [Header("References")]
         [SerializeField] private Canvas canvas;
@@ -40,6 +41,8 @@ namespace DesertFighters.Presentation
         [SerializeField] private Button goButton;
         [SerializeField] private Button backButton;
         [SerializeField] private Button resetToDefaultButton;
+        [Tooltip("The ability box as a button. Tapping it five times is the cheat unlock that still works with an empty party.")]
+        [SerializeField] private Button abilityBoxButton;
 
         [Header("Ability box")]
         [SerializeField] private LayoutElement abilityBoxLayout;
@@ -88,7 +91,7 @@ namespace DesertFighters.Presentation
         /// <summary>Go was pressed with these nine slots (owned character indexes or empty).</summary>
         public event Action<IReadOnlyList<int?>> GoClicked;
 
-        /// <summary>The hidden developer cheat button was pressed (view mode, after tapping one character five times).</summary>
+        /// <summary>The hidden developer cheat button was pressed (view mode, after tapping one character or the ability box five times).</summary>
         public event Action ResetToDefaultClicked;
 
         private void Awake()
@@ -119,6 +122,7 @@ namespace DesertFighters.Presentation
             goButton.onClick.AddListener(OnGoClicked);
             backButton.onClick.AddListener(Close);
             resetToDefaultButton.onClick.AddListener(OnResetToDefaultClicked);
+            abilityBoxButton.onClick.AddListener(OnAbilityBoxClicked);
         }
 
         private void OnDisable()
@@ -126,6 +130,7 @@ namespace DesertFighters.Presentation
             goButton.onClick.RemoveListener(OnGoClicked);
             backButton.onClick.RemoveListener(Close);
             resetToDefaultButton.onClick.RemoveListener(OnResetToDefaultClicked);
+            abilityBoxButton.onClick.RemoveListener(OnAbilityBoxClicked);
         }
 
         private void OnDestroy()
@@ -207,6 +212,14 @@ namespace DesertFighters.Presentation
         private void OnResetToDefaultClicked()
         {
             ResetToDefaultClicked?.Invoke();
+        }
+
+        private void OnAbilityBoxClicked()
+        {
+            if (!selectMode)
+            {
+                CountCheatTap(ABILITY_BOX_TAP_ID);
+            }
         }
 
         private void CountCheatTap(int ownedCharacterIndex)

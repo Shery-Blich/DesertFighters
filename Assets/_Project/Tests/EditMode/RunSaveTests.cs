@@ -116,6 +116,60 @@ namespace DesertFighters.Tests
         }
 
         [Test]
+        public void Merge_AfterABossWin_CountsOneMoreMapCleared()
+        {
+            var party = SavedCharacters.GenerateDefaultCrew(new[] { "a" }, 0, 2);
+            var save = ExpeditionSave.Create(1, new[] { "a" }, new[] { "a" }, new string[0]);
+
+            Assert.AreEqual(3, party.Merge(save, RunEnd.BossDefeated, Now).MapsCleared);
+        }
+
+        [TestCase(RunEnd.Extracted)]
+        [TestCase(RunEnd.Defeated)]
+        [TestCase(RunEnd.Left)]
+        public void Merge_AfterAnyOtherEnd_KeepsTheMapsCleared(RunEnd end)
+        {
+            var party = SavedCharacters.GenerateDefaultCrew(new[] { "a" }, 0, 2);
+            var save = ExpeditionSave.Create(1, new[] { "a" }, new[] { "a" }, new string[0]);
+
+            Assert.AreEqual(2, party.Merge(save, end, Now).MapsCleared);
+        }
+
+        [Test]
+        public void GenerateDefaultCrew_KeepsTheMapsCleared()
+        {
+            var party = SavedCharacters.GenerateDefaultCrew(new[] { "a" }, 4, 5);
+
+            Assert.AreEqual(5, party.MapsCleared);
+        }
+
+        [Test]
+        public void GetProgressionMapIndex_WrapsAfterTheLastMap()
+        {
+            Assert.AreEqual(0, SavedCharacters.GenerateDefaultCrew(new string[0], 0, 0).GetProgressionMapIndex(3));
+            Assert.AreEqual(2, SavedCharacters.GenerateDefaultCrew(new string[0], 0, 2).GetProgressionMapIndex(3));
+            Assert.AreEqual(0, SavedCharacters.GenerateDefaultCrew(new string[0], 0, 3).GetProgressionMapIndex(3));
+            Assert.AreEqual(1, SavedCharacters.GenerateDefaultCrew(new string[0], 0, 7).GetProgressionMapIndex(3));
+        }
+
+        [Test]
+        public void Load_OfAFileWithoutMapsCleared_MeansNone()
+        {
+            var path = Path.Combine(Path.GetTempPath(), "Characters_" + Path.GetRandomFileName() + ".json");
+            File.WriteAllText(path, "{ \"lineup\": [\"a\"], \"bench\": [], \"lastFinishedRunId\": 1 }");
+
+            try
+            {
+                Assert.IsTrue(new SavedCharactersAccessor(path).TryLoad(out var party));
+                Assert.AreEqual(0, party.MapsCleared);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Test]
         public void GetSavedSlotsOrDefault_WithASelectionThatNoLongerFits_UsesTheDefault()
         {
             var party = Party(new[] { "a", "b" }, new[] { "c" });

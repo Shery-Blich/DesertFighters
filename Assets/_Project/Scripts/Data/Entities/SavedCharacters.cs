@@ -36,10 +36,20 @@ namespace DesertFighters.Data
         [JsonIgnore]
         public int Size => Lineup.Count + Bench.Count;
 
-        /// <summary>Resetting the last finished run id would make a later run look already finished, so it is kept.</summary>
-        public static SavedCharacters GenerateDefaultCrew(IEnumerable<string> characterIds, int lastFinishedRunId)
+        /// <summary>How many maps were cleared by defeating their boss. Absent in old files, which means none. It picks the map the next run is on.</summary>
+        [JsonProperty("mapsCleared")]
+        public int MapsCleared { get; private set; }
+
+        /// <summary>Resetting the last finished run id would make a later run look already finished, so it is kept. The cleared maps count is kept too.</summary>
+        public static SavedCharacters GenerateDefaultCrew(IEnumerable<string> characterIds, int lastFinishedRunId, int mapsCleared = 0)
         {
-            return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId };
+            return new SavedCharacters { Lineup = characterIds.ToList(), LastFinishedRunId = lastFinishedRunId, MapsCleared = mapsCleared };
+        }
+
+        /// <summary>After the last map it starts over with the first.</summary>
+        public int GetProgressionMapIndex(int mapCount)
+        {
+            return mapCount > 0 ? MapsCleared % mapCount : 0;
         }
 
         public static int?[] CreateDefaultSlots(int ownedCharacterCount)
@@ -158,7 +168,7 @@ namespace DesertFighters.Data
 
             backBench.AddRange(camp);
 
-            var merged = new SavedCharacters { Lineup = backLineup, Bench = backBench, LastFinishedRunId = expedition.RunId };
+            var merged = new SavedCharacters { Lineup = backLineup, Bench = backBench, LastFinishedRunId = expedition.RunId, MapsCleared = end == RunEnd.BossDefeated ? MapsCleared + 1 : MapsCleared };
 
             if (merged.IsEmpty)
             {
