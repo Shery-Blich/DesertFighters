@@ -27,6 +27,11 @@ namespace DesertFighters.Data
 
         public MapNodeState GetState(MapDefinition map, string nodeId)
         {
+            return GetState(nodeId, GetAvailableNodeIds(map));
+        }
+
+        public MapNodeState GetState(string nodeId, HashSet<string> availableNodeIds)
+        {
             if (nodeId == CurrentNodeId)
             {
                 return MapNodeState.Current;
@@ -37,15 +42,89 @@ namespace DesertFighters.Data
                 return MapNodeState.Cleared;
             }
 
-            return map.AreLinked(CurrentNodeId, nodeId) && CanReachEnd(map, nodeId) ? MapNodeState.Available : MapNodeState.Locked;
+            return availableNodeIds.Contains(nodeId) ? MapNodeState.Available : MapNodeState.Locked;
         }
 
-        /// <summary>True when the node is an end or links on through unvisited nodes to one. End nodes are terminal.</summary>
-        private bool CanReachEnd(MapDefinition map, string startId)
+        /// <summary>The unvisited nodes linked to the current one that are an end or link on through unvisited nodes to one. End nodes are terminal.</summary>
+        public HashSet<string> GetAvailableNodeIds(MapDefinition map)
         {
-            var start = map.Nodes.Find(node => node != null && node.Id == startId);
+            var linksById = BuildLinks(map);
+            var nodesById = new Dictionary<string, MapNodeDefinition>();
 
-            if (start == null)
+            foreach (var node in map.Nodes)
+            {
+                if (node != null && !nodesById.ContainsKey(node.Id))
+                {
+                    nodesById.Add(node.Id, node);
+                }
+            }
+
+            var available = new HashSet<string>();
+
+            if (!linksById.TryGetValue(CurrentNodeId, out var neighbourIds))
+            {
+                return available;
+            }
+
+            foreach (var neighbourId in neighbourIds)
+            {
+                if (!IsVisited(neighbourId) && CanReachEnd(neighbourId, linksById, nodesById))
+                {
+                    available.Add(neighbourId);
+                }
+            }
+
+            return available;
+        }
+
+        private bool IsVisited(string nodeId)
+        {
+            return nodeId == CurrentNodeId || ClearedNodeIds.Contains(nodeId);
+        }
+
+        private static Dictionary<string, List<string>> BuildLinks(MapDefinition map)
+        {
+            var links = new Dictionary<string, List<string>>();
+
+            foreach (var node in map.Nodes)
+            {
+                if (node == null)
+                {
+                    continue;
+                }
+
+                foreach (var nextId in node.NextNodeIds)
+                {
+                    if (nextId == null)
+                    {
+                        continue;
+                    }
+
+                    AddLink(links, node.Id, nextId);
+                    AddLink(links, nextId, node.Id);
+                }
+            }
+
+            return links;
+        }
+
+        private static void AddLink(Dictionary<string, List<string>> links, string fromId, string toId)
+        {
+            if (!links.TryGetValue(fromId, out var ids))
+            {
+                ids = new List<string>();
+                links.Add(fromId, ids);
+            }
+
+            if (!ids.Contains(toId))
+            {
+                ids.Add(toId);
+            }
+        }
+
+        private bool CanReachEnd(string startId, Dictionary<string, List<string>> linksById, Dictionary<string, MapNodeDefinition> nodesById)
+        {
+            if (!nodesById.TryGetValue(startId, out var start))
             {
                 return false;
             }
@@ -61,16 +140,19 @@ namespace DesertFighters.Data
 
             while (queue.Count > 0)
             {
-                foreach (var linkedId in map.GetLinkedIds(queue.Dequeue()))
+                if (!linksById.TryGetValue(queue.Dequeue(), out var linkedIds))
                 {
-                    if (linkedId == CurrentNodeId || ClearedNodeIds.Contains(linkedId) || !seen.Add(linkedId))
+                    continue;
+                }
+
+                foreach (var linkedId in linkedIds)
+                {
+                    if (IsVisited(linkedId) || !seen.Add(linkedId))
                     {
                         continue;
                     }
 
-                    var linked = map.Nodes.Find(node => node != null && node.Id == linkedId);
-
-                    if (linked == null)
+                    if (!nodesById.TryGetValue(linkedId, out var linked))
                     {
                         continue;
                     }

@@ -450,6 +450,26 @@ namespace DesertFighters.Tests
             Assert.AreEqual(MapNodeState.Available, run.GetState(map, "boss_1"));
         }
 
+        [Test]
+        public void GetAvailableNodeIds_MatchesGetStateForEveryNode()
+        {
+            var map = CreateValidMap();
+            var run = MapRun.Start(map);
+
+            for (var step = 0; step < 2; step++)
+            {
+                var availableIds = run.GetAvailableNodeIds(map);
+
+                foreach (var node in map.Nodes)
+                {
+                    Assert.AreEqual(run.GetState(map, node.Id), run.GetState(node.Id, availableIds), node.Id);
+                    Assert.AreEqual(run.GetState(map, node.Id) == MapNodeState.Available, availableIds.Contains(node.Id), node.Id);
+                }
+
+                run.Clear("battle_1");
+            }
+        }
+
         private static MapNodeDefinition Battle(string id, params string[] nextIds)
         {
             return new MapNodeDefinition { Id = id, Type = MapNodeType.Battle, EnemyLineup = Enemies("bee"), NextNodeIds = nextIds.ToList() };
