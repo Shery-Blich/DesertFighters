@@ -122,6 +122,13 @@ jobs:
             mv "$file.tmp" "$file"
           done
 
+      # Only this workflow may set OFFICIAL_BUILD. The per-assembly .rsp is what defines it for asmdef code.
+      - name: Mark official build
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          echo "-define:OFFICIAL_BUILD" >> Assets/_Project/Scripts/BattleLogic/Presentation/DesertFighters.Presentation.rsp
+          echo "-define:OFFICIAL_BUILD" >> Assets/csc.rsp
+
       - name: Build
         uses: game-ci/unity-builder@v5
         env:
