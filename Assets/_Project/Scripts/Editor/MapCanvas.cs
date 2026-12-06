@@ -16,7 +16,6 @@ namespace DesertFighters.EditorTools
         private const float MIN_SCALE = 0.05f;
         private const int PASTE_OFFSET = 40;
         private const float NEXT_NODE_GAP = 40f;
-        private const float ARROW_SIZE = 9f;
         private const float ERROR_MARKER_SIZE = 16f;
         private const string DEVICE_PREF_KEY = "DesertFighters.MapEditor.DeviceKey";
 
@@ -204,21 +203,28 @@ namespace DesertFighters.EditorTools
         {
             Handles.color = LINK_COLOR;
 
-            foreach (var node in map.Nodes.Where(node => node != null))
+            for (var i = 0; i < map.Nodes.Count; i++)
             {
-                foreach (var nextId in node.NextNodeIds)
-                {
-                    var target = map.Nodes.FirstOrDefault(other => other != null && other != node && other.Id == nextId);
+                var node = map.Nodes[i];
 
-                    if (target != null)
+                if (node == null)
+                {
+                    continue;
+                }
+
+                foreach (var linkedId in map.GetLinkedIds(node.Id))
+                {
+                    var targetIndex = map.Nodes.FindIndex(other => other != null && other != node && other.Id == linkedId);
+
+                    if (targetIndex > i)
                     {
-                        DrawArrow(NodeRect(node), NodeRect(target));
+                        DrawLine(NodeRect(node), NodeRect(map.Nodes[targetIndex]));
                     }
                 }
             }
         }
 
-        private static void DrawArrow(Rect from, Rect to)
+        private static void DrawLine(Rect from, Rect to)
         {
             var direction = to.center - from.center;
 
@@ -230,10 +236,8 @@ namespace DesertFighters.EditorTools
             direction.Normalize();
             var start = from.center + direction * EdgeDistance(from, direction);
             var end = to.center - direction * EdgeDistance(to, direction);
-            var side = new Vector2(-direction.y, direction.x);
 
             Handles.DrawAAPolyLine(2f, start, end);
-            Handles.DrawAAConvexPolygon(end, end - direction * ARROW_SIZE + side * ARROW_SIZE * 0.5f, end - direction * ARROW_SIZE - side * ARROW_SIZE * 0.5f);
         }
 
         /// <summary>How far from the node's center a ray in this (unit) direction leaves its diamond.</summary>
@@ -484,8 +488,7 @@ namespace DesertFighters.EditorTools
                 menu.AddItem(new GUIContent($"{CREATE_TITLE}/{nodeType}"), false, () => AddNextNode(node, nodeType));
             }
 
-            var ancestors = NodesLeadingTo(node);
-            var candidates = map.Nodes.Where(other => other != null && other != node && other.Type != MapNodeType.Start && !ancestors.Contains(other)).ToList();
+            var candidates = map.Nodes.Where(other => other != null && other != node).ToList();
 
             if (candidates.Count == 0)
             {
@@ -496,37 +499,18 @@ namespace DesertFighters.EditorTools
             foreach (var candidate in candidates)
             {
                 var target = candidate;
-                menu.AddItem(new GUIContent($"{TITLE}/{target.Id}"), node.NextNodeIds.Contains(target.Id), () => ToggleLink(node, target));
+                menu.AddItem(new GUIContent($"{TITLE}/{target.Id}"), map.AreLinked(node.Id, target.Id), () => ToggleLink(node, target));
             }
-        }
-
-        /// <summary>Every node from which the given node can be reached by following links, directly or through other nodes.</summary>
-        private HashSet<MapNodeDefinition> NodesLeadingTo(MapNodeDefinition node)
-        {
-            var found = new HashSet<MapNodeDefinition>();
-            var reached = new HashSet<string> { node.Id };
-            var grew = true;
-
-            while (grew)
-            {
-                grew = false;
-
-                foreach (var other in map.Nodes.Where(other => other != null && !found.Contains(other)))
-                {
-                    if (other.NextNodeIds.Any(reached.Contains))
-                    {
-                        found.Add(other);
-                        grew |= reached.Add(other.Id);
-                    }
-                }
-            }
-
-            return found;
         }
 
         private void ToggleLink(MapNodeDefinition from, MapNodeDefinition to)
         {
-            if (!from.NextNodeIds.Remove(to.Id))
+            if (map.AreLinked(from.Id, to.Id))
+            {
+                from.NextNodeIds.RemoveAll(id => id == to.Id);
+                to.NextNodeIds.RemoveAll(id => id == from.Id);
+            }
+            else
             {
                 from.NextNodeIds.Add(to.Id);
             }

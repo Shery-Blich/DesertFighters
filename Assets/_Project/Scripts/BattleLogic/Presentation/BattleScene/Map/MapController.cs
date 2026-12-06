@@ -127,15 +127,16 @@ namespace DesertFighters.Presentation
         public void Show(MapDefinition map, MapRun run)
         {
             var built = Activate(map);
+            var availableIds = run.GetAvailableNodeIds(map);
 
             foreach (var pair in built.nodeViews)
             {
-                pair.Value.SetState(run.GetState(map, pair.Key));
+                pair.Value.SetState(run.GetState(pair.Key, availableIds));
             }
 
             foreach (var linked in built.lines)
             {
-                linked.line.SetState(GetLineState(map, run, linked.fromId, linked.toId));
+                linked.line.SetState(GetLineState(run, availableIds, linked.fromId, linked.toId));
             }
         }
 
@@ -176,9 +177,9 @@ namespace DesertFighters.Presentation
             return null;
         }
 
-        private MapLineState GetLineState(MapDefinition map, MapRun run, string fromId, string toId)
+        private MapLineState GetLineState(MapRun run, HashSet<string> availableIds, string fromId, string toId)
         {
-            if (LeadsToNextPick(map, run, fromId, toId))
+            if (LeadsToNextPick(run, availableIds, fromId, toId))
             {
                 return MapLineState.Highlighted;
             }
@@ -191,9 +192,14 @@ namespace DesertFighters.Presentation
             return MapLineState.Locked;
         }
 
-        private bool LeadsToNextPick(MapDefinition map, MapRun run, string fromId, string toId)
+        private bool LeadsToNextPick(MapRun run, HashSet<string> availableIds, string fromId, string toId)
         {
-            return fromId == run.CurrentNodeId && !IsVisited(run, toId) && map.Nodes.Find(node => node.Id == fromId).NextNodeIds.Contains(toId);
+            if (fromId == run.CurrentNodeId)
+            {
+                return availableIds.Contains(toId);
+            }
+
+            return toId == run.CurrentNodeId && availableIds.Contains(fromId);
         }
 
         private bool IsVisited(MapRun run, string nodeId)

@@ -61,7 +61,7 @@ This file tells you where things are so you don't need to read the whole repo. F
 | The Back key (Escape), its handler stack, and the shared on-screen Back button | `BattleLogic/Presentation/Shared/BackNavigation.cs`, `BattleScene/BackButton.cs` |
 | Settings panel, yes/no confirm popup | `BattleLogic/Presentation/MainMenuScene/SettingsPanel.cs`, `Shared/UI/ConfirmPopup.cs` |
 | The map selection bar (previous, Go, next; the arrows only show in the Editor) | `BattleLogic/Presentation/BattleScene/Map/MapSelectionBar.cs` |
-| Map JSON fields, node types and their rules | `Data/Entities/Map/MapDefinition.cs`, `Data/Entities/Map/MapNodeDefinition.cs`, `Data/Entities/Map/MapEnemyDefinition.cs` (an enemy in a node lineup: character, bonus ATK and HP), `Enums/MapNodeTypeEnum.cs` |
+| Map JSON fields, node types and their rules (a link in `nextNodeIds` works both ways) | `Data/Entities/Map/MapDefinition.cs`, `Data/Entities/Map/MapNodeDefinition.cs`, `Data/Entities/Map/MapEnemyDefinition.cs` (an enemy in a node lineup: character, bonus ATK and HP), `Enums/MapNodeTypeEnum.cs` |
 | Map parsing, id from file name, plain unknown-field messages | `Data/Accessors/Map/MapLoader.cs` |
 | Map validation rules and messages | `Data/MapValidator.cs` |
 | Where the player is on the map, node states, the run data (map id, current node, cleared nodes; data only) | `Data/Entities/Map/MapRun.cs`, `Data/Enums/MapNodeStateEnum.cs` |

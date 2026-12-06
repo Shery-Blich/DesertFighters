@@ -68,7 +68,7 @@ namespace DesertFighters.Data
                 ValidateEnemies(i, node, map.MaxEnemies, repository, errors);
             }
 
-            if (startNodes.Count == 1 && !string.IsNullOrWhiteSpace(startNodes[0].Id) && !ReachesEnd(startNodes[0].Id, nodeById))
+            if (startNodes.Count == 1 && !string.IsNullOrWhiteSpace(startNodes[0].Id) && !ReachesEnd(startNodes[0].Id, map, nodeById))
             {
                 errors.Add($"nodes: no Boss or Extraction node is reachable from the Start node '{startNodes[0].Id}' (unreachable boss).");
             }
@@ -123,7 +123,7 @@ namespace DesertFighters.Data
             }
         }
 
-        private static bool ReachesEnd(string startNodeId, Dictionary<string, MapNodeDefinition> nodeById)
+        private static bool ReachesEnd(string startNodeId, MapDefinition map, Dictionary<string, MapNodeDefinition> nodeById)
         {
             var visited = new HashSet<string> { startNodeId };
             var queue = new Queue<string>();
@@ -138,9 +138,9 @@ namespace DesertFighters.Data
                     return true;
                 }
 
-                foreach (var nextId in node.NextNodeIds)
+                foreach (var nextId in map.GetLinkedIds(node.Id))
                 {
-                    if (nextId != null && nodeById.ContainsKey(nextId) && visited.Add(nextId))
+                    if (nodeById.ContainsKey(nextId) && visited.Add(nextId))
                     {
                         queue.Enqueue(nextId);
                     }
