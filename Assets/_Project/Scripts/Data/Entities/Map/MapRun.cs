@@ -37,8 +37,59 @@ namespace DesertFighters.Data
                 return MapNodeState.Cleared;
             }
 
-            var current = map.Nodes.Find(node => node.Id == CurrentNodeId);
-            return current != null && current.NextNodeIds.Contains(nodeId) ? MapNodeState.Available : MapNodeState.Locked;
+            return map.AreLinked(CurrentNodeId, nodeId) && CanReachEnd(map, nodeId) ? MapNodeState.Available : MapNodeState.Locked;
+        }
+
+        /// <summary>True when the node is an end or links on through unvisited nodes to one. End nodes are terminal.</summary>
+        private bool CanReachEnd(MapDefinition map, string startId)
+        {
+            var start = map.Nodes.Find(node => node != null && node.Id == startId);
+
+            if (start == null)
+            {
+                return false;
+            }
+
+            if (IsEnd(start))
+            {
+                return true;
+            }
+
+            var seen = new HashSet<string> { startId };
+            var queue = new Queue<string>();
+            queue.Enqueue(startId);
+
+            while (queue.Count > 0)
+            {
+                foreach (var linkedId in map.GetLinkedIds(queue.Dequeue()))
+                {
+                    if (linkedId == CurrentNodeId || ClearedNodeIds.Contains(linkedId) || !seen.Add(linkedId))
+                    {
+                        continue;
+                    }
+
+                    var linked = map.Nodes.Find(node => node != null && node.Id == linkedId);
+
+                    if (linked == null)
+                    {
+                        continue;
+                    }
+
+                    if (IsEnd(linked))
+                    {
+                        return true;
+                    }
+
+                    queue.Enqueue(linkedId);
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsEnd(MapNodeDefinition node)
+        {
+            return node.Type == MapNodeType.Boss || node.Type == MapNodeType.Extraction;
         }
 
         public void Clear(string nodeId)

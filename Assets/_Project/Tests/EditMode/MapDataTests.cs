@@ -450,6 +450,58 @@ namespace DesertFighters.Tests
             Assert.AreEqual(MapNodeState.Available, run.GetState(map, "boss_1"));
         }
 
+        private static MapNodeDefinition Battle(string id, params string[] nextIds)
+        {
+            return new MapNodeDefinition { Id = id, Type = MapNodeType.Battle, EnemyLineup = Enemies("bee"), NextNodeIds = nextIds.ToList() };
+        }
+
+        [Test]
+        public void GoingBack_LinkStoredOnlyOnTheLaterNode_MakesTheEarlierNodeAvailable()
+        {
+            var map = CreateValidMap();
+            map.Nodes.Add(Battle("side", "battle_1", "boss_1"));
+            var run = MapRun.Start(map);
+            run.Clear("battle_1");
+
+            Assert.AreEqual(MapNodeState.Available, run.GetState(map, "side"));
+        }
+
+        [Test]
+        public void VisitedNeighbour_IsNotAvailable()
+        {
+            var map = CreateValidMap();
+            var run = MapRun.Start(map);
+            run.Clear("battle_1");
+
+            Assert.AreEqual(MapNodeState.Cleared, run.GetState(map, "start"));
+            Assert.AreEqual(MapNodeState.Available, run.GetState(map, "boss_1"));
+        }
+
+        [Test]
+        public void DeadEndNeighbour_IsLocked()
+        {
+            var map = CreateValidMap();
+            map.Nodes.Add(Battle("dead", "start"));
+            map.Nodes[1].NextNodeIds.Add("dead");
+            var run = MapRun.Start(map);
+            run.Clear("battle_1");
+
+            Assert.AreEqual(MapNodeState.Locked, run.GetState(map, "dead"));
+            Assert.AreEqual(MapNodeState.Available, run.GetState(map, "boss_1"));
+        }
+
+        [Test]
+        public void StartReachingTheEndOnlyThroughAReversedLink_IsValid()
+        {
+            var map = CreateValidMap();
+            map.Nodes[0].NextNodeIds.Clear();
+            map.Nodes[1].NextNodeIds = new List<string> { "start", "boss_1" };
+
+            var errors = Validate(map);
+
+            Assert.AreEqual(0, errors.Count, string.Join("\n", errors));
+        }
+
         [Test]
         public void MapRun_MatchesOnlyKnownNodes()
         {

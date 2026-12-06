@@ -193,7 +193,12 @@ namespace DesertFighters.Presentation
 
         private bool LeadsToNextPick(MapDefinition map, MapRun run, string fromId, string toId)
         {
-            return fromId == run.CurrentNodeId && !IsVisited(run, toId) && map.Nodes.Find(node => node.Id == fromId).NextNodeIds.Contains(toId);
+            if (fromId == run.CurrentNodeId)
+            {
+                return run.GetState(map, toId) == MapNodeState.Available;
+            }
+
+            return toId == run.CurrentNodeId && run.GetState(map, fromId) == MapNodeState.Available;
         }
 
         private bool IsVisited(MapRun run, string nodeId)
