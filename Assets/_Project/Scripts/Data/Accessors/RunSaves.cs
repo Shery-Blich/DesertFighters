@@ -55,8 +55,14 @@ namespace DesertFighters.Data
 
         public void GiveDefaultCrew(IEnumerable<string> characterIds)
         {
-            Party = SavedCharacters.GenerateDefaultCrew(characterIds, Party == null ? 0 : Party.LastFinishedRunId);
+            Party = SavedCharacters.GenerateDefaultCrew(characterIds, Party == null ? 0 : Party.LastFinishedRunId, Party == null ? 0 : Party.MapsCleared);
             charactersAccessor.Save(Party);
+        }
+
+        /// <summary>The index in the browse list of the map the party is on. No party means the first.</summary>
+        public int GetProgressionMapIndex(int mapCount)
+        {
+            return Party == null ? 0 : Party.GetProgressionMapIndex(mapCount);
         }
 
         public void LoadParty()
