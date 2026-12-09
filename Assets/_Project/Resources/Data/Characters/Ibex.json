@@ -1,7 +1,7 @@
 {
     "displayName": "Ibex",
     "class": "Buffer",
-    "hp": 7,
+    "hp": 8,
     "atk": 1,
     "abilities": [
         {
@@ -11,9 +11,9 @@
             },
             "effect": {
                 "type": "Buff",
-                "atk": 1
+                "atk": 2
             },
-            "description": "On attack: give the friend behind +1 ATK."
+            "description": "Before Attack: give the friend behind +2 ATK."
         }
     ]
 }

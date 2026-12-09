@@ -1,7 +1,7 @@
 {
     "displayName": "Fennec Fox",
-    "hp": 6,
-    "atk": 1,
+    "hp": 5,
+    "atk": 2,
     "abilities": [
         {
             "trigger": "OnBattleStart",
@@ -12,7 +12,7 @@
                 "type": "Damage",
                 "atk": 1
             },
-            "description": "Battle start: all enemies lose 1 ATK."
+            "description": "Start: all enemies lose 1 ATK."
         }
     ]
 }

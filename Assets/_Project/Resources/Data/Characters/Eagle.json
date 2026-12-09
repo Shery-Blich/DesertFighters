@@ -1,5 +1,18 @@
 {
     "displayName": "Eagle",
     "hp": 9,
-    "atk": 2
+    "atk": 2,
+    "abilities": [
+        {
+            "trigger": "OnBattleStart",
+            "target": {
+                "type": "FirstEnemy"
+            },
+            "effect": {
+                "type": "Push",
+                "position": "Third"
+            },
+            "description": "Start: push the first enemy to last"
+        }
+    ]
 }
