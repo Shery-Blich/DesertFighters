@@ -12,50 +12,95 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7d896776b34a1549903f906e1300821, type: 3}
   m_Name: CharacterArtCatalog
   m_EditorClassIdentifier: DesertFighters.Presentation::DesertFighters.Presentation.CharacterArtCatalog
-  <UnitHeight>k__BackingField: 1.5
+  <UnitHeight>k__BackingField: 1.42
   <Entries>k__BackingField:
   - <Character>k__BackingField: {fileID: 4900000, guid: 19c1960615222724cba6be37fbb8192d, type: 3}
-    <Sprite>k__BackingField: {fileID: -4869219295848505169, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 525a397717574441b410fd0e8cc697ce, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.755}
+    <TokenOffset>k__BackingField: {x: -15.046668, y: 24.666656}
+    <TokenZoom>k__BackingField: 1.5386238
   - <Character>k__BackingField: {fileID: 4900000, guid: 956c663bec69fef4ab3ab4be71c00e6b, type: 3}
-    <Sprite>k__BackingField: {fileID: -8505579741359233612, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: c287c960d726307438ab196e783e5819, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.615}
+    <TokenOffset>k__BackingField: {x: -3.2066698, y: -17.760002}
+    <TokenZoom>k__BackingField: 1.2845392
   - <Character>k__BackingField: {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
-    <Sprite>k__BackingField: {fileID: 997365636297677054, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: fa111ce7ab3d7264ebc9a7bcf0781f30, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.56}
+    <TokenOffset>k__BackingField: {x: -14.06, y: 0.24666575}
+    <TokenZoom>k__BackingField: 1.636676
   - <Character>k__BackingField: {fileID: 4900000, guid: 97b4bfd758c00e648922f82e2b23934a, type: 3}
-    <Sprite>k__BackingField: {fileID: -1298491883673308755, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 1d31d0e0e7a00614ba1cf6f6a7d2b9e2, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: -0.03, y: 0.59}
+    <TokenOffset>k__BackingField: {x: 1.4799999, y: -11.593332}
+    <TokenZoom>k__BackingField: 1
   - <Character>k__BackingField: {fileID: 4900000, guid: ee9edda3c367d2c47886f32abcedce66, type: 3}
-    <Sprite>k__BackingField: {fileID: -4494423148278432579, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 9897e9fc661a4af9a502b262cf72151d, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.745}
+    <TokenOffset>k__BackingField: {x: 3.9466665, y: -0.9866666}
+    <TokenZoom>k__BackingField: 1.09
   - <Character>k__BackingField: {fileID: 4900000, guid: c4fa3bdb116759f4d971a23e7ddbe839, type: 3}
-    <Sprite>k__BackingField: {fileID: 7911616743638390229, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 42908c51f707f7f4095c924964298194, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.6}
+    <TokenOffset>k__BackingField: {x: -25.899986, y: -3.9466653}
+    <TokenZoom>k__BackingField: 1.4115815
   - <Character>k__BackingField: {fileID: 4900000, guid: 6e2a20786a0711040b0adf0c5d73b031, type: 3}
-    <Sprite>k__BackingField: {fileID: 2647899433219311525, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 7653dd6ce59843b9989e115058fcb690, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.745}
+    <TokenOffset>k__BackingField: {x: -0.14498186, y: 7.0115967}
+    <TokenZoom>k__BackingField: 1.650041
   - <Character>k__BackingField: {fileID: 4900000, guid: b09a2c6f3f14d394785678cd4ce7428d, type: 3}
-    <Sprite>k__BackingField: {fileID: 9095987464116625225, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: acfdee6da9616cf448b093e83de56f22, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.555}
+    <TokenOffset>k__BackingField: {x: -32.31331, y: 26.393309}
+    <TokenZoom>k__BackingField: 1.6771
   - <Character>k__BackingField: {fileID: 4900000, guid: 4c7ba5e5031a7234cb9041e67ea4f499, type: 3}
-    <Sprite>k__BackingField: {fileID: -6434117940962666641, guid: 5b187d7102f37454dbb2456eb53a2359, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 50a53de7f44547dbb3e0d33d8c319454, type: 3}
     <AutoFit>k__BackingField: 1
     <Scale>k__BackingField: 1
-    <Offset>k__BackingField: {x: 0, y: 0}
+    <Offset>k__BackingField: {x: 0, y: 0.755}
+    <TokenOffset>k__BackingField: {x: -11.566625, y: 14.597166}
+    <TokenZoom>k__BackingField: 1.3775574
+  - <Character>k__BackingField: {fileID: 4900000, guid: 3e0a1324e1584404184886fa83de8d31, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 210805fd4cb54afe89c32f990220b307, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 1
+    <Offset>k__BackingField: {x: 0, y: 0.76}
+    <TokenOffset>k__BackingField: {x: 5.259224, y: 5.9543877}
+    <TokenZoom>k__BackingField: 1.09
+  - <Character>k__BackingField: {fileID: 4900000, guid: 4c156031f0657f54dbd152b667728e2e, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 32172a2572a9ef344b36ce92b585b2e5, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 1
+    <Offset>k__BackingField: {x: 0.07, y: 0.375}
+    <TokenOffset>k__BackingField: {x: -38.97331, y: -0.98666865}
+    <TokenZoom>k__BackingField: 2.1718931
+  - <Character>k__BackingField: {fileID: 4900000, guid: 08646dc179250784c9f2a32085bba8a3, type: 3}
+    <Sprite>k__BackingField: {fileID: 21300000, guid: 6e755b0c3f9b4be4981fcbc6bc420b0b, type: 3}
+    <AutoFit>k__BackingField: 1
+    <Scale>k__BackingField: 1
+    <Offset>k__BackingField: {x: 0, y: 0.78}
+    <TokenOffset>k__BackingField: {x: 11.554844, y: 74.53645}
+    <TokenZoom>k__BackingField: 1.2950289
+  fighterColor: {r: 0.94, g: 0.36, b: 0.24, a: 1}
+  warlockColor: {r: 0.64, g: 0.36, b: 0.94, a: 1}
+  supportColor: {r: 0.98, g: 0.78, b: 0.24, a: 1}
+  healerColor: {r: 0.36, g: 0.88, b: 0.42, a: 1}
+  rotatorColor: {r: 0.24, g: 0.74, b: 0.96, a: 1}
+  noClassColor: {r: 1, g: 1, b: 1, a: 1}

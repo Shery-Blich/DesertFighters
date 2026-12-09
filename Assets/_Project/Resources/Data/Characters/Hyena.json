@@ -13,7 +13,7 @@
                 "type": "Damage",
                 "hp": 2
             },
-            "description": "On death: deal 2 damage to all enemies."
+            "description": "Death: deal 2 damage to all enemies."
         }
     ]
 }

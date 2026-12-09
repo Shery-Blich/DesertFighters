@@ -1,0 +1,18 @@
+{
+    "displayName": "Strikes",
+    "hp": 5,
+    "atk": 2,
+    "abilities": [
+        {
+            "trigger": "OnDeath",
+            "target": {
+                "type": "FirstEnemy"
+            },
+            "effect": {
+                "type": "Damage",
+                "atk": 3
+            },
+            "description": "Death: remove 3 ATK from first enemy"
+        }
+    ]
+}

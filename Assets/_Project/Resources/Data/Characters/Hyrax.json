@@ -1,19 +1,19 @@
 {
     "displayName": "Hyrax",
     "class": "Healer",
-    "hp": 7,
-    "atk": 2,
+    "hp": 2,
+    "atk": 1,
     "abilities": [
         {
-            "trigger": "OnBattleStart",
+            "trigger": "OnHurt",
             "target": {
-                "type": "AllyAhead"
+                "type": "AllyBehind"
             },
             "effect": {
                 "type": "Buff",
                 "hp": 2
             },
-            "description": "Battle start: give the friend ahead +2 HP."
+            "description": "Hurt: give the friend behind +2 HP"
         }
     ]
 }
