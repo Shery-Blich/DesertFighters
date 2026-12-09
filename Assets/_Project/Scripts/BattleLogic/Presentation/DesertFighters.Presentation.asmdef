@@ -3,6 +3,7 @@
     "rootNamespace": "DesertFighters.Presentation",
     "references": [
         "DesertFighters.Data",
+        "DesertFighters.Audio",
         "DesertFighters.Simulation",
         "Unity.TextMeshPro",
         "Unity.InputSystem",

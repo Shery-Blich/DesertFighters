@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -282,9 +283,23 @@ namespace DesertFighters.Presentation
         private void OnBattleEnded(BattleResult result)
         {
             hud.ShowResult(result);
+            SoundManager.TryPlaySfx(GetResultCue(result));
             state = BattleState.Ended;
             BattleFinished?.Invoke(result, lineups.Enemy);
             RefreshHud();
+        }
+
+        private static SfxCue GetResultCue(BattleResult result)
+        {
+            switch (result)
+            {
+                case BattleResult.PlayerWins:
+                    return SfxCue.BattleWon;
+                case BattleResult.EnemyWins:
+                    return SfxCue.BattleLost;
+                default:
+                    return SfxCue.BattleDraw;
+            }
         }
 
         private void OnSetupChanged()

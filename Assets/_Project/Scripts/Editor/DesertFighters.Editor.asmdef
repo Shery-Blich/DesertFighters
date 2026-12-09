@@ -3,6 +3,7 @@
     "rootNamespace": "DesertFighters.EditorTools",
     "references": [
         "DesertFighters.Data",
+        "DesertFighters.Audio",
         "DesertFighters.Presentation"
     ],
     "includePlatforms": [

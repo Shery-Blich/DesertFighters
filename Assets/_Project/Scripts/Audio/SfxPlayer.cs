@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace DesertFighters.Presentation
+namespace DesertFighters.Audio
 {
     /// <summary>Plays sound effects by cue from a round-robin pool of sources.</summary>
     public sealed class SfxPlayer : MonoBehaviour
@@ -29,6 +29,12 @@ namespace DesertFighters.Presentation
 
             if (clips == null)
             {
+                // Only the click must always be wired; the battle result cues stay silent until their clips arrive.
+                if (cue != SfxCue.ButtonClick)
+                {
+                    return;
+                }
+
                 Debug.LogError($"SfxPlayer has no clips for sound cue '{cue}'.");
                 return;
             }

@@ -6,7 +6,7 @@ This describes what is built under `Assets/_Project/` and includes diagrams. The
 
 ## 1. Layers and assemblies
 
-Dependencies point one way: Editor → Presentation → Simulation → Data. Data and Simulation have **no Unity references**, so they run in plain C# (tests, servers, external tools).
+Dependencies point one way: Editor → Presentation → Simulation → Data, and Presentation and Editor also use Audio. Data and Simulation have **no Unity references**, so they run in plain C# (tests, servers, external tools).
 
 ```mermaid
 flowchart LR
@@ -79,8 +79,9 @@ flowchart LR
 |---|---|---|
 | `DesertFighters.Data` | none | Newtonsoft.Json |
 | `DesertFighters.Simulation` | none | Data |
-| `DesertFighters.Presentation` | yes | Data, Simulation, TextMeshPro, UGUI |
-| `DesertFighters.Editor` | Editor only | Data, Presentation |
+| `DesertFighters.Audio` | yes | UniTask |
+| `DesertFighters.Presentation` | yes | Data, Simulation, Audio, TextMeshPro, UGUI |
+| `DesertFighters.Editor` | Editor only | Data, Audio, Presentation |
 | `DesertFighters.Tests.EditMode` | Editor only | Data, Simulation |
 
 ---
@@ -691,7 +692,7 @@ The party is written first and the expedition and map files are deleted after, a
 
 **`MapRunAccessor`** (Data, no Unity) owns the progress file, like a repository between the run manager and the disk. It is a plain class created with the file path, with `Save(run)`, `TryLoad(out run)` and `Delete()`. `TryLoad` treats a missing, unreadable or incomplete file (null `mapId`, `currentNodeId` or `clearedNodeIds`) as no progress to resume. Progress without a matching `Expedition.json` (including an old `MapProgress.json` from before the menu) is discarded.
 
-**Sound and settings** (`Presentation/Shared/Audio/` and `Shared/UI/`, `MainMenuScene/`, `Presentation/Enums/`): `SoundManager` is the entry point and holds the volumes; it is a persistent singleton (`DontDestroyOnLoad`) placed only in the MainMenu scene; a copy created by returning to the menu destroys itself. Callers reach it through `SoundManager.Instance` (or the null-safe `TryPlayMusic` and `TryPlaySfx`) from `Start` onward, and a scene played directly has none, so it is silent. It has an AudioMixer (`Audio/MainMixer.mixer`, Music and SFX groups, exposed `MusicVolume` and `SfxVolume`) and delegates to two children: `MusicPlayer` (object `Music`, with the sources `Music Source A` and `Music Source B` routed to Music) holds the music table (one entry per `MusicTrack`: Menu, Expedition, Boss, each with an array of clips), and `SfxPlayer` (object `SFX`, with the pooled `SFX Source 1..4` routed to SFX) holds the SFX table (one entry per `SfxCue`, only ButtonClick). A track change crossfades over a serialized duration (a UniTask method on unscaled time, cancelled by any new request); asking for the track already playing does nothing. A random clip is picked when the situation starts and loops; songs change only when the situation changes. A track or cue with no clips logs an error (once for cues) and plays nothing. Volumes are 0-1 in `PlayerPrefs`, converted to decibels (0 is silent) and applied in `Start`. Every button is a `UIButton` (`Shared/UI/UIButton.cs`), which plays `SfxCue.ButtonClick` when its click fires. `SettingsPanel` (`MainMenuScene/`, own prefab and canvas, opened with `Open()`) has Music and SFX sliders and Close, and disables the sliders when there is no `SoundManager`. `ConfirmPopup` (own prefab and canvas above everything) is a yes/no popup: `AskAsync(message, yes, no)` returns the answer, and Back means No. `MainMenuController` holds the menu buttons and the quit message. Music randomness is presentation only and does not affect the simulation.
+**Sound and settings** (`Scripts/Audio/` with `Audio/Enums/`, plus `Presentation/Shared/UI/` and `MainMenuScene/`; the Audio assembly knows nothing of battles). Character voices: `CharacterSoundCatalog` (Entry and Death clip and volume per character file, like the art catalog; a missing entry is silent) and `CharacterVoicePlayer` (object `Voices`, own source pool routed to SFX, a `Simultaneous` or `Staggered` mode with a real-time gap; Staggered plays voices asked for in one frame in order, high priority first, as a UniTask) are reached through `SoundManager.TryPlayVoice`. Presentation asks for the Death voice in `BattleBoard`, the Entry voice in `LineupChangeApplier` (not on reorder) and the result cues `BattleWon`, `BattleLost`, `BattleDraw` in `BattleController`; a result cue with no clips is silent. `SoundManager` is the entry point and holds the volumes; it is a persistent singleton (`DontDestroyOnLoad`) placed only in the MainMenu scene; a copy created by returning to the menu destroys itself. Callers reach it through `SoundManager.Instance` (or the null-safe `TryPlayMusic` and `TryPlaySfx`) from `Start` onward, and a scene played directly has none, so it is silent. It has an AudioMixer (`Audio/MainMixer.mixer`, Music and SFX groups, exposed `MusicVolume` and `SfxVolume`) and delegates to two children: `MusicPlayer` (object `Music`, with the sources `Music Source A` and `Music Source B` routed to Music) holds the music table (one entry per `MusicTrack`: Menu, Expedition, Boss, each with an array of clips), and `SfxPlayer` (object `SFX`, with the pooled `SFX Source 1..4` routed to SFX) holds the SFX table (one entry per `SfxCue`, only ButtonClick). A track change crossfades over a serialized duration (a UniTask method on unscaled time, cancelled by any new request); asking for the track already playing does nothing. A random clip is picked when the situation starts and loops; songs change only when the situation changes. A track or cue with no clips logs an error (once for cues) and plays nothing. Volumes are 0-1 in `PlayerPrefs`, converted to decibels (0 is silent) and applied in `Start`. Every button is a `UIButton` (`Shared/UI/UIButton.cs`), which plays `SfxCue.ButtonClick` when its click fires. `SettingsPanel` (`MainMenuScene/`, own prefab and canvas, opened with `Open()`) has Music and SFX sliders and Close, and disables the sliders when there is no `SoundManager`. `ConfirmPopup` (own prefab and canvas above everything) is a yes/no popup: `AskAsync(message, yes, no)` returns the answer, and Back means No. `MainMenuController` holds the menu buttons and the quit message. Music randomness is presentation only and does not affect the simulation.
 
 **Node types**
 
@@ -782,6 +783,7 @@ Assets/
 │  │  │  ├─ Accessors/                     loading, parsing, writing, saving: character loader, writer, repository, SavedCharactersAccessor, RunSaves
 │  │  │  │  └─ Map/                         map loader, map writer, progress file (MapRunAccessor)
 │  │  │  └─ Enums/                         TriggerType, TargetType, EffectType, CharacterClass, MapNodeType, MapNodeState
+│  │  ├─ Audio/                            sound manager, music, SFX and character voice players, sound catalog, Enums/
 │  │  ├─ Editor/                           Character Editor and Map Editor windows, stores, canvas, popup, devices, drawers (Editor only)
 │  │  └─ BattleLogic/
 │  │     ├─ Simulation/                    simulator, team, unit, commands, ability resolver, target selector
@@ -791,9 +793,9 @@ Assets/
 │  │        │  ├─ Map/                       map controller, map node view, map connection line, map selection bar
 │  │        │  └─ Battle/                    battle controller, board, lineups, HUD, team colours, setup changes, sidebar, card, unit view, unit animation, unit views controller, popup
 │  │        ├─ MainMenuScene/                main menu controller, settings panel
-│  │        └─ Shared/                       sound manager, music and SFX players, click sound, back navigation, art catalog, confirm popup, press animation
+│  │        └─ Shared/                       click sound, back navigation, art catalog, confirm popup, press animation
 │  └─ Tests/EditMode/                      data and simulation tests + TestBattle helpers
-├─ Audio/                               MainMixer.mixer, Music/ (placeholder tracks), Sfx/ (button click)
+├─ Audio/                               MainMixer.mixer, CharacterSoundCatalog.asset, Music/ (placeholder tracks), Sfx/ (button click, Characters/ voices)
 └─ Scenes/MainMenu.unity (build index 0), GameplayScene.unity (index 1)
 ```
 

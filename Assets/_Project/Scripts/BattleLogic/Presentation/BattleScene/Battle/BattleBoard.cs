@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -74,6 +75,7 @@ namespace DesertFighters.Presentation
 
         /// <summary>The team of each unit on the board, by unit id: the effects need it for which way a unit leans. Looked up only, never iterated.</summary>
         private readonly Dictionary<int, TeamTypeEnum> unitTeams = new Dictionary<int, TeamTypeEnum>();
+        private readonly Dictionary<int, string> unitCharacterIds = new Dictionary<int, string>();
 
         /// <summary>This step's ability hits on other units, keyed by (source id, target id): the order of the source's lunge at that target. Looked up only.</summary>
         private readonly Dictionary<(int Source, int Target), int> abilityLunges = new Dictionary<(int Source, int Target), int>();
@@ -300,6 +302,7 @@ namespace DesertFighters.Presentation
             enemyOrder.Clear();
             unitsShownAbility.Clear();
             unitTeams.Clear();
+            unitCharacterIds.Clear();
 
             foreach (var view in allViews)
             {
@@ -433,6 +436,7 @@ namespace DesertFighters.Presentation
             if (unitId >= 0)
             {
                 unitTeams[unitId] = team;
+                unitCharacterIds[unitId] = unit.CharacterId;
             }
         }
 
@@ -617,11 +621,20 @@ namespace DesertFighters.Presentation
                 if (justDied.Remove(view))
                 {
                     feedback.PlayDeath(view, command.Team, slotPosition, stepsPerSecond);
+                    PlayDeathVoice(view, command.Team);
                 }
                 else
                 {
                     view.Animation.MoveTo(feedback.GetDeadPosition(slotPosition), duration);
                 }
+            }
+        }
+
+        private void PlayDeathVoice(UnitView view, TeamTypeEnum team)
+        {
+            if (unitCharacterIds.TryGetValue(view.UnitId, out var characterId))
+            {
+                SoundManager.TryPlayVoice(characterId, CharacterVoice.Death, team == TeamTypeEnum.Player);
             }
         }
 

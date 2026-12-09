@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -53,6 +54,7 @@ namespace DesertFighters.Presentation
             var displaced = lineups.ReplacePlayerUnit(slot, incoming);
             expedition.Roster.Add(displaced);
             board.RefillPlayerSlot(slot, Describe(incoming));
+            SoundManager.TryPlayVoice(incoming.CharacterId, CharacterVoice.Entry, true);
             Commit();
         }
 
@@ -75,6 +77,7 @@ namespace DesertFighters.Presentation
 
             expedition.Roster.Take(instanceId);
             board.AppendPlayerSetup(Describe(entry));
+            SoundManager.TryPlayVoice(entry.CharacterId, CharacterVoice.Entry, true);
             Commit();
         }
 

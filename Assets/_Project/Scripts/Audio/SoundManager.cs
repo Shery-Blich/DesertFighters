@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Audio;
 
-namespace DesertFighters.Presentation
+namespace DesertFighters.Audio
 {
     /// <summary>The entry point for sound: plays music by situation and sound effects by cue, and holds the volumes. A persistent singleton placed only in the MainMenu scene; without it (a scene played directly) every caller stays silent. The music and sound effects themselves live in the MusicPlayer and SfxPlayer children. Sound is output only: it decides nothing about the game.</summary>
     public sealed class SoundManager : MonoBehaviour
@@ -16,6 +16,7 @@ namespace DesertFighters.Presentation
         [Header("Players")]
         [SerializeField] private MusicPlayer musicPlayer;
         [SerializeField] private SfxPlayer sfxPlayer;
+        [SerializeField] private CharacterVoicePlayer voicePlayer;
 
         public static SoundManager Instance { get; private set; }
 
@@ -67,6 +68,14 @@ namespace DesertFighters.Presentation
             if (Instance != null)
             {
                 Instance.sfxPlayer.Play(cue);
+            }
+        }
+
+        public static void TryPlayVoice(string characterId, CharacterVoice voice, bool highPriority)
+        {
+            if (Instance != null)
+            {
+                Instance.voicePlayer.Play(characterId, voice, highPriority);
             }
         }
 
