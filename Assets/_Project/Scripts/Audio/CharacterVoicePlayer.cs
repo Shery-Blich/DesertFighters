@@ -31,6 +31,7 @@ namespace DesertFighters.Audio
         private readonly List<Request> pending = new List<Request>();
         private CancellationTokenSource staggerSource;
         private int nextSource;
+        private float voicesEndTime;
 
         private void OnDestroy()
         {
@@ -59,6 +60,15 @@ namespace DesertFighters.Audio
             {
                 staggerSource = new CancellationTokenSource();
                 PlayPendingInOrder(staggerSource.Token).Forget();
+            }
+        }
+
+        /// <summary>Waits, in unscaled time, until every voice playing or queued has ended.</summary>
+        public async UniTask WaitUntilVoicesFinished(CancellationToken token)
+        {
+            while (pending.Count > 0 || Time.unscaledTime < voicesEndTime)
+            {
+                await UniTask.Yield(PlayerLoopTiming.Update, token);
             }
         }
 
@@ -97,6 +107,7 @@ namespace DesertFighters.Audio
             var source = sources[nextSource];
             nextSource = (nextSource + 1) % sources.Length;
             source.PlayOneShot(request.Clip, request.Volume);
+            voicesEndTime = Mathf.Max(voicesEndTime, Time.unscaledTime + request.Clip.length);
         }
 
         private void CancelStagger()

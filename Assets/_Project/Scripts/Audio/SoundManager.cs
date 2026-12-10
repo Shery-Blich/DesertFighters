@@ -1,3 +1,5 @@
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -69,6 +71,12 @@ namespace DesertFighters.Audio
             {
                 Instance.sfxPlayer.Play(cue);
             }
+        }
+
+        /// <summary>Completes when the character voices playing or queued have ended; at once when there is no sound manager.</summary>
+        public static UniTask WaitForVoicesToFinish(CancellationToken token)
+        {
+            return Instance != null ? Instance.voicePlayer.WaitUntilVoicesFinished(token) : UniTask.CompletedTask;
         }
 
         public static void TryPlayVoice(string characterId, CharacterVoice voice, bool highPriority)
