@@ -372,6 +372,7 @@ namespace DesertFighters.Presentation
 
             if (node.Type == MapNodeType.Extraction)
             {
+                SoundManager.TryPlaySfx(SfxCue.Extracted);
                 EndRun(RunEnd.Extracted);
                 return;
             }

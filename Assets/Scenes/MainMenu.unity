@@ -1169,6 +1169,46 @@ PrefabInstance:
       propertyPath: m_Name
       value: SoundManager
       objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.data[1].cue
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.data[2].cue
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.data[3].cue
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.data[1].clips.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.data[2].clips.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: sfx.Array.data[3].clips.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: 'sfx.Array.data[1].clips.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 8fabafb93dda4dd41a0373d9460da34d, type: 3}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: 'sfx.Array.data[2].clips.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 60babd38fb396184eb40261f29b25f40, type: 3}
+    - target: {fileID: 8815135705619550953, guid: 8f82675053775574892c91be6a8c604a, type: 3}
+      propertyPath: 'sfx.Array.data[3].clips.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 4e1310dcc9c6b8a45abd1aa4778c58e2, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:

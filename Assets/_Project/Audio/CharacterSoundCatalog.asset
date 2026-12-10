@@ -22,7 +22,7 @@ MonoBehaviour:
       <Volume>k__BackingField: 1
   - <Character>k__BackingField: {fileID: 4900000, guid: 5ebe372b19284a04fb31735f8438e744, type: 3}
     <EntrySound>k__BackingField:
-      <Clip>k__BackingField: {fileID: 0}
+      <Clip>k__BackingField: {fileID: 8300000, guid: 0a35cfb364458794b8c5384aaa0a4d2a, type: 3}
       <Volume>k__BackingField: 1
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: 44ed2381ebe61a14ea108ffbeb7e950e, type: 3}
@@ -57,21 +57,21 @@ MonoBehaviour:
       <Volume>k__BackingField: 1
   - <Character>k__BackingField: {fileID: 4900000, guid: 4c7ba5e5031a7234cb9041e67ea4f499, type: 3}
     <EntrySound>k__BackingField:
-      <Clip>k__BackingField: {fileID: 0}
+      <Clip>k__BackingField: {fileID: 8300000, guid: 79c151dc564043147b8e111d6a075386, type: 3}
       <Volume>k__BackingField: 1
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: 208e20f035e97244cad346c49696508e, type: 3}
       <Volume>k__BackingField: 1
   - <Character>k__BackingField: {fileID: 4900000, guid: 19c1960615222724cba6be37fbb8192d, type: 3}
     <EntrySound>k__BackingField:
-      <Clip>k__BackingField: {fileID: 0}
+      <Clip>k__BackingField: {fileID: 8300000, guid: 0895610706fede74282ecab7fccbd561, type: 3}
       <Volume>k__BackingField: 1
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: 4acb812b2c09fac45bd0f1857f976988, type: 3}
       <Volume>k__BackingField: 1
   - <Character>k__BackingField: {fileID: 4900000, guid: 08646dc179250784c9f2a32085bba8a3, type: 3}
     <EntrySound>k__BackingField:
-      <Clip>k__BackingField: {fileID: 0}
+      <Clip>k__BackingField: {fileID: 8300000, guid: 07a8c55d0bf48e648a2f5b43c2b0aa92, type: 3}
       <Volume>k__BackingField: 1
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: a951cd602fabf5c4fb6abce44726720b, type: 3}
@@ -85,7 +85,7 @@ MonoBehaviour:
       <Volume>k__BackingField: 1
   - <Character>k__BackingField: {fileID: 4900000, guid: 956c663bec69fef4ab3ab4be71c00e6b, type: 3}
     <EntrySound>k__BackingField:
-      <Clip>k__BackingField: {fileID: 0}
+      <Clip>k__BackingField: {fileID: 8300000, guid: d96ab8c3e30099242b584f1fd3072587, type: 3}
       <Volume>k__BackingField: 1
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: faba292a9e9b4824980d20e2e63da6b3, type: 3}

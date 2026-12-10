@@ -6,6 +6,7 @@ namespace DesertFighters.Audio
         ButtonClick,
         BattleWon,
         BattleLost,
-        BattleDraw
+        BattleDraw,
+        Extracted
     }
 }
