@@ -16,7 +16,7 @@ MonoBehaviour:
   - <Character>k__BackingField: {fileID: 4900000, guid: 97b4bfd758c00e648922f82e2b23934a, type: 3}
     <EntrySound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: ef89be158d42e244fbb1dff3c16be902, type: 3}
-      <Volume>k__BackingField: 1
+      <Volume>k__BackingField: 1.6
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: 99430fecefc401745b785bb81bb0d8f1, type: 3}
       <Volume>k__BackingField: 1
@@ -30,7 +30,7 @@ MonoBehaviour:
   - <Character>k__BackingField: {fileID: 4900000, guid: 6e2a20786a0711040b0adf0c5d73b031, type: 3}
     <EntrySound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: 61afe8841325aad4882bcb1b98249529, type: 3}
-      <Volume>k__BackingField: 1
+      <Volume>k__BackingField: 1.6
     <DeathSound>k__BackingField:
       <Clip>k__BackingField: {fileID: 8300000, guid: 696d04a04a3f3624d877dbdba69d84c7, type: 3}
       <Volume>k__BackingField: 1
