@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using UnityEditor;
 using UnityEngine;
@@ -18,18 +19,21 @@ namespace DesertFighters.EditorTools
         private string nameText;
         private CharacterDefinition character;
         private ArtDraft art;
+        private SoundDraft sound;
         private float unitHeight;
 
         /// <summary>unitHeight is the standard unit height of the art catalog, for the preview.</summary>
-        public string Draw(string name, CharacterDefinition character, ArtDraft art, float unitHeight)
+        public string Draw(string name, CharacterDefinition character, ArtDraft art, SoundDraft sound, float unitHeight)
         {
             nameText = name;
             this.character = character;
             this.art = art;
+            this.sound = sound;
             this.unitHeight = unitHeight;
 
             DrawFields();
             DrawArt();
+            DrawSound();
             return nameText;
         }
 
@@ -189,6 +193,35 @@ namespace DesertFighters.EditorTools
             }
 
             DrawPreview();
+        }
+
+        private void DrawSound()
+        {
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Sound", EditorStyles.boldLabel);
+            DrawSoundPart("Entry", "Plays when the character is dropped into a lineup slot.", sound.Entry);
+            DrawSoundPart("Death", "Plays when the character dies in a battle.", sound.Death);
+        }
+
+        private static void DrawSoundPart(string label, string tooltip, SoundPart part)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                part.Clip = (AudioClip)EditorGUILayout.ObjectField(new GUIContent(label, tooltip), part.Clip, typeof(AudioClip), false);
+
+                using (new EditorGUI.DisabledScope(part.Clip == null))
+                {
+                    if (GUILayout.Button("\u25B6", GUILayout.Width(28f)))
+                    {
+                        CharacterSoundStore.Preview(part);
+                    }
+                }
+            }
+
+            using (new EditorGUI.DisabledScope(part.Clip == null))
+            {
+                part.Volume = EditorGUILayout.Slider("    Volume", part.Volume, 0f, CharacterSoundCatalog.MAX_VOLUME);
+            }
         }
 
         /// <summary>Mirrors how UnitView places the body: bottom centre of the frame, then the offset.</summary>

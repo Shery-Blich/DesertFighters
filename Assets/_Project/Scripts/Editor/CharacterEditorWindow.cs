@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DesertFighters.Data;
+using DesertFighters.Presentation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -23,8 +24,10 @@ namespace DesertFighters.EditorTools
         private string nameText;
         private CharacterDefinition draft;
         private ArtDraft art;
+        private SoundDraft sound;
         private string savedJson;
         private ArtDraft savedArt;
+        private SoundDraft savedSound;
         private string loadError;
 
         private string nameError;
@@ -83,7 +86,7 @@ namespace DesertFighters.EditorTools
 
         private void UpdateDirty()
         {
-            isDirty = draft != null && (nameText != selectedId || CharacterWriter.ToJson(draft) != savedJson || !art.SameAs(savedArt));
+            isDirty = draft != null && (nameText != selectedId || CharacterWriter.ToJson(draft) != savedJson || !art.SameAs(savedArt) || !sound.SameAs(savedSound));
         }
 
         private bool HasErrors()
@@ -122,6 +125,14 @@ namespace DesertFighters.EditorTools
                 }
 
                 GUILayout.FlexibleSpace();
+
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                {
+                    if (GUILayout.Button("Give 2 of each", EditorStyles.toolbarButton, GUILayout.Width(95f)))
+                    {
+                        GiveTwoOfEach();
+                    }
+                }
 
                 if (GUILayout.Button("Play", EditorStyles.toolbarButton, GUILayout.Width(60f)))
                 {
@@ -198,7 +209,7 @@ namespace DesertFighters.EditorTools
                 else
                 {
                     EditorGUI.BeginChangeCheck();
-                    nameText = form.Draw(nameText, draft, art, CharacterArtStore.UnitHeight());
+                    nameText = form.Draw(nameText, draft, art, sound, CharacterArtStore.UnitHeight());
 
                     if (EditorGUI.EndChangeCheck())
                     {
@@ -321,8 +332,10 @@ namespace DesertFighters.EditorTools
             nameText = name;
             draft = new CharacterDefinition { Id = name, DisplayName = name, Hp = 1, Atk = 1 };
             art = new ArtDraft();
+            sound = new SoundDraft();
             savedJson = null;
             savedArt = art.Clone();
+            savedSound = sound.Clone();
             loadError = null;
             UpdateDirty();
             Revalidate();
@@ -351,6 +364,7 @@ namespace DesertFighters.EditorTools
             {
                 draft = null;
                 art = null;
+                sound = null;
                 loadError = error;
                 draftErrors = new List<string>();
                 isDirty = false;
@@ -361,8 +375,10 @@ namespace DesertFighters.EditorTools
             draft = parsed;
             draft.Abilities.RemoveAll(ability => ability == null);
             art = CharacterArtStore.Get(id);
+            sound = CharacterSoundStore.Get(id);
             savedJson = CharacterWriter.ToJson(draft);
             savedArt = art.Clone();
+            savedSound = sound.Clone();
             UpdateDirty();
             Revalidate();
         }
@@ -384,6 +400,7 @@ namespace DesertFighters.EditorTools
             isNew = false;
             draft = null;
             art = null;
+            sound = null;
             loadError = null;
             draftErrors = new List<string>();
             nameError = null;
@@ -446,10 +463,12 @@ namespace DesertFighters.EditorTools
             }
 
             CharacterArtStore.Set(nameText, art);
+            CharacterSoundStore.Set(nameText, sound);
             isNew = false;
             selectedId = nameText;
             savedJson = CharacterWriter.ToJson(draft);
             savedArt = art.Clone();
+            savedSound = sound.Clone();
             UpdateDirty();
             RefreshLists();
             Revalidate();
@@ -475,8 +494,23 @@ namespace DesertFighters.EditorTools
             }
 
             CharacterArtStore.Remove(id);
+            CharacterSoundStore.Remove(id);
             CharacterStore.Delete(id);
             ClearSelection();
+        }
+
+        private void GiveTwoOfEach()
+        {
+            if (!EditorUtility.DisplayDialog("Give 2 of each", "This replaces the saved party with 2 copies of every character and discards any ongoing expedition.", "Give", "Cancel"))
+            {
+                return;
+            }
+
+            var ids = CharacterStore.ListIds().SelectMany(id => new[] { id, id }).ToList();
+            var saves = new RunSaves(SaveFolder.GetSaveFolder());
+            saves.ResetToDefault();
+            saves.GiveDefaultCrew(ids);
+            Debug.Log($"Gave 2 of each of {ids.Count / 2} characters.");
         }
 
         private void Play()

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -10,6 +13,8 @@ namespace DesertFighters.Presentation
     /// <summary>Runs one battle at a time: setup, playback and result. Whoever drives it (ExpeditionController) decides what a result means.</summary>
     public sealed class BattleController : MonoBehaviour
     {
+        private const float MAX_VOICE_WAIT_SECONDS = 2.5f;
+
         [Header("References")]
         [SerializeField] private BattleBoard board;
         [SerializeField] private LineupDragInput arranger;
@@ -39,6 +44,7 @@ namespace DesertFighters.Presentation
         private IReadOnlyList<string> enemyIds = new List<string>();
         private IReadOnlyList<MapEnemyDefinition> enemies = new List<MapEnemyDefinition>();
         private BattleState state = BattleState.Setup;
+        private CancellationTokenSource resultSource;
 
         /// <summary>The characters loaded for the current battle; null until a battle is set up.</summary>
         public CharacterRepository Characters { get; private set; }
@@ -76,6 +82,7 @@ namespace DesertFighters.Presentation
             hud.PauseClicked -= OnPauseClicked;
             hud.SpeedChanged -= OnSpeedChanged;
             board.BattleEnded -= OnBattleEnded;
+            CancelPendingResult();
         }
 
         /// <summary>Called once by the run manager before the first EnterSetup.</summary>
@@ -144,6 +151,7 @@ namespace DesertFighters.Presentation
             Debug.Log($"Player: {string.Join(", ", lineups.Player)} vs Enemy: {string.Join(", ", lineups.Enemy)}");
             hud.ClearError();
             SetSetupInteractive(false);
+            CancelPendingResult();
             state = BattleState.Running;
             board.Play(script, repository);
             RefreshHud();
@@ -153,6 +161,7 @@ namespace DesertFighters.Presentation
         public void StopBattle()
         {
             PopBack();
+            CancelPendingResult();
             board.Stop();
             hud.ClearResult();
             SetSetupInteractive(false);
@@ -257,6 +266,11 @@ namespace DesertFighters.Presentation
 
         private void OnStartClicked()
         {
+            if (resultSource != null)
+            {
+                return;
+            }
+
             if (state == BattleState.Ended)
             {
                 hud.ClearResult();
@@ -281,10 +295,63 @@ namespace DesertFighters.Presentation
 
         private void OnBattleEnded(BattleResult result)
         {
+            CancelPendingResult();
+            resultSource = new CancellationTokenSource();
+            ShowResultAfterVoices(result, resultSource.Token).Forget();
+        }
+
+        /// <summary>Lets the last character voices finish (up to a cap) so the result sound does not drown them. The state stays Running meanwhile, so Continue and Back do nothing and Start is blocked.</summary>
+        private async UniTaskVoid ShowResultAfterVoices(BattleResult result, CancellationToken token)
+        {
+            using (var wait = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                wait.CancelAfterSlim(TimeSpan.FromSeconds(MAX_VOICE_WAIT_SECONDS), DelayType.UnscaledDeltaTime);
+
+                try
+                {
+                    await SoundManager.WaitForVoicesToFinish(wait.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            resultSource.Dispose();
+            resultSource = null;
             hud.ShowResult(result);
+            SoundManager.TryPlaySfx(GetResultCue(result));
             state = BattleState.Ended;
             BattleFinished?.Invoke(result, lineups.Enemy);
             RefreshHud();
+        }
+
+        private void CancelPendingResult()
+        {
+            if (resultSource == null)
+            {
+                return;
+            }
+
+            resultSource.Cancel();
+            resultSource.Dispose();
+            resultSource = null;
+        }
+
+        private static SfxCue GetResultCue(BattleResult result)
+        {
+            switch (result)
+            {
+                case BattleResult.PlayerWins:
+                    return SfxCue.BattleWon;
+                case BattleResult.EnemyWins:
+                    return SfxCue.BattleLost;
+                default:
+                    return SfxCue.BattleDraw;
+            }
         }
 
         private void OnSetupChanged()

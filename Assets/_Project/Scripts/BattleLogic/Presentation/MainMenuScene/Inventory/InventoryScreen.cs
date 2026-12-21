@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using TMPro;
 using UnityEngine;
@@ -248,7 +249,16 @@ namespace DesertFighters.Presentation
 
         private void OnDroppedOnSlot(int ownedCharacterIndex, int fromSlotIndex, int toSlotIndex)
         {
-            slots = fromSlotIndex >= 0 ? InventorySlotEdits.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex) : InventorySlotEdits.DropCharacterIntoPosition(slots, toSlotIndex, ownedCharacterIndex);
+            if (fromSlotIndex >= 0)
+            {
+                slots = InventorySlotEdits.SwapCharactersPosition(slots, fromSlotIndex, toSlotIndex);
+            }
+            else
+            {
+                slots = InventorySlotEdits.DropCharacterIntoPosition(slots, toSlotIndex, ownedCharacterIndex);
+                SoundManager.TryPlayVoice(ownedCharacters.GetCharacterIdAt(ownedCharacterIndex), CharacterVoice.Entry, true);
+            }
+
             Refresh();
         }
 

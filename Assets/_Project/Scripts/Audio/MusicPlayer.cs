@@ -2,7 +2,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
-namespace DesertFighters.Presentation
+namespace DesertFighters.Audio
 {
     /// <summary>Plays the music of the current situation. A random clip of the track is picked when the track starts and loops until another track is requested; the two sources crossfade.</summary>
     public sealed class MusicPlayer : MonoBehaviour
@@ -18,10 +18,20 @@ namespace DesertFighters.Presentation
         [SerializeField] private AudioClip[] bossClips;
         [SerializeField, Min(0.05f)] private float crossfadeSeconds = 1.75f;
 
+        [Header("Level")]
+        [Tooltip("Music loudness under the volume slider, in dB. About −10 keeps music below the sound effects.")]
+        [SerializeField, Range(-30f, 0f)] private float levelDecibels = -10f;
+
         private MusicTrack? currentTrack;
         private CancellationTokenSource fadeSource;
 
         private AudioSource active;
+        private float levelGain;
+
+        private void Awake()
+        {
+            levelGain = Mathf.Pow(10f, levelDecibels / 20f);
+        }
 
         private void OnDestroy()
         {
@@ -111,7 +121,7 @@ namespace DesertFighters.Presentation
             for (var time = 0f; time < crossfadeSeconds; time += Time.unscaledDeltaTime)
             {
                 var t = time / crossfadeSeconds;
-                incoming.volume = t;
+                incoming.volume = t * levelGain;
                 outgoing.volume = Mathf.Lerp(outgoingStart, 0f, t);
 
                 if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
@@ -123,9 +133,9 @@ namespace DesertFighters.Presentation
             return false;
         }
 
-        private static void FinishCrossfade(AudioSource incoming, AudioSource outgoing)
+        private void FinishCrossfade(AudioSource incoming, AudioSource outgoing)
         {
-            incoming.volume = 1f;
+            incoming.volume = levelGain;
             outgoing.volume = 0f;
             outgoing.Stop();
             outgoing.clip = null;

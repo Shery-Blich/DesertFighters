@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
+using DesertFighters.Audio;
 using DesertFighters.Data;
 using DesertFighters.Simulation;
 using UnityEngine;
@@ -371,6 +372,7 @@ namespace DesertFighters.Presentation
 
             if (node.Type == MapNodeType.Extraction)
             {
+                SoundManager.TryPlaySfx(SfxCue.Extracted);
                 EndRun(RunEnd.Extracted);
                 return;
             }
